@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: flags-a-prerequisite-conflict
+expected_outcome: |
+  The agent keeps the user's three items and their priorities, adds missing persistence as a proposed prerequisite, records that revocable links need accounts, says plainly that the requested order cannot hold, and renders the report with the script.

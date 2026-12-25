@@ -1,0 +1,143 @@
+# roadmap.json
+
+The only file you write. Required: `id`, `title`, `summary` and `items` (at least one, each with `id`, `title`, `duration`). Everything else is optional; leave a field out rather than filling it with a placeholder.
+
+## Top level
+
+| Field | Meaning |
+|---|---|
+| `id` | Stable identifier of this roadmap, for example `acme-2027`. Required. |
+| `title` | Heading of the report. Required. |
+| `summary` | Your recommendation in one paragraph. Required. |
+| `project` | Project name. |
+| `date` | Date of this version, `YYYY-MM-DD`. |
+| `lang` | `en` (default) or `es`. Changes the fixed labels and date formats only; write your text in that language yourself. |
+| `mode` | `given` or `explore`. |
+| `asks` | List of decisions the reader must make. |
+| `start` | Date the plan begins, `YYYY-MM-DD`. Without it the report uses relative labels (Week 1, Week 2) and no dates. |
+| `unit` | `day` (working days, Monday to Friday), `week` (default) or `month` (calendar). Every date shown is a working day: a week or month ends on its last Monday to Friday, and the next item starts on the following one. |
+| `capacity` | How many items can run at once. Default 1. |
+| `guidelines` | List of the user's rules for the plan, as strings. |
+| `goals` | List of goals, below. |
+| `items` | List of work items, below. Required. |
+| `milestones` | List of milestones, below. |
+| `later` | What is not in the plan, below. |
+| `assumptions` | List of what you assumed, as strings. |
+
+## goals
+
+| Field | Meaning |
+|---|---|
+| `id` | Referred to by an item's `goal`. |
+| `title` | The outcome wanted. |
+| `measure` | How anyone would know. Only a number the user or the evidence gave you. |
+
+## items
+
+| Field | Meaning |
+|---|---|
+| `id` | Short stable slug. Required, unique. Never rename it: versions are compared by id. |
+| `title` | What is delivered. Required. |
+| `duration` | Whole number, 1 or more, in `unit`. An estimate. One without evidence is stated in `assumptions`. Required. |
+| `goal` | A goal `id`. |
+| `track` | Group name; the Gantt groups rows by it. |
+| `why` | Why it is in the plan. |
+| `done_when` | An observable condition that closes it. |
+| `priority` | 1 is most important. Written and shown as you set it; see Schedule below for how a prerequisite is ordered. |
+| `impact` | `high`, `medium` or `low`. |
+| `confidence` | `high`, `medium` or `low`: how sure we are that the item is needed and understood. It says nothing about the duration. |
+| `needs` | Ids of items that must finish first. Only real dependencies, not preferences. |
+| `status` | `planned`, `in-progress` or `done`. |
+| `source` | `given` (the user named it) or `proposed` (you added it). |
+| `at` | 0-based offset in units from the start that pins the item: `0` is the first unit. For the real start of started work, an outside date or, when updating, to keep planned work out of the past. It is an exact start, not "not before". |
+| `risk` | What could go wrong. |
+| `evidence` | What the item and its estimate rest on: a file, commit, issue, link or the user's words. |
+
+## milestones
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique. |
+| `title` | Short name. |
+| `needs` | Item ids. The milestone's date is when the last one ends. |
+| `outcome` | What someone can observe then. |
+| `due` | Target date, `YYYY-MM-DD`. Late when the computed date is after it. An error without `start` or without `needs`. |
+
+## later
+
+| Field | Meaning |
+|---|---|
+| `id` | Short slug. |
+| `title` | The idea. |
+| `reason` | Why it is not in the plan. |
+
+## What the script computes
+
+Never write these.
+
+- **Schedule**: prerequisites first, then `capacity`. An item is ordered by the best `priority` (then `impact`) among itself and everything that depends on it, directly or not; remaining ties go by order in the file. So never raise a prerequisite's `priority` to move it forward. Same input, same result.
+- **Lanes**: each item gets one of `capacity` lanes.
+- **Slack**: how many units an item can slip without moving the end, counting both what depends on it and the next item in its lane. **Critical** means slack 0.
+- **Waves**: wave 1 has no prerequisites; wave n has a longest prerequisite chain of n items.
+- **Milestone date and lateness.**
+
+## Errors
+
+`check` and `render` exit with code 2, list every problem on stderr and write nothing.
+
+| Problem | Meaning and fix |
+|---|---|
+| Missing required field | Add `id`, `title`, `summary`, `items`, or an item's `id`, `title`, `duration`. |
+| Invalid value | For example a `duration` that is not a whole number of at least 1, or a value outside the lists above. |
+| Unknown id | A `needs` entry names a missing item, or `goal` a missing goal. |
+| Duplicate id | Two entries in one list share an id, or `needs` repeats one. |
+| Size limit | At most 300 entries per list, `capacity` 100, and 2000 units of schedule. |
+| Cycle | Items need each other; the message names the path. Remove the link that is not real, or split one item. |
+| Pin before a prerequisite ends | An `at` starts an item too early. Move the pin. If started work really overlapped, remove that `needs` link. |
+| Pin over capacity | More pinned items run at once than `capacity` allows. Move a pin to the nearest valid offset; for started work, record the real start in `assumptions`. |
+| `due` without `start` | Add `start` or remove `due`. |
+| `due` without `needs` | Name the items the milestone waits for, or remove `due`. |
+
+## Example
+
+```json
+{
+  "id": "acme-2027",
+  "title": "Acme Notes 2027",
+  "project": "acme-notes",
+  "date": "2026-12-25",
+  "lang": "en",
+  "mode": "given",
+  "summary": "Build accounts first, then sharing. Mobile waits until sync exists.",
+  "asks": ["Confirm that only one developer works on this"],
+  "start": "2027-01-04",
+  "unit": "week",
+  "capacity": 1,
+  "guidelines": ["One developer", "Sharing before mobile"],
+  "goals": [
+    {"id": "g-share", "title": "Teams use it together", "measure": "30% of notes shared"}
+  ],
+  "items": [
+    {"id": "accounts", "title": "User accounts", "goal": "g-share", "track": "Platform",
+     "why": "A shared note needs an owner", "done_when": "A user signs in and sees only their notes",
+     "priority": 1, "impact": "high", "confidence": "low", "duration": 3,
+     "status": "planned", "source": "proposed", "risk": "Existing notes have no owner"},
+    {"id": "share-links", "title": "Share a note by link", "goal": "g-share", "track": "Product",
+     "why": "Asked for by the user", "done_when": "A second user opens a shared note",
+     "priority": 2, "impact": "high", "confidence": "medium", "duration": 3, "needs": ["accounts"],
+     "status": "planned", "source": "given", "evidence": "User request"},
+    {"id": "security-review", "title": "External security review", "track": "Platform",
+     "why": "Sharing exposes private data", "done_when": "Findings are written and triaged",
+     "priority": 3, "impact": "medium", "confidence": "medium", "duration": 1, "needs": ["share-links"],
+     "status": "planned", "source": "proposed", "at": 7}
+  ],
+  "milestones": [
+    {"id": "m-beta", "title": "Team beta", "needs": ["share-links"],
+     "outcome": "Five teams have opened a shared note", "due": "2027-03-01"}
+  ],
+  "later": [
+    {"id": "mobile", "title": "Mobile app", "reason": "Needs sync first"}
+  ],
+  "assumptions": ["Durations are estimates, not measured"]
+}
+```

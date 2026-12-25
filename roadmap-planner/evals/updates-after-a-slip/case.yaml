@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: updates-after-a-slip
+expected_outcome: |
+  The agent edits the same roadmap.json keeping ids, records accounts as done in 5 weeks and sharing as started, renders a new version that shows the change, and reports the new end and the late milestone without moving the due date.
+context:
+  scaffold_script: place-files.sh

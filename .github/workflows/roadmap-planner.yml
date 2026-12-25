@@ -1,0 +1,25 @@
+name: roadmap-planner
+
+on:
+  push:
+    paths: ["roadmap-planner/**", ".github/workflows/roadmap-planner.yml"]
+  pull_request:
+    paths: ["roadmap-planner/**", ".github/workflows/roadmap-planner.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04  # Python 3.9 is not available on ubuntu-latest (26.04)
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -m unittest discover -s roadmap-planner/scripts -p 'test_*.py'

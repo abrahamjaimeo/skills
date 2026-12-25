@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="__ROADMAP_LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<link rel="icon" href="data:,">
+<title>__ROADMAP_TITLE__</title>
+<meta name="claude:search" content="A roadmap: the recommendation and decisions first, then key figures, a Gantt chart, execution order, prerequisites, milestones and ranked items.">
+<!-- Design tokens and components copied from the Coordinator Design Kit (same owner, MIT). -->
+<style>
+  :root {
+    --bg: #F7F5EE; --surface: #FFFDF7; --surface-alt: #ECE8DA;
+    --ink: #1F1F28; --muted: #555466; --line: #DBD6C7; --line-strong: #C0B9A6;
+    --accent: #5E4685; --accent-soft: #EFEBF6; --accent-text: #4E3970; --accent-ink: #FFFFFF;
+    --series-1: #5E4685; --series-2: #AA3E5D; --series-3: #2E695E; --series-4: #A3511E;
+    --ok-bg: #E6F1EE; --ok-ink: #225249; --warn-bg: #F9ECE2; --warn-ink: #854015;
+    --danger-bg: #F8E6EC; --danger-ink: #8C304B;
+    --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1F1F28; --surface: #262632; --surface-alt: #2E2E3E;
+      --ink: #DCD7BA; --muted: #A9A48C; --line: #3B3B4D; --line-strong: #52526B;
+      --accent: #B59EDB; --accent-soft: #342C47; --accent-text: #CBB8EA; --accent-ink: #1F1F28;
+      --series-1: #B59EDB; --series-2: #E489A6; --series-3: #98BB6C; --series-4: #FFA066;
+      --ok-bg: #273624; --ok-ink: #B5D28E; --warn-bg: #3D291C; --warn-ink: #FFB282;
+      --danger-bg: #402230; --danger-ink: #F0A8BF;
+      color-scheme: dark;
+    }
+  }
+  html[data-theme="dark"] {
+    --bg: #1F1F28; --surface: #262632; --surface-alt: #2E2E3E;
+    --ink: #DCD7BA; --muted: #A9A48C; --line: #3B3B4D; --line-strong: #52526B;
+    --accent: #B59EDB; --accent-soft: #342C47; --accent-text: #CBB8EA; --accent-ink: #1F1F28;
+    --series-1: #B59EDB; --series-2: #E489A6; --series-3: #98BB6C; --series-4: #FFA066;
+    --ok-bg: #273624; --ok-ink: #B5D28E; --warn-bg: #3D291C; --warn-ink: #FFB282;
+    --danger-bg: #402230; --danger-ink: #F0A8BF;
+    color-scheme: dark;
+  }
+  html[data-theme="light"] { color-scheme: light; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6; overflow-wrap: break-word; }
+  .wrap { max-width: 1920px; margin: 0 auto; padding: 0 clamp(16px, 2vw, 32px); }
+  .num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+  .hide { display: none !important; }
+  h1 { font-family: var(--font-display); font-size: clamp(1.9rem, 3.6vw, 3rem); font-weight: 700; margin: 0; line-height: 1.06; letter-spacing: -0.03em; text-wrap: balance; }
+  h2 { font-family: var(--font-display); font-size: 16px; margin: 0; font-weight: 700; line-height: 1.4; letter-spacing: -0.015em; }
+  h3 { font-family: var(--font-display); font-size: 16px; margin: 0; font-weight: 700; line-height: 1.35; letter-spacing: -0.015em; }
+  p { margin: 0 0 10px; max-width: 92ch; white-space: pre-line; }
+  p:last-child, ul:last-child { margin-bottom: 0; }
+  ul { margin: 0 0 10px; padding-left: 20px; max-width: 92ch; }
+  h1, h2, h3, .phead > div, .bar > span, .sub, .kicker span, .legend span, .removed, footer { min-width: 0; overflow-wrap: anywhere; }
+  code { font-family: var(--font-mono); font-size: .88em; background: var(--code-bg); color: var(--code-ink); padding: 1px 5px; border-radius: 4px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { font: 600 12px/1 var(--font-body); color: var(--ink); cursor: pointer; }
+  svg.icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .topbar { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .topbar .wrap { display: flex; height: 56px; align-items: center; justify-content: space-between; gap: 32px; white-space: nowrap; }
+  .brand { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.015em; color: var(--ink); text-decoration: none; }
+  .topbar nav { display: none; gap: 24px; min-width: 0; overflow-x: auto; scrollbar-width: none; font-size: 13px; font-weight: 500; }
+  .topbar nav a { color: var(--muted); text-decoration: none; }
+  .topbar nav a:hover { color: var(--ink); }
+  .topbar .num { overflow: hidden; text-overflow: ellipsis; }
+  .topbar .num, .kicker { font-size: 12px; color: var(--muted); }
+  .head { padding: 32px 0; border-bottom: 1px solid var(--ink); }
+  .kicker { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
+  .kicker strong { color: var(--accent-text); font-weight: 600; }
+
+  .toolbar .actions { margin-left: auto; }
+  .toolbar { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-alt); }
+  .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 4px; padding: 7px 10px; background: none; color: var(--muted); white-space: nowrap; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+
+  .band { padding: 30px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 56px; }
+  .bandhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .rail-num { color: var(--accent-text); font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+  .bandhead .side { margin-left: auto; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .stamp { font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+  .stamp.added { color: var(--ok-ink); } .stamp.changed { color: var(--warn-ink); }
+  .was { margin-top: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .outcome p + p { color: var(--muted); }
+  .asks { border: 2px solid var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 20px; align-self: start; }
+  .asks .bar { margin-bottom: 12px; } .asks h3 { font-size: 15px; color: var(--accent-text); }
+  .asks ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .asks li button { display: flex; width: 100%; gap: 10px; align-items: flex-start; border: 0; background: none; padding: 0; text-align: left; font-size: 15px; font-weight: 500; line-height: 1.45; }
+  .asks li button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .box { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-top: 3px; border: 1px solid var(--accent); border-radius: 4px; background: var(--surface); }
+  .box svg { width: 12px; height: 12px; visibility: hidden; }
+  [aria-pressed="true"] > .box { background: var(--accent); color: var(--accent-ink); } [aria-pressed="true"] > .box svg { visibility: visible; }
+  .asks [aria-pressed="true"] > span:last-child { text-decoration: line-through; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 16px; }
+  .stat { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 16px; min-width: 0; font-size: 12px; color: var(--muted); animation: rise .2s both; }
+  .stat .bar { gap: 0 8px; }
+  .stat-val { margin: 6px 0 2px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; color: var(--ink); overflow-wrap: anywhere; }
+  .stat-val.long { font-size: 15px; letter-spacing: 0; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  .slot { margin-top: 16px; }
+  .panel { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 20px; min-width: 0; }
+  .panel.bare:not(.full) { border: 0; background: none; padding: 0; }
+  .phead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .theme-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); white-space: nowrap; transition: border-color .15s, color .15s; }
+  .theme-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+  .theme-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .expand small { display: none; font: 400 11px var(--font-mono); color: var(--muted); }
+  .pbody { overflow-x: auto; }
+  #scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .65); }
+  .panel.full { position: fixed; inset: clamp(12px, 2vw, 28px); z-index: 50; display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; }
+  .full .phead { margin: 0; padding: 12px 24px; background: var(--surface-alt); border-bottom: 1px solid var(--line); }
+  .full .expand small { display: inline; }
+  .full .pbody { flex: 1; min-height: 0; overflow: auto; padding: 24px; }
+  .full .pbody:focus-visible { outline-offset: -3px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; }
+  .matrix { margin-top: 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  .matrix table { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; font-size: 14px; }
+  .matrix th { padding: 10px 14px; background: var(--surface-alt); font: 600 11px var(--font-mono); color: var(--muted); white-space: nowrap; }
+  .matrix td { padding: 12px 14px; border-top: 1px solid var(--line); vertical-align: top; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .matrix tbody tr:hover { background: color-mix(in srgb, var(--surface-alt) 50%, transparent); }
+  .matrix td.entry { width: 100%; white-space: normal; } .matrix td.entry p { margin: 2px 0 0; }
+  .entry b { font-size: 14px; font-weight: 600; color: var(--ink); margin-right: 8px; } td strong { color: var(--ink); }
+  .matrix .id { color: var(--accent-text); font-weight: 600; } .matrix .id small { display: block; font-weight: 400; color: var(--muted); }
+  .removed { margin: 0; padding-left: 20px; color: var(--muted); }
+  footer { padding: 24px 0 48px; font-size: 12px; color: var(--muted); }
+  .warn { color: var(--warn-ink); } .bad { color: var(--danger-ink); }
+  .chip { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-text); font: 600 11px var(--font-body); white-space: nowrap; }
+  .chip.bad { background: var(--danger-bg); color: var(--danger-ink); }
+  .legend { align-items: center; margin-bottom: 12px; }
+  .key { display: inline-block; width: 22px; height: 11px; margin-right: 6px; border-radius: 2px; background: var(--series-1); vertical-align: -1px; }
+  .key.crit { background: repeating-linear-gradient(135deg, var(--series-1) 0 3px, var(--surface) 3px 5px); outline: 2px solid var(--ink); outline-offset: -1px; }
+  .key.done { background: var(--surface-alt); border: 1.5px solid var(--series-1); }
+  .key.doing { background: var(--surface); border: 2px dashed var(--ink); }
+  .key.today { width: 2px; height: 13px; background: var(--danger-ink); }
+
+  .gantt { overflow: auto; border: 1px solid var(--line); border-radius: 4px; --names: 260px; }
+  .ghead, .gbody { display: flex; align-items: flex-start; width: max-content; }
+  .ghead { align-items: stretch; }
+  div.was::first-letter { text-transform: uppercase; }
+  .ghead { position: sticky; top: 0; z-index: 3; background: var(--surface-alt); border-bottom: 1px solid var(--line-strong); }
+  .gnames { position: sticky; left: 0; z-index: 2; width: var(--names); flex: none; background: var(--surface); border-right: 1px solid var(--line-strong); }
+  .ghead .gnames { background: var(--surface-alt); padding: 6px 10px; font: 600 11px var(--font-mono); color: var(--muted); }
+  .gantt svg { display: block; flex: none; }
+  .gr { position: relative; }
+  .gantt svg.slice { position: absolute; left: 100%; top: -1px; }
+  .gantt text { font: 500 11px var(--font-mono); fill: var(--muted); }
+  .gr { display: flex; gap: 6px; align-items: center; min-height: 34px; padding: 4px 10px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+  .gr > span:last-child { min-width: 0; }
+  .gr.track { min-height: 28px; background: var(--surface-alt); font: 700 11px var(--font-mono); color: var(--muted); }
+  .gr[data-id] { cursor: pointer; }
+  .gr:focus-visible, .node:focus-visible { outline-offset: -2px; }
+  .gridline { stroke: var(--line); } .rowline { stroke: var(--line); } .trackbg { fill: var(--surface-alt); }
+  .bar-item { cursor: pointer; }
+  .bar-item .fill { stroke: none; }
+  .bar-item.done .fill { fill: var(--surface-alt) !important; stroke: var(--c); stroke-width: 1.5; }
+  .bar-item.doing .edge { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 5 3; fill: none; }
+  .bar-item.crit .edge { stroke: var(--ink); stroke-width: 2; fill: url(#hatch); }
+  .bar-item.crit.doing .edge { stroke-dasharray: 5 3; }
+  .hatch { stroke: var(--surface); stroke-width: 2; }
+  .stone path { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
+  .stone.late path { fill: var(--danger-ink); }
+  .stone text { font-weight: 700; fill: var(--ink); } .stone.late text { fill: var(--danger-ink); }
+  .edge-line { fill: none; stroke: var(--muted); stroke-width: 1.2; opacity: .55; }
+  .edge-tip { fill: var(--muted); opacity: .7; }
+  .to-stone { display: none; }
+  .busy-plot .edge-line { opacity: .22; } .busy-plot .edge-tip { opacity: .35; }
+  .today { stroke: var(--danger-ink); stroke-width: 2; }
+
+  .graph { overflow: auto; }
+  .gwrap { position: relative; display: flex; align-items: flex-start; gap: 40px; width: max-content; min-width: 100%; padding: 2px; }
+  .gwrap svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .wcol { position: relative; display: flex; flex-direction: column; gap: 12px; width: 180px; flex: none; }
+  .wcol h4 { margin: 0; font: 700 11px var(--font-mono); color: var(--muted); }
+  .node { border: 1px solid var(--line-strong); border-left: 5px solid var(--c); border-radius: 5px; background: var(--surface); padding: 8px 10px; font-size: 12.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; }
+  .node small { display: block; margin-top: 3px; font: 400 11px var(--font-mono); color: var(--muted); }
+  .node.crit { border: 2px solid var(--ink); border-left: 5px double var(--ink); }
+  .pass { height: 2px; flex: none; }
+  .date { white-space: nowrap; }
+  .node.done { background: var(--surface-alt); } .node.doing { border-style: dashed; }
+
+  .hl [data-id]:not(.on), .hl [data-stone]:not(.on) { opacity: .3; }
+  .hl .edge-line:not(.on), .hl .edge-tip:not(.on) { opacity: .12; }
+  .hl .edge-line.on { stroke: var(--accent); stroke-width: 2.4; opacity: 1; }
+  .hl .edge-tip.on { fill: var(--accent); opacity: 1; }
+  .hl .to-stone.on { display: inline; }
+  .node.self, .gr.self { background: var(--accent-soft); }
+
+  .waves { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 16px; }
+  .wave ul { list-style: none; margin: 10px 0 0; padding: 0; }
+  .wave li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+  .matrix:first-child { margin-top: 0; }
+  .matrix table { min-width: 720px; }
+  .matrix td { overflow-wrap: break-word; }
+  .matrix td.wrap-cell { white-space: normal; min-width: 150px; max-width: 260px; }
+  .matrix td.entry { min-width: 260px; width: 40%; }
+  .entry dl { margin: 4px 0 0; } .entry dt { display: inline; font-weight: 600; } .entry dd { display: inline; margin: 0; white-space: pre-line; } .entry dl div { margin-top: 2px; }
+  .plain { max-width: 92ch; margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
+  .stats { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+
+  @media (min-width: 768px) { .topbar nav { display: flex; } }
+  @media (min-width: 1100px) { .split.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  @media (max-width: 640px) { .gantt { --names: 140px; } .gr { padding: 4px 6px; font-size: 12px; } .panel { padding: 12px; } .full .pbody { padding: 10px; } }
+  .full .pbody { display: flex; flex-direction: column; }
+  .full .gantt, .full .graph { flex: 1; min-height: 0; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
+  @page { margin: 12mm; }
+  @media print {
+    :root:not(#_) { --bg: #fff; --surface: #fff; --surface-alt: #eee; --ink: #111; --muted: #444; --line: #ccc; --line-strong: #999; --accent: #5E4685; --accent-soft: #EFEBF6; --accent-text: #4E3970; --accent-ink: #fff;
+      --series-1: #5E4685; --series-2: #AA3E5D; --series-3: #2E695E; --series-4: #A3511E; --ok-ink: #225249; --warn-ink: #854015; --danger-bg: #F8E6EC; --danger-ink: #8C304B; color-scheme: light; }
+    * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    body { font-size: 12px; }
+    .wrap { padding: 0; }
+    .topbar, .toolbar, .expand, #scrim { display: none !important; }
+    .band { padding: 14px 0; } .bandhead { break-after: avoid; } .stat { animation: none; }
+    .panel { border: 0; padding: 0; }
+    .pbody, .gantt, .graph, .matrix { overflow: visible; }
+    .ghead, .gnames { position: static; }
+    .gr.track { min-height: 34px; break-after: avoid; }
+    .matrix table { min-width: 0; font-size: 11px; } .matrix td, .matrix th { padding: 5px 6px; white-space: normal; } .matrix td.entry, .matrix td.wrap-cell { min-width: 0; width: auto; } .matrix td.entry { width: 45%; }
+    tr, .gr, .wave li, .card, .node, .graph, .gantt, .panel { break-inside: avoid; }
+  }
+</style>
+</head>
+<body data-palette="iris-sakura">
+<div id="app"></div>
+<div id="scrim" hidden></div>
+<script>
+const TEXT = /*ROADMAP_DATA*/null;
+const LABELS = {"en":{"recommendation":"Recommendation","asksTitle":"Decisions needed from you","outcomeAsks":"Recommendation & asks","figures":"Key figures","end":"End","items":"Items","milestones":"Milestones","critical":"On the critical path","done":"done","inProgress":"in progress","planned":"planned","late":"late","onTime":"on time","gantt":"Gantt","ganttSub":"Hover or focus an item to see what it needs and what it unlocks.","order":"Execution order","wave":"Wave","firstWave":"can start first","after":"after","unlocks":"unlocks","nothing":"unlocks nothing else","graph":"Prerequisites","graphSub":"Arrows point from a prerequisite to what depends on it. Columns are waves.","milestone":"Milestone","date":"Date","due":"Due","state":"State","needs":"Needs","outcome":"Outcome","ranked":"Items by priority","rankedSub":"Sorted by priority, then impact. In the schedule, a prerequisite goes ahead when it unblocks something more important.","item":"Item","priority":"Priority","why":"Why","doneWhen":"Done when","goal":"Goal","impact":"Impact","confidence":"Confidence","slack":"Slack","when":"When","status":"Status","risk":"Risk","evidence":"Evidence","proposed":"proposed","goals":"Goals & guidelines","goalsNav":"Goals","measure":"Measure","guidelines":"Guidelines","later":"Not now & assumptions","laterNav":"Not now","notNow":"Not now","assumptions":"Assumptions","removed":"Removed since earlier versions","removedNav":"Removed","removedIn":"removed in","addedIn":"added in","changedIn":"changed in","was":"was","none":"none","high":"high","medium":"medium","low":"low","c_high":"high","c_medium":"medium","c_low":"low","day":"Day","week":"Week","month":"Month","dayShort":"D","weekShort":"W","monthShort":"M","days":"days","weeks":"weeks","months":"months","day1":"day","week1":"week","month1":"month","expand":"Expand","close":"Close","light":"Light","dark":"Dark","appearance":"Light or dark appearance","sections":"Page sections","given":"Given roadmap","explore":"Explored roadmap","atATime":"at a time","track":"Track","other":"Other","today":"today","open":"open","footer":"Generated by the roadmap-planner skill","versions":"versions","noData":"No roadmap data. Render this file with scripts/roadmap.py.","other_items":"items","title":"title","start":"start","duration":"duration","at":"pinned at","source":"source","done_when":"done when","crit":"critical","criticalNote":"A critical item moves the end date if it slips.","summaryNote":"Dates are computed from durations, prerequisites and capacity.","fullscreen":"fullscreen view"},"es":{"recommendation":"Recomendación","asksTitle":"Decisiones que necesitamos de ti","outcomeAsks":"Recomendación y decisiones","figures":"Cifras clave","end":"Fin","items":"Elementos","milestones":"Hitos","critical":"En la ruta crítica","done":"hecho","inProgress":"en curso","planned":"planeado","late":"atrasado","onTime":"a tiempo","gantt":"Gantt","ganttSub":"Pasa el cursor o enfoca un elemento para ver qué necesita y qué desbloquea.","order":"Orden de ejecución","wave":"Ola","firstWave":"puede empezar primero","after":"después de","unlocks":"desbloquea","nothing":"no desbloquea nada más","graph":"Prerrequisitos","graphSub":"Las flechas van del prerrequisito a lo que depende de él. Las columnas son olas.","milestone":"Hito","date":"Fecha","due":"Fecha límite","state":"Estado","needs":"Necesita","outcome":"Resultado","ranked":"Elementos por prioridad","rankedSub":"Ordenados por prioridad y luego impacto. En el calendario, un prerrequisito se adelanta cuando desbloquea algo más importante.","item":"Elemento","priority":"Prioridad","why":"Por qué","doneWhen":"Terminado cuando","goal":"Objetivo","impact":"Impacto","confidence":"Confianza","slack":"Holgura","when":"Cuándo","status":"Estado","risk":"Riesgo","evidence":"Evidencia","proposed":"propuesto","goals":"Objetivos y lineamientos","goalsNav":"Objetivos","measure":"Medida","guidelines":"Lineamientos","later":"Por ahora no y supuestos","laterNav":"Por ahora no","notNow":"Por ahora no","assumptions":"Supuestos","removed":"Quitado desde versiones anteriores","removedNav":"Quitado","removedIn":"quitado en","addedIn":"agregado en","changedIn":"cambiado en","was":"antes","none":"ninguno","high":"alto","medium":"medio","low":"bajo","c_high":"alta","c_medium":"media","c_low":"baja","day":"Día","week":"Semana","month":"Mes","dayShort":"D","weekShort":"S","monthShort":"M","days":"días","weeks":"semanas","months":"meses","day1":"día","week1":"semana","month1":"mes","expand":"Ampliar","close":"Cerrar","light":"Claro","dark":"Oscuro","appearance":"Apariencia clara u oscura","sections":"Secciones de la página","given":"Roadmap dado","explore":"Roadmap explorado","atATime":"a la vez","track":"Frente","other":"Otros","today":"hoy","open":"abiertas","footer":"Generado por el skill roadmap-planner","versions":"versiones","noData":"No hay datos. Genera este archivo con scripts/roadmap.py.","other_items":"elementos","title":"título","start":"inicio","duration":"duración","at":"fijado en","source":"origen","done_when":"terminado cuando","crit":"crítico","criticalNote":"Si un elemento crítico se retrasa, se retrasa el fin.","summaryNote":"Las fechas se calculan a partir de duraciones, prerrequisitos y capacidad.","fullscreen":"vista completa"}};
+/** Every object gets no prototype, so a "__proto__" key in the data is only a name and a missing field reads as undefined. */
+const DATA = TEXT && JSON.parse(TEXT, (key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.assign(Object.create(null), value) : value);
+const LANG = DATA?.lang === "es" ? "es" : "en", T = LABELS[LANG];
+const ICONS = {check: "M20 6L9 17l-5-5", expand: "M15 3h6v6M21 3l-7 7M3 21l7-7M9 21H3v-6", close: "M14 10l7-7M20 10h-6V4M3 21l7-7M4 14h6v6", moon: "M12 3a6 6 0 009 9 9 9 0 11-9-9z",
+  sun: "M16 12a4 4 0 11-8 0 4 4 0 018 0zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"};
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+
+/** Escape text for HTML: roadmap data is written by agents and must never run as markup. */
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
+/** The only inline markup allowed in roadmap text: `code` and **bold**, applied after escaping. */
+const fmt = text => esc(text).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+const prose = text => String(text ?? "").split(/\n\s*\n/).filter(b => b.trim()).map(b => `<p>${fmt(b.trim())}</p>`).join("");
+
+const ITEMS = DATA?.items || [], STONES = DATA?.milestones || [], BY_ID = new Map(ITEMS.map(i => [i.id, i]));
+const AFTER = new Map(ITEMS.map(i => [i.id, ITEMS.filter(j => j.needs?.includes(i.id))]));
+const TRACKS = [...new Set(ITEMS.map(i => i.track || ""))];
+const colour = item => `var(--series-${TRACKS.indexOf(item.track || "") % 4 + 1})`;
+const names = ids => (ids || []).map(id => BY_ID.get(id)?.title ?? id);
+
+const dateFormat = options => new Intl.DateTimeFormat(LANG === "es" ? "es-ES" : "en-GB", {timeZone: "UTC", ...options});
+const LONG = dateFormat({day: "numeric", month: "short", year: "numeric"}), SHORT = dateFormat({day: "numeric", month: "short"}), MONTH = dateFormat({month: "short", year: "2-digit"});
+const asDate = iso => new Date(iso + "T00:00:00Z");
+/** A computed moment: an ISO date, or without a start date a unit offset. */
+const when = value => value == null ? "" : typeof value === "number" ? `${T[DATA.unit]} ${value + 1}` : LONG.format(asDate(value));
+const range = item => item.start === item.end ? when(item.start) : `${when(item.start)} – ${when(item.end)}`;
+/** Card dates: each stays whole, and the year shows only where it tells something. */
+function shortRange(item) {
+  if (typeof item.start === "number") return `<span class="date">${esc(when(item.start))}</span>${item.start === item.end ? "" : ` – <span class="date">${esc(when(item.end))}</span>`}`;
+  const [from, to] = [item.start, item.end].map(d => d.slice(0, 4)), one = from === to;
+  const show = (iso, year) => `<span class="date">${esc((year ? LONG : SHORT).format(asDate(iso)))}</span>`;
+  const end = show(item.end, !one || to !== DATA.axis[0].slice(0, 4));
+  return item.start === item.end ? end : `${show(item.start, !one)} – ${end}`;
+}
+const count = n => `${n} ${T[DATA.unit + (n === 1 ? "1" : "s")]}`;
+const STATUS = {done: ["✓", "done"], "in-progress": ["◐", "inProgress"], planned: ["○", "planned"]};
+const classes = i => (i.critical ? " crit" : "") + (i.status === "done" ? " done" : i.status === "in-progress" ? " doing" : "");
+const glyph = i => i.status === "done" || i.status === "in-progress" ? STATUS[i.status][0] + " " : "";
+const describe = i => [i.title, range(i), i.status && T[STATUS[i.status][1]], i.critical && T.critical, i.needs?.length && `${T.needs}: ${names(i.needs).join(", ")}`,
+  AFTER.get(i.id).length && `${T.unlocks}: ${AFTER.get(i.id).map(j => j.title).join(", ")}`].filter(Boolean).join(". ");
+
+/** Version marks start at v2, so a first roadmap stays clean. */
+function stamp(entry) {
+  if (!(entry.changed > 1)) return "";
+  const added = entry.added === entry.changed;
+  return `<span class="stamp ${added ? "added" : "changed"}">· ${added ? T.addedIn : T.changedIn} v${esc(entry.changed)}</span>`;
+}
+const FIELD = {done_when: "doneWhen", source: "source", needs: "needs", start: "start", end: "end", date: "date", due: "due", late: "late", at: "at"};
+function was(entry) {
+  if (!(entry.changed > entry.added)) return "";
+  return Object.entries(entry.was || {}).map(([key, old]) => {
+    const shown = old == null ? T.none : ["start", "end", "date"].includes(key) || key === "due" ? when(old) : key === "needs" ? names(old).join(", ")
+      : key === "status" ? T[STATUS[old]?.[1]] ?? old : key === "impact" ? T[old] ?? old : key === "confidence" ? T["c_" + old] ?? old : key === "late" ? (old ? T.late : T.onTime) : old;
+    return `<div class="was">${esc(T[FIELD[key] || key] || key)} · ${esc(T.was)}: <s>${esc(shown)}</s></div>`;
+  }).join("");
+}
+
+let bandCount = 0;
+/** One numbered band: number and title above full-width content. */
+function band(id, title, content, sub = "") {
+  return `<section class="band" id="${id}"><div class="bandhead"><span class="rail-num">${String(++bandCount).padStart(2, "0")}</span>
+    <h2>${esc(title)}</h2>${sub && `<span class="sub">${esc(sub)}</span>`}</div>${content}</section>`;
+}
+const expandLabel = open => open ? `<small>Esc</small>${icon("close")}${T.close}` : icon("expand") + T.expand;
+/** The kit's ExpandablePanel. The slot keeps the page from jumping while its panel is fullscreen. */
+function panel(title, content, sub) {
+  return `<div class="slot"><div class="panel" data-title="${esc(title)}"><div class="phead"><div><h3>${esc(title)}</h3><div class="sub">${esc(sub)}</div></div>
+    <div class="actions"><button type="button" class="theme-btn expand" aria-label="${esc(`${T.expand}: ${title}`)}">${expandLabel(false)}</button></div></div>
+    <div class="pbody">${content}</div></div></div>`;
+}
+function setFull(next) {
+  const open = document.querySelector(".panel.full");
+  if (open) {
+    open.classList.remove("full");
+    ["role", "aria-modal", "aria-label"].forEach(name => open.removeAttribute(name));
+    open.parentElement.style.height = "";
+  }
+  if (next) {
+    next.parentElement.style.height = next.offsetHeight + "px";
+    next.classList.add("full");
+    Object.entries({role: "dialog", "aria-modal": "true", "aria-label": `${next.dataset.title}: ${T.fullscreen}`}).forEach(([k, v]) => next.setAttribute(k, v));
+  }
+  document.getElementById("scrim").hidden = !next;
+  document.body.style.overflow = next ? "hidden" : "";
+  const target = next || open, button = target?.querySelector(".expand");
+  if (!button) return;
+  button.innerHTML = expandLabel(Boolean(next));
+  button.setAttribute("aria-label", `${next ? T.close : T.expand}: ${target.dataset.title}`);
+  button.focus({preventScroll: true});
+}
+function wirePanels() {
+  document.getElementById("scrim").addEventListener("click", () => setFull(null));
+  $$(".expand").forEach(button => button.addEventListener("click", () => {
+    const own = button.closest(".panel");
+    setFull(own.classList.contains("full") ? null : own);
+  }));
+  document.addEventListener("keydown", event => {
+    const open = document.querySelector(".panel.full");
+    if (!open) return;
+    if (event.key === "Escape") setFull(null);
+    if (event.key !== "Tab") return;
+    const stops = $$('button, [tabindex="0"]', open), first = stops[0], last = stops[stops.length - 1];
+    if (document.activeElement !== (event.shiftKey ? first : last) && open.contains(document.activeElement)) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  });
+}
+
+/** Everything an item waits for, or everything that waits for it. */
+function reach(id, next) {
+  const seen = new Set([id]), stack = [id];
+  while (stack.length) for (const other of next(stack.pop())) if (!seen.has(other)) { seen.add(other); stack.push(other); }
+  return seen;
+}
+let lit = null;
+function highlight(id) {
+  lit = id;
+  const root = document.getElementById("app");
+  root.classList.toggle("hl", id != null);
+  const before = id == null ? new Set() : reach(id, x => BY_ID.get(x).needs || []), after = id == null ? new Set() : reach(id, x => AFTER.get(x).map(i => i.id));
+  const chain = x => before.has(x) || after.has(x);
+  const stones = new Set(STONES.filter(m => m.needs?.some(n => after.has(n))).map(m => m.id));
+  $$("[data-id]").forEach(el => { el.classList.toggle("on", chain(el.dataset.id)); el.classList.toggle("self", el.dataset.id === id); });
+  $$("[data-stone]").forEach(el => el.classList.toggle("on", stones.has(el.dataset.stone)));
+  $$("[data-from]").forEach(el => {
+    const {from, to, ms} = el.dataset;
+    el.classList.toggle("on", ms != null ? after.has(from) && stones.has(ms) : (before.has(from) && before.has(to)) || (after.has(from) && after.has(to)));
+  });
+}
+function wireHighlight() {
+  const root = document.getElementById("app"), of = event => event.target.closest?.("[data-id]")?.dataset.id;
+  const held = () => document.activeElement?.closest?.("[data-id]")?.dataset.id ?? null;
+  root.addEventListener("mouseover", event => { const id = of(event) ?? held(); if (id !== lit) highlight(id); });
+  root.addEventListener("mouseleave", () => highlight(held()));
+  root.addEventListener("focusin", event => highlight(of(event) ?? null));
+  root.addEventListener("focusout", () => highlight(null));
+  document.addEventListener("keydown", event => { if (event.key === "Escape") highlight(null); });
+}
+
+const curve = (x1, y1, x2, y2) => {
+  const bend = Math.max(14, Math.min(40, (x2 - x1) / 2));
+  return `C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`;
+};
+/** An arrow from (x1,y1) to (x2,y2), running flat through each free slot [left, right, mid] on the way. */
+const arrow = (x1, y1, x2, y2, data, via = []) => {
+  let path = `M${x1} ${y1}`, x = x1, y = y1;
+  for (const [left, right, mid] of via) {
+    path += `${curve(x, y, left, mid)}H${right}`;
+    [x, y] = [right, mid];
+  }
+  return `<path class="edge-line${data.ms != null ? " to-stone" : ""}" ${attrs(data)} d="${path}${curve(x, y, x2 - 5, y2)}"/>` +
+    `<path class="edge-tip${data.ms != null ? " to-stone" : ""}" ${attrs(data)} d="M${x2} ${y2}l-6-3.5v7z"/>`;
+};
+const attrs = data => Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
+let printing = false;
+
+/** Rows in the Gantt: tracks with their items in start order, then the milestones. */
+function ganttRows() {
+  const rows = [], titled = TRACKS.some(Boolean);
+  const first = track => Math.min(...ITEMS.filter(i => (i.track || "") === track).map(i => i.s));
+  for (const track of [...TRACKS].sort((a, b) => first(a) - first(b))) {
+    if (titled) rows.push({head: track || T.other});
+    rows.push(...ITEMS.filter(i => (i.track || "") === track).sort((a, b) => a.s - b.s || a.lane - b.lane).map(item => ({item})));
+  }
+  if (STONES.some(m => m.pos != null)) rows.push({head: T.milestones}, ...STONES.filter(m => m.pos != null).map(stone => ({stone})));
+  return rows;
+}
+function ganttShell() {
+  const rows = ganttRows().map(({head, item, stone}) => head != null ? `<div class="gr track">${esc(head)}</div>`
+    : item ? `<div class="gr" data-id="${esc(item.id)}" tabindex="0" role="group" aria-label="${esc(describe(item))}"><span aria-hidden="true">${glyph(item)}</span><span>${esc(item.title)}</span></div>`
+    : `<div class="gr" data-stone="${esc(stone.id)}"><span aria-hidden="true">◆</span><span>${esc(stone.title)}${stone.late ? ` <span class="chip bad">⚑ ${T.late}</span>` : ""}</span></div>`).join("");
+  const has = test => ITEMS.some(test), dated = DATA.axis, now = today();
+  const legend = [[has(i => i.critical), "crit", T.critical], [has(i => i.status === "done"), "done", "✓ " + T.done], [has(i => i.status === "in-progress"), "doing", "◐ " + T.inProgress],
+    [dated && now >= DATA.axis[0] && now < DATA.axis[DATA.span], "today", T.today]].filter(([show]) => show).map(([, cls, label]) => `<span><i class="key ${cls}"></i>${esc(label)}</span>`).join("");
+  return `<div class="legend">${legend}${STONES.length ? `<span>◆ ${T.milestone}</span>` : ""}</div>
+    <div class="gantt" tabindex="0" role="region" aria-label="${T.gantt}"><div class="ghead"><div class="gnames">${esc(T.item)}</div><svg class="gaxis"></svg></div>
+    <div class="gbody"><div class="gnames">${rows}</div><svg class="gplot" aria-hidden="true"></svg></div></div>`;
+}
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n, i) => String(n).padStart(i ? 2 : 4, "0")).join("-"); };
+/** Draw the timeline to match the measured height of each name row, so long titles can wrap freely. */
+function drawGantt() {
+  document.querySelector(".gplot").classList.toggle("busy-plot", ITEMS.length > 25);
+  const box = document.querySelector(".gantt"), list = box.querySelector(".gbody .gnames"), span = DATA.span;
+  const namesW = list.offsetWidth, room = (printing ? 690 : box.clientWidth) - namesW - 24;
+  const minPx = printing ? 0 : {day: 24, week: 34, month: 56}[DATA.unit], unit = Math.min(160, Math.max(minPx, room / span));
+  const W = Math.ceil(span * unit) + 24, H = list.offsetHeight, x = k => 8 + k * unit;
+  const step = Math.max(1, Math.ceil((DATA.axis ? 58 : 36) / unit));
+  const label = k => !DATA.axis ? T[DATA.unit + "Short"] + (k + 1) : (DATA.unit === "month" ? MONTH : SHORT).format(asDate(DATA.axis[k]));
+  let axis = "", grid = "";
+  for (let k = 0; k < span; k += step) {
+    if (W - x(k) > (DATA.axis ? 50 : 24)) axis += `<text x="${x(k) + 3}" y="${DATA.axis ? 27 : 18}">${esc(label(k))}</text>`;
+    if (DATA.axis && (k === 0 || DATA.axis[k].slice(0, 4) !== DATA.axis[k - step].slice(0, 4)) && DATA.unit !== "month") axis += `<text x="${x(k) + 3}" y="12">${DATA.axis[k].slice(0, 4)}</text>`;
+    grid += `<line class="gridline" x1="${x(k)}" x2="${x(k)}" y1="0" y2="${H}"/>`;
+  }
+  grid += `<line class="gridline" x1="${x(span)}" x2="${x(span)}" y1="0" y2="${H}"/>`;
+  const rows = ganttRows(), at = new Map(), stoneAt = new Map();
+  let back = "", bars = "";
+  [...list.children].forEach((el, n) => {
+    const {head, item, stone} = rows[n], top = el.offsetTop, h = el.offsetHeight, mid = top + h / 2;
+    if (head != null) back += `<rect class="trackbg" x="0" y="${top}" width="${W}" height="${h}"/>`;
+    back += `<line class="rowline" x1="0" x2="${W}" y1="${top + .5}" y2="${top + .5}"/>`;
+    if (item) {
+      const left = x(item.s) + 1, width = Math.max(4, item.duration * unit - 2);
+      at.set(item.id, {left, right: left + width, mid});
+      bars += `<g class="bar-item${classes(item)}" data-id="${esc(item.id)}" style="--c:${colour(item)}"><title>${esc(describe(item))}</title>
+        <rect class="fill" x="${left}" y="${mid - 9}" width="${width}" height="18" rx="3" fill="${colour(item)}"/><rect class="edge" x="${left}" y="${mid - 9}" width="${width}" height="18" rx="3" fill="none"/></g>`;
+    } else if (stone) {
+      stoneAt.set(stone.id, {x: x(stone.pos), mid});
+      const flip = x(stone.pos) > W - 110;
+      bars += `<g class="stone${stone.late ? " late" : ""}" data-stone="${esc(stone.id)}"><path d="M${x(stone.pos)} ${mid - 8}l8 8-8 8-8-8z"/>
+        <text x="${x(stone.pos) + (flip ? -12 : 12)}" y="${mid + 4}" text-anchor="${flip ? "end" : "start"}">${stone.late ? "! " : ""}${esc(typeof stone.date === "number" ? label(stone.date) : SHORT.format(asDate(stone.date)))}</text></g>`;
+    }
+  });
+  let edges = "";
+  for (const item of ITEMS) for (const need of item.needs || []) edges += arrow(at.get(need).right, at.get(need).mid, at.get(item.id).left, at.get(item.id).mid, {from: need, to: item.id});
+  for (const stone of STONES) for (const need of stone.pos != null ? stone.needs : []) edges += arrow(at.get(need).right, at.get(need).mid, stoneAt.get(stone.id).x - 7, stoneAt.get(stone.id).mid, {from: need, ms: stone.id});
+  let now = "";
+  const day = today();
+  if (DATA.axis && day >= DATA.axis[0] && day < DATA.axis[span]) {
+    const k = DATA.axis.findIndex((d, n) => day >= d && day < DATA.axis[n + 1]), part = (asDate(day) - asDate(DATA.axis[k])) / (asDate(DATA.axis[k + 1]) - asDate(DATA.axis[k]));
+    now = `<line class="today" x1="${x(k + part)}" x2="${x(k + part)}" y1="0" y2="${H}"/>`;
+  }
+  const size = (svg, h, content) => { svg.setAttribute("width", W); svg.setAttribute("height", h); svg.setAttribute("viewBox", `0 0 ${W} ${h}`); svg.innerHTML = content; };
+  size(box.querySelector(".gaxis"), 34, axis);
+  size(box.querySelector(".gplot"), H, `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatch" x1="1" x2="1" y1="0" y2="6"/></pattern></defs>${back}${grid}${edges}${bars}${now}`);
+  highlight(lit);
+}
+
+/**
+ * For a chart taller than a page: each row carries its own slice of the timeline, so a page break never separates
+ * a name from its bar. Redrawing undoes it.
+ */
+function sliceGantt(gantt) {
+  const plot = gantt.querySelector(".gplot"), width = plot.getAttribute("width");
+  const rows = [...gantt.querySelector(".gbody .gnames").children].map(row => [row, row.offsetTop, row.offsetHeight]);
+  const axis = gantt.querySelector(".gaxis").innerHTML;
+  for (const [row, top, height] of rows) // a track heading repeats the date axis, so each page has one
+    row.insertAdjacentHTML("beforeend", `<svg class="slice" aria-hidden="true" width="${width}" height="${height}" viewBox="0 ${top} ${width} ${height}">${plot.innerHTML}${row.classList.contains("track") ? `<g transform="translate(0 ${top})">${axis}</g>` : ""}</svg>`);
+  plot.innerHTML = ""; // drawing fills it again
+  plot.style.display = "none";
+  plot.parentElement.style.display = "block";
+  gantt.style.breakInside = gantt.closest(".panel").style.breakInside = "auto";
+}
+/**
+ * Columns are waves. An arrow that skips columns gets an empty slot in each one, shared by all arrows from the same
+ * source, so it never runs behind a card. Inside a column, cards and slots sit near where their arrows come from.
+ */
+function graphShell() {
+  const slot = (wave, id) => `${wave} ${id}`;
+  const last = Math.max(...ITEMS.map(i => i.wave)), place = new Map();
+  const columns = Array.from({length: last}, (_, n) => n + 1).map(wave => {
+    const list = ITEMS.filter(i => i.wave === wave).map(i => ({item: i, from: (i.needs || []).map(n => BY_ID.get(n).wave === wave - 1 ? n : slot(wave - 1, n))}));
+    for (const source of ITEMS) if (source.wave < wave && AFTER.get(source.id).some(j => j.wave > wave))
+      list.push({source: source.id, from: [source.wave === wave - 1 ? source.id : slot(wave - 1, source.id)]});
+    const weight = e => e.from.length ? e.from.reduce((sum, key) => sum + place.get(key), 0) / e.from.length : 0;
+    list.sort((a, b) => weight(a) - weight(b));
+    list.forEach((e, n) => place.set(e.item ? e.item.id : slot(wave, e.source), n));
+    return `<div class="wcol"><h4>${T.wave} ${wave}</h4>${list.map(({item: i, source}) => !i ? `<div class="pass" data-slot="${esc(slot(wave, source))}"></div>` : `<div class="node${classes(i)}" data-id="${esc(i.id)}" tabindex="0" role="group" aria-label="${esc(describe(i))}" style="--c:${colour(i)}">${glyph(i)}${esc(i.title)}
+      <small>${shortRange(i)}${i.critical ? ` · <span class="date">▲ ${esc(T.crit)}</span>` : ""}</small></div>`).join("")}</div>`;
+  });
+  return `<div class="graph" tabindex="0" role="region" aria-label="${T.graph}"><div class="gwrap"><svg aria-hidden="true"></svg>${columns.join("")}</div></div>`;
+}
+function drawGraph() {
+  const wrap = document.querySelector(".gwrap"), svg = wrap.querySelector("svg"), nodes = new Map($$(".node", wrap).map(n => [n.dataset.id, n]));
+  const slots = new Map($$(".pass", wrap).map(n => [n.dataset.slot, n]));
+  svg.setAttribute("width", 0);
+  svg.setAttribute("height", 0);
+  const W = wrap.scrollWidth, H = wrap.scrollHeight;
+  const box = n => { const col = n.parentElement; return {left: col.offsetLeft + n.offsetLeft, right: col.offsetLeft + n.offsetLeft + n.offsetWidth, mid: col.offsetTop + n.offsetTop + n.offsetHeight / 2}; };
+  svg.setAttribute("width", W);
+  svg.setAttribute("height", H);
+  svg.innerHTML = ITEMS.flatMap(i => (i.needs || []).map(need => {
+    const from = box(nodes.get(need)), to = box(nodes.get(i.id)), via = [];
+    for (let wave = BY_ID.get(need).wave + 1; wave < i.wave; wave++) {
+      const free = box(slots.get(`${wave} ${need}`));
+      via.push([free.left, free.right, free.mid]);
+    }
+    return arrow(from.right, from.mid, to.left, to.mid, {from: need, to: i.id}, via);
+  })).join("");
+  highlight(lit);
+}
+
+function waves() {
+  const last = Math.max(...ITEMS.map(i => i.wave));
+  return `<div class="waves">${Array.from({length: last}, (_, n) => n + 1).map(wave => `<div class="card wave"><h3>${T.wave} ${wave}</h3>${wave === 1 ? `<div class="sub">${esc(T.firstWave)}</div>` : ""}<ul>${
+    ITEMS.filter(i => i.wave === wave).sort((a, b) => a.s - b.s).map(i => `<li><strong>${glyph(i)}${esc(i.title)}</strong><div class="sub">${esc(range(i))}</div>
+      ${i.needs?.length ? `<div class="sub">${esc(T.after)}: ${esc(names(i.needs).join(", "))}</div>` : ""}
+      <div class="sub">${AFTER.get(i.id).length ? `${esc(T.unlocks)}: ${esc(AFTER.get(i.id).map(j => j.title).join(", "))}` : esc(T.nothing)}</div></li>`).join("")}</ul></div>`).join("")}</div>`;
+}
+/** A table that leaves out a column nobody filled in. */
+function table(label, columns, rows) {
+  const used = columns.filter(([, , cell]) => rows.some(cell));
+  return `<div class="matrix" tabindex="0" role="region" aria-label="${esc(label)}"><table><thead><tr>${used.map(([name]) => `<th scope="col">${esc(name)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(row => `<tr>${used.map(([, type, cell]) => `<td class="${type}">${cell(row) || ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function milestoneTable() {
+  const sorted = [...STONES].sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity));
+  return table(T.milestones, [
+    [T.milestone, "entry", m => `<b>${esc(m.title)}</b>${stamp(m)}${was(m)}`],
+    [T.date, "num", m => esc(when(m.date))],
+    [T.due, "num", m => esc(when(m.due))],
+    [T.state, "num", m => m.late ? `<span class="chip bad">⚑ ${T.late}</span>` : m.due && m.date != null ? `<span class="status ok">● ${T.onTime}</span>` : ""],
+    [T.needs, "wrap-cell", m => esc(names(m.needs).join(", "))],
+    [T.outcome, "wrap-cell", m => fmt(m.outcome || "")],
+  ], sorted);
+}
+const RANK = {high: 0, medium: 1, low: 2};
+function itemTable() {
+  const goals = new Map((DATA.goals || []).map(g => [g.id, g.title]));
+  const sorted = [...ITEMS].sort((a, b) => (a.priority ?? 1e9) - (b.priority ?? 1e9) || (RANK[a.impact] ?? 3) - (RANK[b.impact] ?? 3));
+  const detail = i => [["why", i.why], ["doneWhen", i.done_when], ["risk", i.risk], ["evidence", i.evidence], ["needs", names(i.needs).join(", ")]]
+    .filter(([, v]) => v).map(([k, v]) => `<div><dt>${esc(T[k])}:</dt> <dd>${fmt(v)}</dd></div>`).join("");
+  return table(T.ranked, [
+    [T.priority, "num id", i => i.priority != null ? "P" + i.priority : ""],
+    [T.item, "entry", i => `<b>${fmt(i.title)}</b>${i.source === "proposed" ? `<span class="chip">${T.proposed}</span>` : ""}${stamp(i)}<dl>${detail(i)}</dl>${was(i)}`],
+    [T.goal, "wrap-cell", i => esc(goals.get(i.goal) || "")],
+    [T.when, "num", i => `${[...new Set([i.start, i.end])].map(d => `<span class="date">${esc(when(d))}</span>`).join(" – ")}<br>${esc(count(i.duration))}`],
+    [T.impact, "num", i => i.impact ? T[i.impact] : ""],
+    [T.confidence, "num", i => i.confidence ? T["c_" + i.confidence] : ""],
+    [T.slack, "num", i => i.critical ? `<strong>▲ 0</strong><br>${esc(T.critical.toLowerCase())}` : esc(count(i.slack))],
+    [T.status, "num", i => i.status ? `<span class="status ${i.status === "done" ? "ok" : i.status === "in-progress" ? "busy" : ""}">${STATUS[i.status][0]} ${T[STATUS[i.status][1]]}</span>` : ""],
+  ], sorted);
+}
+function goalsBand() {
+  const goals = DATA.goals || [], rules = DATA.guidelines || [];
+  if (!goals.length && !rules.length) return "";
+  const list = goals.length ? table(T.goalsNav, [
+    [T.goal, "entry", g => `<b>${fmt(g.title)}</b>`], [T.measure, "wrap-cell", g => fmt(g.measure || "")],
+    [T.items, "wrap-cell", g => esc(ITEMS.filter(i => i.goal === g.id).map(i => i.title).join(", "))]], goals) : "";
+  return band("goals", T.goals, list + (rules.length ? `<div class="slot"><h3>${T.guidelines}</h3><ul class="plain">${rules.map(r => `<li>${fmt(r)}</li>`).join("")}</ul></div>` : ""));
+}
+function laterBand() {
+  const later = DATA.later || [], assumed = DATA.assumptions || [];
+  if (!later.length && !assumed.length) return "";
+  return band("later", T.later, `<div class="split ${later.length && assumed.length ? "two" : ""}">${later.length ? `<div><h3>${T.notNow}</h3><ul class="plain">${later.map(l => `<li><strong>${esc(l.title)}</strong>${l.reason ? `: ${fmt(l.reason)}` : ""}</li>`).join("")}</ul></div>` : ""}
+    ${assumed.length ? `<div><h3>${T.assumptions}</h3><ul class="plain">${assumed.map(a => `<li>${fmt(a)}</li>`).join("")}</ul></div>` : ""}</div>`);
+}
+/** Ticking a decision is a reading aid for this visit; nothing is stored or sent. */
+function wireAsks() {
+  const buttons = $$(".asks li button");
+  buttons.forEach(button => button.addEventListener("click", () => {
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    document.getElementById("open-asks").textContent = `${buttons.filter(b => b.getAttribute("aria-pressed") !== "true").length} ${T.open}`;
+  }));
+}
+function wireTheme() {
+  const dark = matchMedia("(prefers-color-scheme: dark)"), buttons = $$("[data-set-theme]");
+  const changed = () => {
+    const now = document.documentElement.dataset.theme || (dark.matches ? "dark" : "light");
+    buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.setTheme === now)));
+  };
+  buttons.forEach(b => b.addEventListener("click", () => { document.documentElement.dataset.theme = b.dataset.setTheme; changed(); }));
+  dark.addEventListener("change", changed);
+  changed();
+}
+/** Redraw when a diagram's box changes width (window, fullscreen), and at paper width for printing. */
+function wireDrawing() {
+  for (const [selector, draw] of [[".gantt", drawGantt], [".graph", drawGraph]]) {
+    let width = 0;
+    const box = document.querySelector(selector);
+    draw();
+    width = box.clientWidth;
+    new ResizeObserver(() => { if (!printing && box.clientWidth !== width) { width = box.clientWidth; draw(); } }).observe(box);
+  }
+  const print = on => {
+    printing = on;
+    setFull(null);
+    highlight(null);
+    const gantt = document.querySelector(".gantt"), wrap = document.querySelector(".gwrap");
+    gantt.style.setProperty("--names", on ? "200px" : "");
+    wrap.style.zoom = "";
+    gantt.style.breakInside = gantt.closest(".panel").style.breakInside = "";
+    for (const node of $$(".gplot, .gbody", gantt)) node.style.display = "";
+    $$(".slice", gantt).forEach(slice => slice.remove());
+    drawGantt();
+    drawGraph();
+    if (on && gantt.offsetHeight > 780) sliceGantt(gantt);
+    if (on) wrap.style.zoom = Math.min(1, 690 / wrap.scrollWidth);
+  };
+  addEventListener("beforeprint", () => print(true));
+  addEventListener("afterprint", () => print(false));
+}
+function render() {
+  const d = DATA, asks = d.asks || [], removed = d.removed || [], versions = d.versions || [];
+  const late = STONES.filter(m => m.late).length, done = ITEMS.filter(i => i.status === "done").length, critical = ITEMS.filter(i => i.critical).length;
+  const outcome = band("outcome", asks.length ? T.outcomeAsks : T.recommendation, `<div class="split ${asks.length ? "two" : ""}"><div class="outcome">${prose(d.summary)}</div>${asks.length ? `
+    <div class="asks" role="region" aria-labelledby="asks-title"><div class="bar"><h3 id="asks-title">${T.asksTitle}</h3><span class="num" id="open-asks" aria-live="polite">${asks.length} ${T.open}</span></div>
+    <ol>${asks.map(a => `<li><button type="button" aria-pressed="false"><span class="box" aria-hidden="true">${icon("check")}</span><span>${fmt(a)}</span></button></li>`).join("")}</ol></div>` : ""}</div>`);
+  const stat = (label, value, note) => `<div class="stat"><div>${esc(label)}</div><div class="stat-val">${esc(value)}</div>${note ? `<div>${note}</div>` : ""}</div>`;
+  const figures = band("figures", T.figures, `<div class="stats">${stat(T.end, when(d.end), esc(count(d.span)))}${stat(T.items, ITEMS.length, done ? esc(`${done} ${T.done}`) : "")}
+    ${STONES.length ? stat(T.milestones, STONES.length, late ? `<span class="bad">⚑ ${late} ${T.late}</span>` : "") : ""}${stat(T.critical, critical, esc(`${d.capacity} ${T.atATime}`))}</div>`, T.summaryNote);
+  const gantt = band("gantt", T.gantt, panel(T.gantt, ganttShell(), `${T.ganttSub} ${T.criticalNote}`));
+  const order = band("order", T.order, waves());
+  const graph = band("graph", T.graph, panel(T.graph, graphShell(), T.graphSub));
+  const stones = STONES.length ? band("milestones", T.milestones, milestoneTable()) : "";
+  const work = band("items", T.ranked, itemTable(), T.rankedSub);
+  const goals = goalsBand(), later = laterBand();
+  const gone = removed.length ? band("removed", T.removed, `<ul class="removed">${removed.map(r => `<li><span class="num">${esc(r.id)}</span> ${esc(r.title)} · ${T.removedIn} v${esc(r.removed)}</li>`).join("")}</ul>`) : "";
+  const nav = [["outcome", T.recommendation], ["gantt", T.gantt], ["order", T.order], ["graph", T.graph], [stones && "milestones", T.milestones], ["items", T.items], [goals && "goals", T.goalsNav], [later && "later", T.laterNav], [gone && "removed", T.removedNav]].filter(([id]) => id);
+  document.getElementById("app").innerHTML = `<header class="topbar"><div class="wrap"><a class="brand" href="#top">Roadmap Planner</a>
+    <nav aria-label="${T.sections}">${nav.map(([id, label]) => `<a href="#${id}">${label}</a>`).join("")}</nav><span class="num">${esc(d.id)} · v${esc(d.version)}</span></div></header>
+    <main class="wrap" id="top"><div class="head"><div class="kicker num"><strong>${d.mode ? T[d.mode] + " · " : ""}v${esc(d.version)}</strong>${d.project ? `<span>${esc(d.project)}</span>` : ""}<span>${esc(d.id)}${d.date ? " · " + esc(d.date) : ""}</span></div><h1>${esc(d.title)}</h1></div>
+    <div class="toolbar bar"><div class="actions"><div class="seg" role="group" aria-label="${T.appearance}"><button type="button" data-set-theme="light">${icon("sun")}${T.light}</button><button type="button" data-set-theme="dark">${icon("moon")}${T.dark}</button></div></div></div>
+    ${outcome}${figures}${gantt}${order}${graph}${stones}${work}${goals}${later}${gone}
+    <footer>${T.footer} · ${esc(d.id)}${versions.length ? ` · ${T.versions}: ${versions.map(v => `v${esc(v.version)} ${esc(v.date)}`).join(" · ")}` : ""}</footer></main>`;
+  wirePanels();
+  wireAsks();
+  wireHighlight();
+  wireDrawing();
+  wireTheme();
+}
+if (DATA) render(); else document.getElementById("app").textContent = T.noData;
+</script>
+</body>
+</html>

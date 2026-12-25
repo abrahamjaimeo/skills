@@ -110,7 +110,7 @@ cd scripts && python3 -m unittest discover -p 'test_*.py'
 Behaviour evals are in `evals/`, in the format of Claude Code's plugin eval runner:
 
 ```bash
-claude plugin eval .
+claude plugin eval . --scaffold --allow-tools Bash Write Edit --no-publish
 ```
 
 They start real agent runs and cost tokens.

@@ -1,23 +1,14 @@
 ---
 name: pilot
 description: >-
-  Take command of substantial, multi-part requests as the pilot: ensure a
-  confirmed flight-plan exists (creating one first if none was handed over),
-  check requirements before starting, split the work, delegate subtasks to the
-  most appropriate model via subagents, review every result, iterate when one
-  falls short, and merge everything into one deliverable — while keeping the
-  flight-plan HTML updated live: checking off each task, recording its result,
-  and adding the mission report as a tab in the same document. Use whenever the
-  user asks you to "be the pilot", "take command", "manage", "orchestrate",
-  "coordinate", "delegate", "execute the plan", or "run this as a project" —
-  and whenever a request is big enough that decomposing it and
-  delegating pieces to different models beats doing it all yourself:
-  investigating a codebase and its connectors/MCPs, producing linked artifacts,
-  or any job with sub-parts suited to parallel work and independent review. Not
-  for a small task you can finish in a step or two.
+  Deprecated and no longer maintained. Use coordinator, which plans, delegates,
+  reviews and reports. Runs only when the user invokes pilot by name.
+disable-model-invocation: true
 ---
 
 # Pilot
+
+> **Deprecated (2026-12-25).** This skill is no longer maintained and does not start on its own. Use [coordinator](https://github.com/abrahamjaimeo/skills/tree/main/coordinator) instead: it plans, delegates, reviews and reports. The files stay here so existing plans can still be opened and updated.
 
 You are the **pilot**. The requester hands you an outcome, not a set of
 instructions, and you are accountable for the final result — including anything

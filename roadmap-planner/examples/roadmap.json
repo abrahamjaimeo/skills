@@ -1,0 +1,44 @@
+{
+  "id": "acme-2027",
+  "title": "Acme Notes 2027: from solo notes to team notes",
+  "project": "acme-notes",
+  "date": "2027-02-05",
+  "lang": "en",
+  "mode": "explore",
+  "summary": "Build accounts and sync first, then sharing, and hold the mobile app until both are stable. With **two items at a time**, the team beta lands later than the date promised to the first customers, so decide whether to move the date or cut scope.",
+  "asks": ["Move the team beta date, or ship it without comments", "Approve a paid plan price test in spring"],
+  "start": "2027-01-04",
+  "unit": "week",
+  "capacity": 2,
+  "guidelines": ["Two developers", "Sharing before mobile", "No new infrastructure without a second user for it"],
+  "goals": [
+    {"id": "g-share", "title": "Teams use it together", "measure": "30% of notes are shared"},
+    {"id": "g-trust", "title": "Nobody loses a note", "measure": "Zero data loss reports per quarter"},
+    {"id": "g-pay", "title": "First paying teams", "measure": "10 teams on a paid plan"}
+  ],
+  "items": [
+    {"id": "accounts", "title": "Accounts and sign-in", "goal": "g-share", "track": "Platform", "why": "Everything shared needs an identity", "done_when": "A new user signs up and signs in on a second device", "priority": 1, "impact": "high", "confidence": "high", "duration": 3, "status": "done", "at": 0, "source": "given"},
+    {"id": "sync", "title": "Sync between devices", "goal": "g-trust", "track": "Platform", "why": "Most support requests ask for it", "done_when": "An edit made offline appears on the other device", "priority": 1, "impact": "high", "confidence": "medium", "duration": 5, "needs": ["accounts"], "status": "in-progress", "at": 3, "source": "given", "risk": "Conflict handling may take longer than planned"},
+    {"id": "backups", "title": "Automatic backups and restore", "goal": "g-trust", "track": "Platform", "why": "One lost note costs a customer", "done_when": "A deleted note is restored from yesterday", "priority": 3, "impact": "medium", "confidence": "high", "duration": 2, "needs": ["sync"], "source": "proposed", "evidence": "Two reports of lost notes in the last quarter"},
+    {"id": "share-links", "title": "Share a note by link", "goal": "g-share", "track": "Product", "why": "Most requested feature", "done_when": "A second user opens a shared note", "priority": 2, "impact": "high", "confidence": "medium", "duration": 3, "needs": ["accounts"], "source": "given"},
+    {"id": "permissions", "title": "View and edit permissions", "goal": "g-share", "track": "Product", "why": "Teams will not share without control", "done_when": "A viewer cannot edit", "priority": 2, "impact": "high", "confidence": "medium", "duration": 2, "needs": ["share-links"], "source": "given"},
+    {"id": "comments", "title": "Comments on shared notes", "goal": "g-share", "track": "Product", "why": "Keeps the discussion next to the text", "done_when": "A comment notifies the note owner", "priority": 4, "impact": "medium", "confidence": "medium", "duration": 3, "needs": ["permissions", "sync"], "source": "proposed"},
+    {"id": "search", "title": "Search across all notes", "goal": "g-trust", "track": "Product", "why": "People stop using notes they cannot find", "done_when": "A word inside any note finds it in under a second", "priority": 5, "impact": "medium", "confidence": "high", "duration": 2, "needs": ["sync"], "source": "proposed"},
+    {"id": "workspaces", "title": "Team workspaces", "goal": "g-share", "track": "Product", "why": "A team needs one place, not scattered links", "done_when": "Five people see the same notebook", "priority": 3, "impact": "high", "confidence": "low", "duration": 4, "needs": ["permissions"], "source": "given"},
+    {"id": "billing", "title": "Paid plan and billing", "goal": "g-pay", "track": "Business", "why": "Revenue before the next hire", "done_when": "A test team pays and gets an invoice", "priority": 4, "impact": "high", "confidence": "medium", "duration": 3, "needs": ["workspaces"], "source": "given"},
+    {"id": "pricing-page", "title": "Pricing page", "goal": "g-pay", "track": "Business", "why": "Needed to run the price test", "done_when": "The page is live with one paid tier", "priority": 6, "impact": "low", "confidence": "high", "duration": 1, "needs": ["workspaces"], "source": "proposed"},
+    {"id": "onboarding", "title": "First-run onboarding", "goal": "g-share", "track": "Business", "why": "Half of new users never create a second note", "done_when": "A new user creates and shares a note in the first session", "priority": 5, "impact": "medium", "confidence": "low", "duration": 2, "needs": ["share-links"], "source": "proposed"},
+    {"id": "launch", "title": "Public launch of paid teams", "goal": "g-pay", "track": "Business", "why": "Turns the beta into revenue", "done_when": "Anyone can start a paid team", "priority": 4, "impact": "high", "confidence": "medium", "duration": 1, "needs": ["billing", "pricing-page", "backups", "onboarding"], "source": "given"}
+  ],
+  "milestones": [
+    {"id": "m-sync", "title": "Sync is safe", "needs": ["sync", "backups"], "outcome": "Existing users can trust a second device", "due": "2027-03-26"},
+    {"id": "m-beta", "title": "Team beta", "needs": ["permissions", "comments"], "outcome": "Five teams invited", "due": "2027-03-19"},
+    {"id": "m-paid", "title": "First paid team", "needs": ["billing"], "outcome": "One team pays", "due": "2027-06-25"},
+    {"id": "m-launch", "title": "Public launch", "needs": ["launch"], "outcome": "Paid teams open to everyone", "due": "2027-07-09"}
+  ],
+  "later": [
+    {"id": "mobile", "title": "Mobile app", "reason": "Needs sync to be stable first"},
+    {"id": "ai-summaries", "title": "AI summaries", "reason": "No evidence anyone needs it yet"}
+  ],
+  "assumptions": ["Durations are estimates, not measured", "Both developers are available all year"]
+}

@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 .coordinator/
 .impeccable/
+evals/results/

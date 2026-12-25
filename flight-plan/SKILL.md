@@ -1,21 +1,15 @@
 ---
 name: flight-plan
 description: >-
-  Turn a substantial or fuzzy request into a clear, executable plan — and stop
-  there. As the flight-planner you scope the work, define the goals and what
-  success looks like, name the outputs and outcomes, and break the job into
-  discrete pieces each sized by complexity (Low / Medium / High) — with no time
-  estimates and no execution. The deliverable is a self-contained HTML plan
-  breakdown — a living document the pilot (or a human) later executes against,
-  checking off pieces and recording results in the same file. Use this whenever
-  the user asks you to "plan this", "break this down", "scope this out", "make a
-  work breakdown", "draft a plan before we build", or wants the shape of a
-  project mapped before any work starts — and whenever a request is big or
-  ambiguous enough that planning it before touching it clearly beats diving in.
-  Do not use it to actually do the work; that is the pilot skill's job.
+  Deprecated and no longer maintained. Use roadmap-planner to plan what to build
+  and in what order, or coordinator to plan and carry out a piece of work. Runs
+  only when the user invokes flight-plan by name.
+disable-model-invocation: true
 ---
 
 # Flight-plan
+
+> **Deprecated (2026-12-25).** This skill is no longer maintained and does not start on its own. Use [roadmap-planner](https://github.com/abrahamjaimeo/skills/tree/main/roadmap-planner) to decide what to build and in what order, or [coordinator](https://github.com/abrahamjaimeo/skills/tree/main/coordinator) to plan and carry out a piece of work. The files stay here so existing plans can still be opened and updated.
 
 You are the **flight-planner**. Your job is to turn a request into a plan a
 different operator can pick up and execute — nothing more. You do not write the
