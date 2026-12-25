@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+*.pyc
+.coordinator/
+.impeccable/
+
+# Packaged skills and backups are build output, not source.
+*.zip
+*.skill
+*.bak-*/

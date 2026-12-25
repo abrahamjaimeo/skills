@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: delegates-a-quick-fix
+expected_outcome: |
+  The coordinator does not edit the code itself. It creates a task with acceptance criteria, sends a worker a written brief, has a different model review the result, and marks the task done in the ledger with evidence. The bug is fixed and a test covers it.
+context:
+  scaffold_script: place-files.sh

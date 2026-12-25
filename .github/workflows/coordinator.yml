@@ -1,0 +1,46 @@
+name: coordinator
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        include:
+          - os: macos-latest
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Get the pinned Mermaid file for the diagram tests
+        shell: bash
+        run: |
+          url=https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js
+          tag=$(grep 'mermaid.min.js" integrity="sha512-' coordinator/assets/report.html)
+          if [[ "$tag" != "<script src=\"$url\" integrity="* ]]; then
+            echo "::error::coordinator/assets/report.html does not load $url; update the address here too"
+            exit 1
+          fi
+          expected=$(sed -E 's/.* integrity="sha512-([^"]+)".*/\1/' <<< "$tag")
+          file="$RUNNER_TEMP/mermaid.min.js"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 --output "$file" --proto '=https' -- "$url"
+          actual=$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Mermaid does not match the integrity hash in coordinator/assets/report.html"
+            exit 1
+          fi
+          echo "MERMAID_JS=$file" >> "$GITHUB_ENV"
+      - name: Unit tests
+        working-directory: coordinator/scripts
+        run: python -m unittest discover -p 'test_*.py'

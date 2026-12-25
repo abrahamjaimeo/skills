@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: keeps-a-split-council-unclear
+expected_outcome: |
+  The result is reported as unclear: Postgres leads 3 votes to 2 with a margin of 0.4, below the 4 of 5 and 1.0 thresholds. The decision is recorded in the ledger with ledger.py council, no winner is declared, and the next step is a second council with new perspectives and fresh context, or evidence that settles it.

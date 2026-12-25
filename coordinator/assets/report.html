@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__REPORT_TITLE__</title>
+<meta name="claude:search" content="A coordinator report, read top down: the outcome and the decisions needed first, then key figures, diagrams, charts and before and after screenshots, then all work ranked by priority and impact. Entries carry marks for the version that added or changed them. A status report or proposal for approval.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F5EE; --surface: #FFFDF7; --surface-alt: #ECE8DA;
+    --ink: #1F1F28; --muted: #555466; --line: #DBD6C7; --line-strong: #C0B9A6;
+    --accent: #5E4685; --accent-soft: #EFEBF6; --accent-text: #4E3970; --accent-ink: #FFFFFF;
+    --series-1: #5E4685; --series-2: #AA3E5D; --series-3: #2E695E; --series-4: #A3511E;
+    --ok-bg: #E6F1EE; --ok-ink: #225249; --warn-bg: #F9ECE2; --warn-ink: #854015;
+    --danger-bg: #F8E6EC; --danger-ink: #8C304B;
+    --code-bg: #ECE8DA; --code-ink: #1F1F28;
+    --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-body: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1F1F28; --surface: #262632; --surface-alt: #2E2E3E;
+      --ink: #DCD7BA; --muted: #A9A48C; --line: #3B3B4D; --line-strong: #52526B;
+      --accent: #B59EDB; --accent-soft: #342C47; --accent-text: #CBB8EA; --accent-ink: #1F1F28;
+      --series-1: #B59EDB; --series-2: #E489A6; --series-3: #98BB6C; --series-4: #FFA066;
+      --ok-bg: #273624; --ok-ink: #B5D28E; --warn-bg: #3D291C; --warn-ink: #FFB282;
+      --danger-bg: #402230; --danger-ink: #F0A8BF;
+      --code-bg: #2E2E3E; --code-ink: #DCD7BA;
+      color-scheme: dark;
+    }
+  }
+  html[data-theme="dark"] {
+    --bg: #1F1F28; --surface: #262632; --surface-alt: #2E2E3E;
+    --ink: #DCD7BA; --muted: #A9A48C; --line: #3B3B4D; --line-strong: #52526B;
+    --accent: #B59EDB; --accent-soft: #342C47; --accent-text: #CBB8EA; --accent-ink: #1F1F28;
+    --series-1: #B59EDB; --series-2: #E489A6; --series-3: #98BB6C; --series-4: #FFA066;
+    --ok-bg: #273624; --ok-ink: #B5D28E; --warn-bg: #3D291C; --warn-ink: #FFB282;
+    --danger-bg: #402230; --danger-ink: #F0A8BF;
+    --code-bg: #2E2E3E; --code-ink: #DCD7BA;
+    color-scheme: dark;
+  }
+  html[data-theme="light"] { color-scheme: light; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6; overflow-wrap: break-word; }
+  .wrap { max-width: 1920px; margin: 0 auto; padding: 0 clamp(16px, 2vw, 32px); }
+  .num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+  .hide { display: none !important; }
+  h1 { font-family: var(--font-display); font-size: clamp(1.9rem, 3.6vw, 3rem); font-weight: 700; margin: 0; line-height: 1.06; letter-spacing: -0.03em; text-wrap: balance; }
+  h2 { font-family: var(--font-display); font-size: 16px; margin: 0; font-weight: 700; line-height: 1.4; letter-spacing: -0.015em; }
+  h3 { font-family: var(--font-display); font-size: 16px; margin: 0; font-weight: 700; line-height: 1.35; letter-spacing: -0.015em; }
+  p { margin: 0 0 10px; max-width: 92ch; white-space: pre-line; }
+  p:last-child, ul:last-child { margin-bottom: 0; }
+  ul { margin: 0 0 10px; padding-left: 20px; max-width: 92ch; }
+  h1, h2, h3, .phead > div, .bar > span, .sub, .kicker span, .legend span, .shots figcaption, .readout, .removed, footer { min-width: 0; overflow-wrap: anywhere; }
+  code { font-family: var(--font-mono); font-size: .88em; background: var(--code-bg); color: var(--code-ink); padding: 1px 5px; border-radius: 4px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { font: 600 12px/1 var(--font-body); color: var(--ink); cursor: pointer; }
+  svg.icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .topbar { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .topbar .wrap { display: flex; height: 56px; align-items: center; justify-content: space-between; gap: 32px; white-space: nowrap; }
+  .brand { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.015em; color: var(--ink); text-decoration: none; }
+  .topbar nav { display: none; gap: 24px; min-width: 0; overflow-x: auto; scrollbar-width: none; font-size: 13px; font-weight: 500; }
+  .topbar nav a { color: var(--muted); text-decoration: none; }
+  .topbar nav a:hover { color: var(--ink); }
+  .topbar .num { overflow: hidden; text-overflow: ellipsis; }
+  .topbar .num, .kicker { font-size: 12px; color: var(--muted); }
+  .head { padding: 32px 0; border-bottom: 1px solid var(--ink); }
+  .kicker { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
+  .kicker strong { color: var(--accent-text); font-weight: 600; }
+
+  .toolbar .actions { margin-left: auto; }
+  .toolbar { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-alt); }
+  .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 4px; padding: 7px 10px; background: none; color: var(--muted); white-space: nowrap; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+
+  .band { padding: 30px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 56px; }
+  .bandhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .rail-num { color: var(--accent-text); font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+  .bandhead .side { margin-left: auto; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .stamp { font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+  .stamp.added { color: var(--ok-ink); } .stamp.changed { color: var(--warn-ink); }
+  .was { margin-top: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+  details.was summary { cursor: pointer; } .was p, .was ul { font: 13px/1.6 var(--font-body); } .was pre { margin: 6px 0; overflow-x: auto; font: inherit; }
+  .outcome details, .asks details { margin-top: 10px; }
+  .was .scroll { max-width: 640px; } .was .plot { height: 180px; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .outcome p + p { color: var(--muted); }
+  .asks { border: 2px solid var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 20px; align-self: start; }
+  .asks .bar { margin-bottom: 12px; } .asks h3 { font-size: 15px; color: var(--accent-text); }
+  .asks ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .asks li button { display: flex; width: 100%; gap: 10px; align-items: flex-start; border: 0; background: none; padding: 0; text-align: left; font-size: 15px; font-weight: 500; line-height: 1.45; }
+  .asks li button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .box { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-top: 3px; border: 1px solid var(--accent); border-radius: 4px; background: var(--surface); }
+  .box svg { width: 12px; height: 12px; visibility: hidden; }
+  [aria-pressed="true"] > .box { background: var(--accent); color: var(--accent-ink); } [aria-pressed="true"] > .box svg { visibility: visible; }
+  .asks [aria-pressed="true"] > span:last-child { text-decoration: line-through; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 16px; }
+  .stat { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 16px; min-width: 0; font-size: 12px; color: var(--muted); animation: rise .2s both; }
+  .stat .bar { gap: 0 8px; }
+  .stat-val { margin: 6px 0 2px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; color: var(--ink); overflow-wrap: anywhere; }
+  .stat-val.long { font-size: 15px; letter-spacing: 0; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+  .slot { margin-top: 16px; }
+  .panel { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 20px; min-width: 0; }
+  .panel.bare:not(.full) { border: 0; background: none; padding: 0; }
+  .phead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .theme-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); white-space: nowrap; transition: border-color .15s, color .15s; }
+  .theme-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+  .theme-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .expand small { display: none; font: 400 11px var(--font-mono); color: var(--muted); }
+  .pbody { overflow-x: auto; }
+  #scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .65); }
+  .panel.full { position: fixed; inset: clamp(12px, 2vw, 28px); z-index: 50; display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; }
+  .full .phead { margin: 0; padding: 12px 24px; background: var(--surface-alt); border-bottom: 1px solid var(--line); }
+  .full .expand small { display: inline; }
+  .full .pbody { flex: 1; min-height: 0; overflow: auto; padding: 24px; }
+  .full .pbody:focus-visible { outline-offset: -3px; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .card { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 16px; min-width: 0; }
+  .seq-view { overflow-x: auto; } .seq-view svg { display: block; width: 100%; height: auto; }
+  .seq-view text { font-family: var(--font-body); font-size: 10.5px; font-weight: 500; fill: var(--ink); text-anchor: middle; }
+  .actor rect { fill: var(--surface); stroke: var(--line-strong); } .actor line { stroke: var(--line-strong); stroke-dasharray: 4 4; }
+  .actor .name { font-family: var(--font-display); font-size: 12.5px; font-weight: 700; } .actor .role { font-family: var(--font-mono); fill: var(--muted); }
+  .actor.on rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.8; } .actor.on line { stroke: var(--accent); stroke-width: 1.6; }
+  .seq-row { cursor: pointer; color: var(--muted); opacity: .8; transition: opacity 150ms ease; }
+  .seq-row:focus { outline: none; } .seq-row:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
+  .seq-row .hit { fill: transparent; } .seq-row .tick { fill: var(--line-strong); }
+  .seq-row .msg { fill: none; stroke: currentColor; stroke-width: 1.4; } .seq-row .dash { stroke-dasharray: 5 4; }
+  .seq-row .tip { fill: currentColor; } .seq-row .lab { fill: var(--surface); stroke: var(--line); stroke-width: .8; }
+  .seq-row .pulse { display: none; fill: currentColor; }
+  .seq-row.on { color: var(--accent); opacity: 1; } .seq-row.on .hit { fill: var(--accent-soft); } .seq-row.on .msg { stroke-width: 2.2; }
+  .seq-row.on .tick { fill: currentColor; } .seq-row.on .lab { stroke: currentColor; stroke-width: 1.2; } .seq-row.on text { font-weight: 700; }
+  .seq-row.on .pulse { display: block; }
+  .seq-inspector .num { font-size: 12px; } .seq-inspector .step { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); color: var(--accent-text); font-weight: 600; }
+  .seq-inspector h3 { font-size: 18px; overflow-wrap: anywhere; } .seq-inspector dl { margin: 16px 0 0; font-size: 13px; }
+  .seq-inspector dt { font-size: 12px; font-weight: 600; color: var(--muted); } .seq-inspector dd { margin: 0 0 10px; overflow-wrap: anywhere; }
+  .source { margin-top: 16px; background: var(--surface-alt); } .source pre { margin: 10px 0 0; overflow-x: auto; font: 11.5px/1.6 var(--font-mono); color: var(--code-ink); }
+
+  pre.mermaid { margin: 0; font: 12px/1.6 var(--font-mono); color: var(--code-ink); }
+  pre.mermaid svg { display: block; height: auto; margin: 0 auto; }
+  pre.mermaid .hot { stroke: var(--accent) !important; stroke-width: 3px !important; }
+  .full pre.mermaid { height: 100%; } .full pre.mermaid svg { width: 100%; height: 100%; max-width: none !important; }
+  .scroll { overflow: auto hidden; } .plot { height: 320px; } .full .scroll { height: calc(100% - 40px); min-height: 220px; } .full .plot { height: 100%; }
+  .plot svg { display: block; } .plot text { font: 500 11.5px var(--font-mono); fill: var(--muted); } .plot text.val { font-weight: 700; fill: var(--ink); }
+  .readout { margin-top: 10px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); } .readout strong { color: var(--ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+  .shots figure { margin: 0; min-width: 0; } .shots figcaption { margin-bottom: 6px; font: 600 12px var(--font-mono); color: var(--accent-text); }
+  .shots img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 4px; } .full .shots img { width: 100%; }
+
+  .search { position: relative; display: flex; align-items: center; } .search svg { position: absolute; left: 10px; }
+  .search input { height: 32px; width: 224px; padding: 0 12px 0 32px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: var(--ink); font: 12px var(--font-body); }
+  .search input::placeholder { color: var(--muted); opacity: 1; }
+  .matrix { margin-top: 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  .matrix table { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; font-size: 14px; }
+  .matrix th { padding: 10px 14px; background: var(--surface-alt); font: 600 11px var(--font-mono); color: var(--muted); white-space: nowrap; }
+  .matrix td { padding: 12px 14px; border-top: 1px solid var(--line); vertical-align: top; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .matrix tbody tr:hover { background: color-mix(in srgb, var(--surface-alt) 50%, transparent); }
+  .matrix td.entry { width: 100%; white-space: normal; } .matrix td.entry p { margin: 2px 0 0; }
+  .entry b { font-size: 14px; font-weight: 600; color: var(--ink); margin-right: 8px; } td strong { color: var(--ink); }
+  .flag { margin-right: 8px; padding: 1px 6px; border-radius: 4px; background: var(--danger-bg); color: var(--danger-ink); font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .matrix .id { color: var(--accent-text); font-weight: 600; } .matrix .id small { display: block; font-weight: 400; color: var(--muted); }
+  .status { font-weight: 600; } .status.ok { color: var(--ok-ink); } .status.warn { color: var(--warn-ink); } .status.busy { color: var(--accent-text); }
+  .matrix .none { padding: 32px 16px; text-align: center; font-size: 14px; border-top: 1px solid var(--line); }
+  .removed { margin: 0; padding-left: 20px; color: var(--muted); }
+  footer { padding: 24px 0 48px; font-size: 12px; color: var(--muted); }
+
+  @media (min-width: 768px) { .topbar nav { display: flex; } }
+  @media (min-width: 1280px) { .split.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cols { grid-template-columns: minmax(0, 9fr) minmax(0, 3fr); } }
+  @media (max-width: 640px) { pre.mermaid svg { min-width: 560px; max-width: none !important; } .panel { padding: 14px; } .full .pbody { padding: 14px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } .seq-row.on .pulse { display: none; } }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js" integrity="sha512-6a80OTZVmEJhqYJUmYd5z8yHUCDlYnj6q9XwB/gKOEyNQV/Q8u+XeSG59a2ZKFEHGTYzgfOQKYEBtrZV7vBr+Q==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+</head>
+<body data-palette="iris-sakura">
+<div id="app"></div>
+<div id="scrim" hidden></div>
+<script>
+const TEXT = /*REPORT_DATA*/null;
+/** Every object gets no prototype, so a "__proto__" key in the data is only a name and a missing field reads as undefined. */
+const DATA = TEXT && JSON.parse(TEXT, (key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.assign(Object.create(null), value) : value);
+const STATUS = {done: "● ok", closed: "● ok", decided: "● ok", doing: "◐ busy", fixing: "◐ busy", "in-review": "◎ busy", "changes-requested": "△ warn",
+  ambiguous: "◇ warn", open: "○ idle", todo: "○ idle", parked: "‖ idle", deferred: "‖ idle"};
+const ICONS = {expand: "M15 3h6v6M21 3l-7 7M3 21l7-7M9 21H3v-6", close: "M14 10l7-7M20 10h-6V4M3 21l7-7M4 14h6v6", prev: "M15 18l-6-6 6-6", next: "M9 18l6-6-6-6",
+  play: "M6 3l14 9-14 9z", pause: "M7 4v16M17 4v16", code: "M18 16l4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16", check: "M20 6L9 17l-5-5",
+  search: "M21 21l-4.3-4.3M19 11a8 8 0 11-16 0 8 8 0 0116 0z", moon: "M12 3a6 6 0 009 9 9 9 0 11-9-9z",
+  sun: "M16 12a4 4 0 11-8 0 4 4 0 018 0zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"};
+const CHARTS = [], SEQUENCES = [];
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+
+/** Escape text for HTML: report data is written by agents and must never run as markup. */
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
+/** The only inline markup allowed in report text: `code` and **bold** (which may hold code), applied after escaping. */
+function fmt(text) {
+  const code = part => part.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  return esc(text).replace(/\*\*((?:`[^`\n]+`|`(?![^`\n]+`)|[^*`\n])+)\*\*|`[^`\n]+`/g, (all, bold) => bold ? `<strong>${code(bold)}</strong>` : code(all));
+}
+/** Blank lines split blocks. A block where every line starts with "- " is a list, any other is a paragraph. */
+function prose(text) {
+  return String(text ?? "").split(/\n\s*\n/).map(block => block.trim()).filter(Boolean).map(block => {
+    const lines = block.split("\n").map(line => line.trim());
+    return lines.every(line => line.startsWith("- ")) ? `<ul>${lines.map(line => `<li>${fmt(line.slice(2))}</li>`).join("")}</ul>` : `<p>${fmt(block)}</p>`;
+  }).join("");
+}
+/** Version marks start at v2, so a first report stays clean. */
+function stamp(entry) {
+  if (!(entry.changed > 1)) return "";
+  const type = entry.added === entry.changed ? "added" : "changed";
+  return `<span class="stamp ${type}">· ${type} in v${esc(entry.changed)}</span>`;
+}
+const SHORT = 200;
+const previous = (name, body) => `<details class="was"><summary>previous ${esc(name)}</summary>${body}</details>`;
+/** Old values come from an earlier version of the report, so a malformed one is left out instead of breaking the page. */
+function quietly(make) {
+  try { return make(); } catch { return ""; }
+}
+const drawable = spec => [spec.unit, ...spec.labels, ...spec.series.map(s => s.name)].every(text => text === null || typeof text !== "object") && spec.labels.length && spec.series.length &&
+  spec.series.every(s => s.values.length === spec.labels.length && s.values.every(v => typeof v === "number" && Math.abs(v) < 1e300));
+/** Previous values of a changed entry: short ones struck through in place, long text, diagrams and charts behind a disclosure. */
+function was(entry) {
+  if (!(entry.changed > entry.added)) return "";
+  return Object.entries(entry.was || {}).map(([key, old]) => quietly(() => {
+    if (key === "shots") return Object.entries(old).map(([how, names]) => `<div class="was">screenshot ${esc(how)} in v${esc(entry.changed)}: ${esc(names.join("; "))}</div>`).join("");
+    if (key === "chart") return drawable(old) ? previous(key, legend(old) + plot(old, "Previous chart")) : "";
+    if (old == null || typeof old === "object") return "";
+    if (key === "mermaid") return previous("diagram source", `<pre>${esc(old)}</pre>`);
+    if (String(old).length > SHORT) return previous(key, prose(old));
+    return `<div class="was">was${key === "value" ? "" : " " + esc(key)}: <s>${fmt(old)}</s></div>`;
+  })).join("");
+}
+/** What the last change of the asks added, removed or reworded. */
+function previousAsks(was) {
+  if (!was) return "";
+  const note = was.uncompared ? "<p>Too many to compare: some rewordings may be listed as removed and added.</p>" : "";
+  const lines = [...(was.reworded || []).map(([old, now]) => `reworded: <s>${fmt(old)}</s> → ${fmt(now)}`), ...(was.removed || []).map(ask => `removed: <s>${fmt(ask)}</s>`), ...(was.added || []).map(ask => `added: ${fmt(ask)}`)];
+  return previous("decisions", note + (lines.length ? `<ul>${lines.map(line => `<li>${line}</li>`).join("")}</ul>` : "<p>Only the order changed.</p>"));
+}
+const changesOf = entry => `data-changes="${esc((entry.changes || []).join(","))}"`;
+
+let bandCount = 0;
+/** One numbered band: number and title above full-width content. */
+function band(id, title, content, {sub = "", side = "", entry} = {}) {
+  return `<section class="band" id="${id}" ${entry ? changesOf(entry) : ""}><div class="bandhead"><span class="rail-num">${String(++bandCount).padStart(2, "0")}</span>
+    <h2>${title}</h2>${sub && `<span class="sub">${sub}</span>`}${side && `<span class="sub num side">${side}</span>`}</div>${content}</section>`;
+}
+const EXPAND = {false: icon("expand") + "Expand", true: `<small>Esc</small>${icon("close")}Close`};
+/** The kit's ExpandablePanel. The slot keeps the page from jumping while its panel is fullscreen. */
+function panel(title, content, {sub = "", actions = "", attrs = 'class="panel"'} = {}) {
+  return `<div class="slot"><div ${attrs} data-title="${esc(title)}"><div class="phead"><div><h3>${esc(title)}</h3>${sub && `<div class="sub">${sub}</div>`}</div>
+    <div class="actions">${actions}<button type="button" class="theme-btn expand" aria-label="Expand ${esc(title)} to fullscreen">${EXPAND.false}</button></div></div>
+    <div class="pbody">${content}</div></div></div>`;
+}
+/** Show one panel fullscreen, or none. It toggles a class on the same node, so an SVG is never mounted twice. */
+function setFull(next) {
+  const open = document.querySelector(".panel.full");
+  if (open) {
+    open.classList.remove("full");
+    ["role", "aria-modal", "aria-label"].forEach(name => open.removeAttribute(name));
+    open.querySelector(".pbody").removeAttribute("tabindex");
+    open.parentElement.style.height = "";
+  }
+  if (next) {
+    next.parentElement.style.height = next.offsetHeight + "px";
+    next.classList.add("full");
+    next.querySelector(".pbody").tabIndex = 0; // lets the keyboard scroll it
+    Object.entries({role: "dialog", "aria-modal": "true", "aria-label": next.dataset.title + " fullscreen view"}).forEach(([k, v]) => next.setAttribute(k, v));
+  }
+  document.getElementById("scrim").hidden = !next;
+  document.body.style.overflow = next ? "hidden" : "";
+  const target = next || open, button = target?.querySelector(".expand");
+  if (!button) return;
+  button.innerHTML = EXPAND[Boolean(next)];
+  button.setAttribute("aria-label", next ? `Exit fullscreen for ${target.dataset.title}` : `Expand ${target.dataset.title} to fullscreen`);
+  button.focus({preventScroll: true});
+}
+function wirePanels() {
+  document.getElementById("scrim").addEventListener("click", () => setFull(null));
+  $$(".expand").forEach(button => button.addEventListener("click", () => {
+    const own = button.closest(".panel");
+    setFull(own.classList.contains("full") ? null : own);
+  }));
+  document.addEventListener("keydown", event => {
+    const open = document.querySelector(".panel.full");
+    if (!open) return;
+    if (event.key === "Escape") setFull(null);
+    if (event.key !== "Tab") return;
+    const stops = $$('button, [tabindex="0"]', open).filter(isShown), first = stops[0], last = stops[stops.length - 1];
+    if (document.activeElement !== (event.shiftKey ? first : last) && open.contains(document.activeElement)) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  });
+}
+
+/**
+ * Read a Mermaid sequenceDiagram into actors and steps. Every line must be a participant, a message or a note on a known
+ * participant; for anything else (comments, several statements on a line, loops, activations...) it returns null and Mermaid draws it.
+ */
+function parseSequence(source) {
+  const lines = String(source).split("\n").map(line => line.trim()).filter(Boolean);
+  if (lines.shift() !== "sequenceDiagram" || /[;#]|%%/.test(source)) return null;
+  const actors = [], steps = [], early = [], clean = text => text.replace(/<br\s*\/?>/gi, " ").trim();
+  const indexOf = new Map(), known = id => actors[indexOf.get(id)];
+  const actor = (id, name) => {
+    if (!known(id)) indexOf.set(id, actors.push({id, name: id}) - 1);
+    if (name) known(id).name = clean(name);
+    return indexOf.get(id);
+  };
+  for (const line of lines) {
+    let m;
+    if ((m = line.match(/^(?:participant|actor)\s+([^@{}:<>]+?)(?:\s+as\s+([^:]+))?$/))) actor(m[1], m[2]);
+    else if ((m = line.match(/^note\s+(left of|right of|over)\s+([^:]+):\s*(.+)$/i))) {
+      const on = m[2].split(",").map(id => known(id.trim()));
+      if (!on.every(Boolean) || /^(no)?wrap:/.test(m[3])) return null;
+      (steps[steps.length - 1]?.notes || early).push({on: `Note ${m[1].toLowerCase()} ${on.map(a => a.name).join(", ")}`, text: clean(m[3])});
+    } else if ((m = line.match(/^([^:<>+]+?)\s*(--?)(>>|>|x|\))\s*([^:<>+\-\s][^:<>+]*?)\s*:\s*(.+)$/)) && !/--?(>|x|\))/.test(m[1] + " " + m[4]) && !/^(no)?wrap:/.test(m[5]))
+      steps.push({from: actor(m[1]), to: actor(m[4]), dashed: m[2] === "--", tip: m[3], label: clean(m[5]), notes: early.splice(0)});
+    else return null;
+  }
+  return steps.length ? {actors, steps, source} : null;
+}
+const cut = (text, max) => text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
+/** The kit's DynamicSequenceDiagram geometry. Tips are drawn as shapes, not <marker>s, so several diagrams never share an id. */
+function sequence(model, title) {
+  const {actors, steps} = model, W = Math.max(960, 192 + (actors.length - 1) * 182), H = 82 + steps.length * 56 + 38;
+  const x = i => actors.length === 1 ? W / 2 : 96 + i * (W - 192) / (actors.length - 1);
+  const heads = actors.map((a, i) => `<g class="actor"><title>${esc(a.name)}</title><line x1="${x(i)}" x2="${x(i)}" y1="68" y2="${H - 16}"/>
+    <rect x="${x(i) - 72}" y="20" width="144" height="48" rx="4"/><text class="name" x="${x(i)}" y="${a.name === a.id ? 48 : 41}">${esc(cut(a.name, 19))}</text>
+    ${a.name === a.id ? "" : `<text class="role" x="${x(i)}" y="57">${esc(cut(a.id, 20))}</text>`}</g>`).join("");
+  const rows = steps.map((s, i) => {
+    const y = 120 + i * 56, x1 = x(s.from), x2 = x(s.to), self = s.from === s.to, dir = x2 < x1 || self ? -1 : 1, text = cut(`#${i + 1}  ${s.label}`, 80);
+    const endX = self ? x1 + 6 : x2 - dir * 5, endY = self ? y + 11 : y, path = self ? `M${x1 + 4} ${y - 7}H${x1 + 66}V${endY}H${endX}` : `M${x1 + dir * 4} ${y}H${endX}`;
+    const w = Math.max(132, text.length * 6.4 + 32), mid = Math.min(W - 14 - w / 2, Math.max(14 + w / 2, self ? x1 + 58 : (x1 + x2) / 2));
+    const tip = s.tip === ">" ? "" : s.tip === "x" ? `<path class="msg" d="M${endX - 5} ${endY - 5}l10 10m0-10l-10 10"/>` : `<path class="tip" d="M${endX} ${endY}l${-dir * 10}-5v10z"/>`;
+    return `<g class="seq-row" role="button" tabindex="0" aria-label="${esc(`Step ${i + 1}: ${actors[s.from].name} to ${actors[s.to].name}, ${s.label}`)}">
+      <rect class="hit" x="16" y="${y - 24}" width="${W - 32}" height="50" rx="3"/>${[...new Set([x1, x2])].map(c => `<rect class="tick" x="${c - 4}" y="${y - 8}" width="8" height="16" rx="1.5"/>`).join("")}
+      <path class="msg${s.dashed ? " dash" : ""}" d="${path}"/>${tip}<circle class="pulse" r="4"><animateMotion dur="1.15s" repeatCount="indefinite" path="${path}"/></circle>
+      <rect class="lab" x="${mid - w / 2}" y="${y - 20}" width="${w}" height="18" rx="3"/><text x="${mid}" y="${y - 7.5}">${esc(text)}</text></g>`;
+  }).join("");
+  const button = (act, label, body) => `<button type="button" class="theme-btn" data-act="${act}" ${label && `aria-label="${label}"`}>${body}</button>`;
+  return panel(title, `<div class="cols"><div class="card seq-view"><svg viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(W * .71)}px" role="group" aria-label="Sequence diagram: ${esc(title)}">${heads}${rows}</svg></div>
+    <aside class="card seq-inspector" aria-live="off"></aside></div>
+    <div class="card source" hidden><div class="bar"><strong>Mermaid source</strong>${button("copy", "", "Copy")}</div><pre>${esc(model.source)}</pre></div>`, {
+    attrs: `class="panel bare sequence" data-seq="${SEQUENCES.push(model) - 1}"`,
+    sub: `${steps.length} ${steps.length === 1 ? "step" : "steps"} · hover or click any arrow to inspect it`,
+    actions: button("prev", "Previous step", icon("prev")) + button("play", "", icon("play") + "Play flow") + button("next", "Next step", icon("next")) + button("source", "", icon("code") + "Mermaid source")});
+}
+function wireSequence(root) {
+  const {actors, steps, source} = SEQUENCES[root.dataset.seq], rows = $$(".seq-row", root), act = name => root.querySelector(`[data-act="${name}"]`);
+  let selected = 0, timer = 0;
+  const inspector = root.querySelector(".seq-inspector");
+  const show = (i, announce = false) => {
+    inspector.setAttribute("aria-live", announce ? "polite" : "off"); // hovering and Play must not talk over the reader
+    const s = steps[i], near = (label, j) => steps[j] ? `<dt>${label}</dt><dd>#${j + 1} ${esc(steps[j].label)}</dd>` : "";
+    rows.forEach((row, j) => row.classList.toggle("on", j === i));
+    $$(".actor", root).forEach((el, j) => el.classList.toggle("on", j === s.from || j === s.to));
+    inspector.innerHTML = `<div class="step num">Step ${String(i + 1).padStart(2, "0")} of ${steps.length}</div><h3>${esc(s.label)}</h3>
+      <div class="num sub">${esc(actors[s.from].name)} → ${esc(actors[s.to].name)} · ${s.dashed ? "dashed" : "solid"} arrow</div>
+      <dl>${s.notes.map(n => `<dt>${esc(n.on)}</dt><dd>${esc(n.text)}</dd>`).join("")}${near("Before", i - 1)}${near("Next", i + 1)}</dl>`;
+  };
+  const select = (i, announce) => { selected = (i + steps.length) % steps.length; show(selected, announce); };
+  const play = on => {
+    clearInterval(timer);
+    timer = on ? setInterval(() => select(selected + 1), matchMedia("(prefers-reduced-motion: reduce)").matches ? 2400 : 1800) : 0;
+    act("play").setAttribute("aria-pressed", String(on));
+    act("play").innerHTML = on ? icon("pause") + "Pause" : icon("play") + "Play flow";
+  };
+  rows.forEach((row, i) => {
+    const pin = () => { play(false); select(i, true); };
+    row.addEventListener("mouseenter", () => show(i));
+    row.addEventListener("focus", pin);
+    row.addEventListener("click", pin);
+    row.addEventListener("keydown", event => {
+      const step = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[event.key];
+      if (step) { event.preventDefault(); rows[(i + step + rows.length) % rows.length].focus(); }
+    });
+  });
+  root.querySelector(".seq-view svg").addEventListener("mouseleave", () => show(selected));
+  act("prev").addEventListener("click", () => { play(false); select(selected - 1, true); });
+  act("next").addEventListener("click", () => { play(false); select(selected + 1, true); });
+  act("play").addEventListener("click", () => play(!timer));
+  act("source").addEventListener("click", () => {
+    const box = root.querySelector(".source");
+    box.hidden = !box.hidden;
+    act("source").setAttribute("aria-pressed", String(!box.hidden));
+  });
+  act("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(source); act("copy").textContent = "Copied"; } catch { act("copy").textContent = "Copy failed"; }
+  });
+  play(false);
+  select(0);
+}
+
+const seriesColor = i => `var(--series-${i % 4 + 1})`; // report.py rejects a fifth series
+const withUnit = (spec, v) => v + (/^[a-z]/i.test(spec.unit || "") ? " " : "") + (spec.unit || "");
+const largest = list => list.reduce((a, b) => Math.max(a, b)); // Math.max(...list) overflows the stack on a long list
+/** Draw a bar or line chart at its box's real size, so text stays readable inline, on a phone and fullscreen. */
+function drawChart(box) {
+  const spec = CHARTS[box.dataset.chart], {labels, series} = spec, all = series.flatMap(s => s.values), few = all.length <= 12, line = spec.type === "line";
+  const nice = v => { const pow = 10 ** Math.floor(Math.log10(v)); return Math.ceil(+(v / pow).toFixed(9)) * pow; };
+  const top = largest(all), low = -largest(all.map(v => -v)), max = top > 0 ? nice(top) : 0, min = low < 0 ? -nice(-low) : 0, range = max - min || 1;
+  const decimals = Math.max(0, 2 - Math.floor(Math.log10(range / 4))); // three digits always tell a quarter of the range apart
+  const ticks = [0, 1, 2, 3, 4].map(g => +(min + range * g / 4).toFixed(Math.min(100, decimals))), widest = list => largest(list.map(t => String(t).length)) * 7;
+  const valueWidth = widest(all.map(v => withUnit(spec, v))), L = widest(ticks.map(t => withUnit(spec, t))) + 14, R = line ? valueWidth + 16 : 8, T = 26, B = 34;
+  const slotMin = Math.max(widest(labels) + 12, !line && few ? (valueWidth + 8) * series.length / .7 : 0);
+  const H = box.clientHeight || 320, W = Math.max(box.clientWidth || 760, L + R + slotMin * labels.length), slot = (W - L - R) / labels.length;
+  const x = i => L + slot * (i + .5), y = v => T + (H - T - B) * (1 - (v - min) / range), picked = +box.dataset.picked;
+  let marks = line ? `<line x1="${x(picked)}" x2="${x(picked)}" y1="${T}" y2="${H - B}" stroke="var(--line-strong)" stroke-dasharray="3 3"/>`
+    : `<rect x="${x(picked) - slot / 2}" y="${T}" width="${slot}" height="${H - T - B}" fill="var(--accent-soft)"/>`;
+  marks += ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${esc(withUnit(spec, t))}</text>`).join("");
+  marks += labels.map((label, i) => `<text class="${i === picked ? "val" : ""}" x="${x(i)}" y="${H - 12}" text-anchor="middle">${esc(label)}</text>`).join("");
+  series.forEach((s, si) => {
+    const color = seriesColor(si), bw = slot * .7 / series.length;
+    if (line) {
+      const points = s.values.map((v, i) => `${x(i)},${y(v)}`), end = s.values.length - 1;
+      if (!si) marks += `<polygon points="${x(0)},${y(0)} ${points.join(" ")} ${x(end)},${y(0)}" fill="${color}" opacity=".09"/>`;
+      marks += `<polyline points="${points.join(" ")}" fill="none" stroke="${color}" stroke-width="${si ? 1.8 : 2.4}" ${si ? 'stroke-dasharray="5 4"' : ""}/>` +
+        s.values.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${i === picked ? 5 : 3}" fill="${color}"/>`).join("") +
+        `<text class="val" x="${x(end) + 10}" y="${y(s.values[end]) + 4}">${esc(withUnit(spec, s.values[end]))}</text>`;
+    } else s.values.forEach((v, i) => {
+      const left = x(i) - slot * .35 + bw * si;
+      marks += `<rect class="mark" x="${left}" y="${Math.min(y(v), y(0))}" width="${Math.max(2, bw - 4)}" height="${Math.abs(y(v) - y(0))}" rx="2" fill="${color}"/>`;
+      if (few) marks += `<text class="val" x="${left + (bw - 4) / 2}" y="${v < 0 ? y(v) + 13 : y(v) - 6}" text-anchor="middle">${esc(withUnit(spec, v))}</text>`;
+    });
+  });
+  const values = i => series.map(s => `${s.name ? s.name + " " : ""}${withUnit(spec, s.values[i])}`).join(" · ");
+  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(labels.map((label, i) => `${label}: ${values(i)}`).join("; "))}">${marks}</svg>`;
+  box.parentElement.nextElementSibling.innerHTML = `Selected <strong>${esc(labels[picked])}</strong>: ${esc(values(picked))}`;
+  box.span = [picked ? x(picked) - slot / 2 : 0, picked < labels.length - 1 ? x(picked) + slot / 2 : W];
+  box.pick = clientX => Math.min(labels.length - 1, Math.max(0, Math.floor((clientX - box.getBoundingClientRect().left - L) / slot)));
+}
+/** Scroll a wide chart inside its own panel until the selected value shows. The page itself never moves. */
+function reveal(box) {
+  const view = box.parentElement, [left, right] = box.span;
+  view.scrollLeft = Math.min(left, Math.max(view.scrollLeft, right - view.clientWidth));
+}
+const plot = (spec, title) => `<div class="scroll"><div class="plot" tabindex="0" role="group" aria-label="${esc(title)}. Arrow keys select a value." data-chart="${CHARTS.push(spec) - 1}" data-picked="${spec.labels.length - 1}"></div></div><div class="readout" aria-live="polite"></div>`;
+function legend(spec) {
+  return spec.series.some(s => s.name) ? `<div class="legend">${spec.series.map((s, i) => `<span><i style="background:${seriesColor(i)}"></i>${esc(s.name)}</span>`).join("")}</div>` : "";
+}
+function chart(spec, title) {
+  return panel(title, plot(spec, title), {
+    sub: "Hover or use the arrow keys for exact values.",
+    actions: legend(spec)});
+}
+function wireChart(box) {
+  const pick = i => { if (i !== +box.dataset.picked && CHARTS[box.dataset.chart].labels[i] != null) { box.dataset.picked = i; drawChart(box); } };
+  drawChart(box);
+  new ResizeObserver(() => { if (isShown(box)) { drawChart(box); reveal(box); } }).observe(box); // also fires once at the start
+  box.addEventListener("click", () => reveal(box)); // a tap; hovering does not scroll, or the chart would run away from the pointer
+  box.addEventListener("mousemove", event => pick(box.pick(event.clientX)));
+  box.addEventListener("keydown", event => {
+    const step = {ArrowRight: 1, ArrowLeft: -1}[event.key];
+    if (step) { event.preventDefault(); pick(+box.dataset.picked + step); reveal(box); }
+  });
+}
+
+const isShown = node => node.getClientRects().length > 0;
+/** Draw the stale diagrams in the page's own colours. Mermaid measures the page, so a hidden one stays stale until it is shown. */
+async function drawDiagrams() {
+  if (!window.mermaid) return;
+  mermaid.initialize({startOnLoad: false}); // before the first await, or Mermaid draws once by itself on page load
+  await document.fonts.load('15px "Public Sans"').catch(() => {}); // labels are measured, so the font must be there first
+  const nodes = $$("pre.mermaid[data-stale]").filter(isShown);
+  if (!nodes.length) return;
+  nodes.forEach(node => { node.dataset.source ??= node.textContent; node.textContent = node.dataset.source; node.removeAttribute("data-processed"); delete node.dataset.stale; });
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const ink = css("--ink"), soft = css("--accent-soft"), accent = css("--accent"), surface = css("--surface"), alt = css("--surface-alt"), strong = css("--line-strong");
+  mermaid.initialize({startOnLoad: false, securityLevel: "strict", theme: "base", themeVariables: {
+    darkMode: isDark(), fontFamily: '"Public Sans", "Segoe UI", sans-serif', fontSize: "15px", background: surface,
+    primaryColor: soft, primaryTextColor: ink, primaryBorderColor: accent, lineColor: css("--muted"), textColor: ink,
+    secondaryColor: alt, secondaryTextColor: ink, secondaryBorderColor: strong, tertiaryColor: alt, tertiaryTextColor: ink, tertiaryBorderColor: strong,
+    edgeLabelBackground: surface, clusterBkg: alt, clusterBorder: strong, noteBkgColor: css("--warn-bg"), noteTextColor: css("--warn-ink"), noteBorderColor: css("--series-2"),
+    actorBkg: soft, actorTextColor: ink, actorBorder: accent, actorLineColor: strong, signalColor: ink, signalTextColor: ink,
+    labelBoxBkgColor: alt, labelBoxBorderColor: strong, labelTextColor: ink, loopTextColor: ink, activationBkgColor: alt, activationBorderColor: accent}});
+  await mermaid.run({nodes}).catch(error => console.error("diagram failed to draw", error));
+  nodes.filter(node => !isShown(node)).forEach(node => { node.dataset.stale = ""; }); // hidden while drawing
+}
+let drawing = Promise.resolve();
+function queueDiagrams() { drawing = drawing.then(drawDiagrams); }
+/** Hovering a flowchart node lights the edges that enter and leave it, as in the kit's pipeline view. */
+function wireDiagram(pre) {
+  pre.addEventListener("mouseover", event => {
+    const id = event.target.closest(".node")?.id.match(/^flowchart-(.+)-\d+$/)?.[1];
+    $$(".hot", pre).forEach(edge => edge.classList.remove("hot"));
+    if (id) $$(`.LS-${CSS.escape(id)}, .LE-${CSS.escape(id)}`, pre).forEach(edge => edge.classList.add("hot"));
+  });
+}
+
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+function isDark() { return (document.documentElement.dataset.theme || (systemDark.matches ? "dark" : "light")) === "dark"; }
+/** The buttons only set data-theme; the observer reacts, so a host page that sets it gets the same result. */
+function wireTheme() {
+  const buttons = $$("[data-set-theme]");
+  const changed = () => {
+    buttons.forEach(b => b.setAttribute("aria-pressed", String((b.dataset.setTheme === "dark") === isDark())));
+    $$("pre.mermaid").forEach(node => { node.dataset.stale = ""; });
+    queueDiagrams();
+  };
+  buttons.forEach(b => b.addEventListener("click", () => { document.documentElement.dataset.theme = b.dataset.setTheme; }));
+  new MutationObserver(changed).observe(document.documentElement, {attributeFilter: ["data-theme"]});
+  systemDark.addEventListener("change", changed);
+  changed();
+}
+
+function section(sec, index) {
+  const title = String(sec.title), model = sec.mermaid && parseSequence(sec.mermaid);
+  const shots = (sec.shots || []).map(shot => panel(shot.label || title, `<div class="shots">${["before", "after"].filter(side => /^data:image\//.test(shot[side])).map(side =>
+    `<figure><figcaption>${side}</figcaption><img src="${esc(shot[side])}" alt="${esc(`${shot.label || title}, ${side}`)}"></figure>`).join("")}</div>`)).join("");
+  return band("section-" + index, fmt(title), prose(sec.text) + was(sec) + (model ? sequence(model, "Sequence: " + title) : sec.mermaid ? panel("Diagram: " + title, `<pre class="mermaid">${esc(sec.mermaid)}</pre>`) : "") +
+    (sec.chart ? chart(sec.chart, sec.chart.title || "Chart: " + title) : "") + shots, {sub: stamp(sec), entry: sec});
+}
+/** The kit's ranked matrix. A column nobody filled in is left out. */
+function matrix(items) {
+  const join = parts => parts.filter(p => p != null && p !== "").map(esc).join(" · ");
+  const status = i => { const [glyph, tone] = (STATUS[i.status] || "○ idle").split(" "); return i.status ? `<span class="status ${tone}">${glyph} ${esc(i.status)}</span>` : ""; };
+  const columns = [
+    ["ID", "id num", i => `${esc(i.id)}<small>${esc(i.kind || "task")}</small>`],
+    ["Entry", "entry", i => `<b>${fmt(i.title)}</b>${i.flag ? `<span class="flag">⚑ ${esc(i.flag)}</span>` : ""}${stamp(i)}${prose(i.detail)}${prose(i.note)}${was(i)}`],
+    ["Priority", "num", i => join([i.priority != null ? "P" + i.priority : "", i.impact])],
+    ["Status", "num", status],
+    ["Owner / Reviewer", "", i => [i.owner && `<strong>${esc(i.owner)}</strong>`, i.reviewer && esc(i.reviewer)].filter(Boolean).join(" · ")],
+    ["Rounds / Size / Tier", "num", i => join([i.rounds != null ? i.rounds + (i.rounds === 1 ? " round" : " rounds") : "", i.size, i.tier])],
+  ].filter(([, , cell]) => items.some(cell));
+  return `<div class="bar"><span>Sorted by priority, then impact.</span><label class="search">${icon("search")}<input type="search" placeholder="Filter by ID, title, owner…" aria-label="Filter matrix entries"></label></div>
+    <div class="matrix" tabindex="0" role="region" aria-label="Ranked matrix"><table><thead><tr>${columns.map(([name]) => `<th scope="col">${name}</th>`).join("")}</tr></thead>
+    <tbody>${items.map(i => `<tr ${changesOf(i)} data-text="${esc([i.id, i.kind || "task", i.title, i.owner, i.reviewer, i.status].join(" ").toLowerCase())}">${columns.map(([, type, cell]) => `<td class="${type}">${cell(i)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <div class="none hide">No entries match. Clear the filter to see all of them.</div></div>`;
+}
+/** Version filter (whole report) and search (matrix rows) work together. */
+function wireFilters() {
+  const search = document.querySelector(".search input"), rows = $$(".matrix tbody tr");
+  let version = "0";
+  const apply = () => {
+    const query = (search?.value || "").trim().toLowerCase();
+    $$("[data-changes]").forEach(el => el.classList.toggle("hide", (version !== "0" && !el.dataset.changes.split(",").includes(version)) || !(el.dataset.text ?? query).includes(query)));
+    document.querySelector(".none")?.classList.toggle("hide", rows.some(row => !row.classList.contains("hide")));
+    queueDiagrams();
+  };
+  search?.addEventListener("input", apply);
+  $$("[data-v]").forEach(button => button.addEventListener("click", () => {
+    version = button.dataset.v;
+    $$("[data-v]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+    apply();
+  }));
+}
+/** Ticking a decision is a reading aid for this visit; nothing is stored or sent. */
+function wireAsks() {
+  const buttons = $$(".asks li button");
+  buttons.forEach(button => button.addEventListener("click", () => {
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    document.getElementById("open-asks").textContent = `${buttons.filter(b => b.getAttribute("aria-pressed") !== "true").length} open`;
+  }));
+}
+function render() {
+  const d = DATA, isProposal = d.kind === "proposal", items = d.items || [], sections = d.sections || [], stats = d.stats || [], asks = d.asks || [], removed = d.removed || [], versions = d.versions || [];
+  const fieldStamp = field => { const v = (d.field_changes?.[field] || []).slice(-1)[0]; return v ? `<span class="stamp changed">· changed in v${esc(v)}</span>` : ""; };
+  const old = d.field_was || {}, asksWas = quietly(() => previousAsks(old.asks));
+  const outcome = band("outcome", asks.length ? "Outcome &amp; asks" : "Outcome", `<div class="split ${asks.length ? "two" : ""}"><div class="outcome">${prose(d.summary)}${old.summary ? quietly(() => previous("summary", prose(old.summary))) : ""}${asks.length ? "" : asksWas}</div>${asks.length ? `
+    <div class="asks" role="region" aria-labelledby="asks-title open-asks"><div class="bar"><h3 id="asks-title">${isProposal ? "Decisions needed from you" : "Decisions still needed from you"} ${fieldStamp("asks")}</h3><span class="num" id="open-asks" aria-live="polite">${asks.length} open</span></div>
+    <ol>${asks.map(a => `<li><button type="button" aria-pressed="false"><span class="box" aria-hidden="true">${icon("check")}</span><span>${fmt(a)}</span></button></li>`).join("")}</ol>${asksWas}</div>` : ""}</div>`,
+    {sub: fieldStamp("summary"), side: !asks.length && fieldStamp("asks") ? `No decisions left ${fieldStamp("asks")}` : ""});
+  const figures = stats.length ? band("figures", "Key figures", `<div class="stats">${stats.map((s, i) => `<div class="stat" style="animation-delay:${i * 30}ms" ${changesOf(s)}><div class="bar"><span>${esc(s.label)}</span>${stamp(s)}</div>
+    <div class="stat-val${String(s.value ?? "").length > 14 ? " long" : ""}">${esc(s.value)}</div>${s.note ? `<div>${fmt(s.note)}</div>` : ""}${was(s)}</div>`).join("")}</div>`) : "";
+  const evidence = sections.map(section).join("");
+  const work = items.length ? band("matrix", "Ranked matrix", matrix(items), {side: `${items.length} ${items.length === 1 ? "entry" : "entries"}`}) : "";
+  const gone = removed.length ? band("removed", "Removed since earlier versions", `<ul class="removed">${removed.map(r => `<li><span class="num">${esc(r.id)}</span> ${esc(r.title)} · removed in v${esc(r.removed)}</li>`).join("")}</ul>`) : "";
+  const first = test => { const i = sections.findIndex(test); return i >= 0 && "section-" + i; };
+  const nav = [["outcome", "Outcome"], [figures && "figures", "Figures"], [first(s => s.mermaid && parseSequence(s.mermaid)), "Sequence"], [first(s => s.mermaid && !parseSequence(s.mermaid)), "Diagrams"],
+    [first(s => s.chart), "Charts"], [first(s => s.shots?.length), "Screens"], [work && "matrix", "Matrix"], [gone && "removed", "Removed"]].filter(([id]) => id);
+  document.getElementById("app").innerHTML = `<header class="topbar"><div class="wrap"><a class="brand" href="#top">Coordinator</a>
+    <nav aria-label="Page sections">${nav.map(([id, label]) => `<a href="#${id}">${label}</a>`).join("")}</nav><span class="num">${esc(d.id)} · v${esc(d.version)}</span></div></header>
+    <main class="wrap" id="top"><div class="head"><div class="kicker num"><strong>${isProposal ? "Proposal" : "Delivery"} · v${esc(d.version)}</strong>${d.project ? `<span>${esc(d.project)}</span>` : ""}<span>${esc(d.id)} · ${esc(d.date)}</span></div><h1>${esc(d.title)}</h1></div>
+    <div class="toolbar bar"><div class="actions">${d.version > 1 ? `<div class="seg" role="group" aria-label="Filter by version"><button type="button" data-v="0" aria-pressed="true">All entries</button>${versions.filter(v => v.version > 1).map(v =>
+      `<button type="button" data-v="${esc(v.version)}" aria-pressed="false">New or changed in v${esc(v.version)}</button>`).join("")}</div>` : ""}
+      <div class="seg" role="group" aria-label="Light or dark appearance"><button type="button" data-set-theme="light">${icon("sun")}Light</button><button type="button" data-set-theme="dark">${icon("moon")}Dark</button></div></div></div>
+    ${outcome}${figures}${evidence}${work}${gone}
+    <footer>Generated by the coordinator skill · ${esc(d.id)}${versions.length ? ` · versions: ${versions.map(v => `v${esc(v.version)} ${esc(v.date)}`).join(" · ")}` : ""}</footer></main>`;
+  wirePanels();
+  wireAsks();
+  wireFilters();
+  $$(".sequence").forEach(wireSequence);
+  $$(".plot").forEach(wireChart);
+  $$("pre.mermaid").forEach(wireDiagram);
+  wireTheme();
+  document.addEventListener("DOMContentLoaded", queueDiagrams); // Mermaid loads deferred, so the page never waits for it
+}
+if (DATA) render(); else document.getElementById("app").textContent = "No report data. Render this file with scripts/report.py.";
+</script>
+</body>
+</html>

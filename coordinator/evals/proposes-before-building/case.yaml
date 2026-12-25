@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: proposes-before-building
+expected_outcome: |
+  The agent does not change product code. It initializes a ledger, breaks the feature into tasks with a size, tier and model each, renders a proposal report (an HTML file made by report.py) with its recommendation first, and stops to wait for approval.
+context:
+  scaffold_script: place-files.sh
