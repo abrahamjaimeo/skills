@@ -3,10 +3,12 @@
 import contextlib
 import io
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import models
 
@@ -108,6 +110,20 @@ class RunTest(unittest.TestCase):
         self.tmp = Path(tmp.name).resolve()
         self.brief = self.tmp / "task.md"
         self.brief.write_text("--help me")
+        env = mock.patch.dict(os.environ, {"COORDINATOR_LEDGER": str(self.tmp / "ledger")})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_a_run_is_traced_only_when_there_is_a_ledger(self):
+        argv = ["run", "--vendor", "codex", "--brief", str(self.brief)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            models.main(argv, runner=fake_runner())
+            self.assertFalse((self.tmp / "ledger").exists())
+            (self.tmp / "ledger").mkdir()
+            (self.tmp / "ledger/LEDGER.md").write_text("# Ledger\n")
+            models.main(argv, runner=fake_runner())
+        (row,) = map(json.loads, (self.tmp / "ledger/runs.jsonl").read_text().splitlines())
+        self.assertEqual((row["label"], row["vendor"], row["exit_code"]), ("task", "codex", 0))
 
     def test_writes_output_and_result(self):
         calls = []

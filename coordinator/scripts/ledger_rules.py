@@ -5,8 +5,8 @@ import math
 import re
 from pathlib import Path
 
-from ledger_store import (LedgerError, NUMBER_KEYS, kind_of, load, one_line, read_doc,
-    section_text)
+from ledger_store import (LedgerError, NUMBER_KEYS, all_items, append_log, kind_of, load, one_line,
+    read_doc, read_reviews, section_text, write_atomic)
 
 STATUSES = {
     "tasks": ("todo", "doing", "in-review", "changes-requested", "done", "parked"),
@@ -17,15 +17,20 @@ IMPACTS = ("high", "medium", "low")
 SEVERITIES = ("critical", "high", "medium", "low")
 LENSES = ("testing", "security", "observability", "performance", "harness", "docs", "ux", "infra")
 YES_NO = ("yes", "no")
-ENUMS = {"impact": IMPACTS, "severity": SEVERITIES, "lens": LENSES, "reversible": YES_NO}
+ENUMS = {"impact": IMPACTS, "severity": SEVERITIES, "lens": LENSES, "reversible": YES_NO,
+         "critical": YES_NO}
 SETTABLE = {
-    "tasks": ("title", "priority", "impact", "size", "model", "reviewer"),
+    "tasks": ("title", "priority", "impact", "size", "model", "reviewer", "module",
+              "critical"),
     "gaps": ("title", "lens", "severity", "raised_by", "round", "fix_task"),
     "decisions": ("title", "reversible"),
 }
 SETTINGS = {"council_min_agree": 4, "council_min_margin": 1.0, "council_voters": 5,
-            "max_review_rounds": 2}
+            "max_review_rounds": 2, "max_agent_steps": 30, "max_agent_minutes": 15}
 MIN_VOTERS = 3
+# module: one second review per finished module. task: a second review on every top-tier task.
+# off: no second review. A critical task always gets its own.
+SECOND_REVIEW = ("module", "task", "off")
 APPROVAL_SIZE = 86
 TIERS = ("small", "mid", "top", "top+manager")
 TWO_PASS_TIERS = ("top", "top+manager")
@@ -47,8 +52,8 @@ def checked(key, value):
     if key in ENUMS and text not in ENUMS[key]:
         raise LedgerError(f"{key} must be one of: {', '.join(ENUMS[key])}")
     if key not in NUMBER_KEYS:
-        if key == "title" and not text:
-            raise LedgerError("title must not be empty")
+        if key in ("title", "module") and not text:
+            raise LedgerError(f"{key} must not be empty")
         return text
     low, high = {"size": (0, 100), "priority": (1, None), "round": (0, None)}[key]
     if not re.fullmatch(r"\d+", text) or int(text) < low or (high and int(text) > high):
@@ -74,6 +79,73 @@ def settings(root):
     if not isinstance(values["council_voters"], int) or values["council_voters"] < MIN_VOTERS:
         raise LedgerError(f"council_voters must be an integer >= {MIN_VOTERS}")
     return values
+
+
+def second_review(root):
+    """When work gets a second review, as chosen in PROJECT.md."""
+    mode = read_doc(root / "PROJECT.md")[0].get("second_review", SECOND_REVIEW[0])
+    if mode not in SECOND_REVIEW:
+        raise LedgerError(f"second_review in PROJECT.md must be one of: {', '.join(SECOND_REVIEW)}")
+    return mode
+
+
+def fill_settings(root):
+    """Write the default of every setting an older PROJECT.md lacks, so the user can see it."""
+    path = root / "PROJECT.md"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    head, sep, body = text.partition("\n---\n")
+    if not text.startswith("---\n") or not sep:
+        return
+    present = read_doc(path)[0]
+    missing = {k: v for k, v in {**SETTINGS, "second_review": SECOND_REVIEW[0]}.items()
+               if k not in present}
+    if missing:
+        lines = "".join(f"\n{k}: {v}" for k, v in missing.items())
+        write_atomic(path, head + lines + sep + body)
+        append_log(root, f"PROJECT.md: added defaults for {', '.join(missing)}")
+
+
+def modules_to_review(root):
+    """Finished modules with two or more built tasks that no second review has covered."""
+    if second_review(root) != "module":
+        return {}
+    covered = {i for r in read_reviews(root) if r["kind"] == "module" for i in r["tasks"]}
+    fixes = {g.get("fix_task") for g in all_items(root, "gaps")}
+    modules = {}
+    for task in all_items(root, "tasks"):
+        if task.get("module") and task["status"] != "parked":
+            modules.setdefault(task["module"], []).append(task)
+    ready = {}
+    for name, tasks in modules.items():
+        # Gap fixes and critical tasks had their own review; counting them would never end.
+        pending = [t["id"] for t in tasks if t["id"] not in covered | fixes
+                   and t.get("critical") != "yes"]
+        if len(pending) > 1 and all(t["status"] == "done" for t in tasks):
+            ready[name] = pending
+    return ready
+
+
+def check_module_reviewer(root, ids, reviewer):
+    """The second look comes from a model that built none of it, when the project has one."""
+    table = model_table(root)
+    known_model(table, reviewer)
+    workers = [w for i in ids for m in [load(root, i, "tasks")[1]]
+               for w in [*m.get("past_models", []), m["model"]] if w]
+    free = [f"{v}/{m}" for v, m in table if not any(same_model([(v, m)], f"{v}/{m}", w)
+                                                    or w.lower() in (v, m) for w in workers)]
+    if any(same_model(table, reviewer, w) for w in workers) and (free or not table):
+        raise LedgerError(f"{reviewer} built part of this module; use "
+                          f"{', '.join(free) or 'another model'}")
+
+
+def review_stats(root):
+    """How often work passes at first, and whether second reviews find anything."""
+    rows = read_reviews(root)
+    counts = {}
+    for kind in ("first", "second", "module"):
+        verdicts = [r["verdict"] for r in rows if r["kind"] == kind]
+        counts[kind] = {"total": len(verdicts), "changes": verdicts.count("changes")}
+    return counts
 
 
 def model_table(root):
@@ -120,14 +192,16 @@ def known_model(table, name):
     return name
 
 
-def passes_needed(tier):
-    """High tiers need two independent reviewers."""
-    return 2 if tier in TWO_PASS_TIERS else 1
+def passes_needed(meta, mode):
+    """One reviewer per task; two when it is critical, needs the manager, or the project asks."""
+    two = (meta.get("critical") == "yes" or meta["tier"] == TIERS[-1]
+           or (mode == "task" and meta["tier"] in TWO_PASS_TIERS))
+    return 2 if two else 1
 
 
-def passed_flag(meta):
-    """Derive review_passed from the recorded passes and the current tier."""
-    return "yes" if len(meta.get("passes", [])) >= passes_needed(meta["tier"]) else "no"
+def passed_flag(meta, mode):
+    """Derive review_passed from the recorded passes and how many this task needs."""
+    return "yes" if len(meta.get("passes", [])) >= passes_needed(meta, mode) else "no"
 
 
 def unfinished_blockers(root, meta):
@@ -137,11 +211,11 @@ def unfinished_blockers(root, meta):
 
 def check_task_move(root, meta, body, args):
     """Refuse a task status change whose precondition is not met."""
-    status = args.status
-    if status == "done" and not (section_text(body, "Evidence") and passed_flag(meta) == "yes"
+    status, mode = args.status, second_review(root)
+    if status == "done" and not (section_text(body, "Evidence") and passed_flag(meta, mode) == "yes"
                                  and meta.get("review_passed") == "yes"):
         raise LedgerError("done requires evidence and a passed review "
-                          f"({passes_needed(meta['tier'])} reviewer(s) for tier {meta['tier']})")
+                          f"({passes_needed(meta, mode)} reviewer(s) needed)")
     if status in ("doing", "done"):
         if blockers := unfinished_blockers(root, meta):
             raise LedgerError(f"blocked by unfinished: {', '.join(blockers)}")
@@ -169,6 +243,8 @@ def check_move(root, meta, body, args):
 
 def check_lowering(meta, changes, by):
     """Shrinking a high-tier task drops its safeguards, so only the manager may do it."""
+    if changes.get("critical") == "no" and meta.get("critical") == "yes" and by != "manager":
+        raise LedgerError("a critical task stays critical unless --by manager and --note")
     if "size" not in changes or meta["tier"] not in TWO_PASS_TIERS or by == "manager":
         return
     if TIERS.index(tier_for(changes["size"])) < TIERS.index(meta["tier"]):
@@ -181,7 +257,8 @@ def task_changes(root, meta, changes):
         changes = {**changes, "tier": tier_for(changes["size"])}
         if changes["size"] != meta["size"]:
             changes["manager_approved"] = "no"
-        changes["review_passed"] = passed_flag({**meta, **changes})
+    if "size" in changes or "critical" in changes:
+        changes = {**changes, "review_passed": passed_flag({**meta, **changes}, second_review(root))}
     model = changes.get("model")
     if model is None or model.lower() == meta["model"].lower():
         return changes
@@ -208,7 +285,7 @@ def check_review(table, meta, reviewer, verdict):
         raise LedgerError("add fresh evidence before a pass")
 
 
-def reviewed(table, meta, reviewer, verdict):
+def reviewed(table, meta, reviewer, verdict, mode):
     """New frontmatter after a verdict."""
     changed = {**meta, "reviewer": reviewer}
     if verdict == "changes":
@@ -219,7 +296,7 @@ def reviewed(table, meta, reviewer, verdict):
     if not any(same_model(table, reviewer, p) for p in passes):
         passes = [*passes, reviewer]
     changed["passes"] = passes
-    return {**changed, "review_passed": passed_flag(changed)}
+    return {**changed, "review_passed": passed_flag(changed, mode)}
 
 
 def valid_vote(vote, options):

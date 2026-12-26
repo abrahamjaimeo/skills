@@ -20,7 +20,7 @@ DEFAULT_FOLDER = ".coordinator"
 DESTINATIONS = ("repo", "folder", "obsidian")
 NUMBER_KEYS = {"priority", "size", "rounds", "round", "councils", "autonomy", "council_min_agree",
                "council_min_margin", "max_sweep_rounds", "max_review_rounds", "council_voters",
-               "rounds_on_model"}
+               "rounds_on_model", "max_agent_steps", "max_agent_minutes"}
 LIST_KEYS = {"blocked_by", "raised_gaps", "options", "past_models", "passes"}
 
 
@@ -71,6 +71,17 @@ def read_config():
     return data
 
 
+def save_config(data):
+    """Write the user's settings file."""
+    config_file().parent.mkdir(parents=True, exist_ok=True)
+    config_file().write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def optimize_setting():
+    """Whether this user wants improvement proposals after a run; they decide, so no default."""
+    return {True: "on", False: "off"}.get(read_config().get("optimize"), "not set")
+
+
 def write_config(destination, path):
     """Choose where ledgers go: inside each repository, or under one folder for all projects."""
     if destination not in DESTINATIONS:
@@ -84,8 +95,7 @@ def write_config(destination, path):
         if not path or not folder.is_dir():
             raise LedgerError(f"--destination {destination} needs --path to an existing folder")
         data["path"] = str(folder)
-    config_file().parent.mkdir(parents=True, exist_ok=True)
-    config_file().write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    save_config(data)
 
 
 def configured_vault():
@@ -185,6 +195,23 @@ def save(root, path, meta, body, event, manager_note=None):
     append_log(root, event, manager_note)
 
 
+def add_review(root, **fields):
+    """Keep every verdict as data, to measure later which reviews find problems."""
+    with open(root / "reviews.jsonl", "a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"at": now(), **fields}) + "\n")
+
+
+def read_reviews(root):
+    """All recorded verdicts, oldest first."""
+    path = root / "reviews.jsonl"
+    if not path.is_file():
+        return []
+    try:
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    except ValueError as err:
+        raise LedgerError(f"invalid JSON in {path}: {err}") from err
+
+
 def kind_of(item_id):
     """Map an id to its folder, refusing anything that is not an id."""
     match = re.fullmatch(r"([TGD])-\d{3,}", item_id)
@@ -260,6 +287,15 @@ def append_section(body, name, block):
     old = "\n".join(lines[start + 1:end]).strip("\n")
     content = f"{old}\n{block}" if old else block
     return "\n".join([*lines[:start + 1], "", content, "", *lines[end:]])
+
+
+def set_section(body, name, text):
+    """Return a new body where a section holds only this text."""
+    lines = body.split("\n")
+    bounds = section_bounds(lines, name)
+    if bounds:
+        body = "\n".join([*lines[:bounds[0] + 1], "", *lines[bounds[1]:]])
+    return append_section(body, name, text)
 
 
 def new_body(**sections):

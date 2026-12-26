@@ -23,7 +23,7 @@ You are the most capable model available, which is exactly why routine work shou
 
 - Only use models listed there with Enabled `yes`. A removed row means the manager forbade it. A row with Enabled `no` is a vendor that did not answer the last probe: do nothing with it, the ledger refuses it.
 - Always name the row you picked when you dispatch and in the ledger (`--model codex`, `--model sonnet`). A row whose model is `(default)` means the vendor's own default; use the vendor name. The ledger only accepts names that appear in `MODELS.md`.
-- Reviewers: mid tier at least, and never the worker's model. Final review of a module: top tier.
+- Reviewers: mid tier at least, and never the worker's model. Second review of a module: top tier.
 - A missing vendor is normal. With only Claude available, route across haiku, sonnet and opus and keep the reviewer on a different one.
 - `python3 $CO/models.py probe --write <ledger>/MODELS.md` asks each vendor CLI to answer and sets Enabled on its rows. Run it when the ledger is created and again when a vendor call fails. `ledger.py status` lists `models_enabled` and `models_disabled`.
 
@@ -50,38 +50,36 @@ python3 $CO/models.py run --vendor codex --brief /path/brief.md --cwd /path/revi
 
 ## The brief
 
-A worker starts with an empty context. The brief is everything it knows. Write it to a file (in the task's folder or the scratchpad) so the same text can go to any vendor and to the reviewer.
+An agent starts empty and reads one page: its own task's section of the ledger. You write only the context; the ledger adds the criteria, the findings to fix, the limits and the reply format.
 
-```markdown
-# T-014 Note sharing
-
-## Goal
-One or two sentences: what must be true when you finish.
-
-## Read first
-- path/to/spec.md (section 3)
-- ledger: tasks/T-014-note-sharing.md, PROJECT.md
-- commit abc1234, file lib/notes/share.ts
-
-## Ruled out
-What was already tried or decided against, so you do not repeat it.
-
-## Scope
-Files you may change. Files you must not touch. You may not start other agents.
-
-## Acceptance criteria
-- [ ] Each one checkable by a command or an observation.
-
-## Evidence to return
-Exact commands run and their real output, files changed, screenshots if a screen changed.
-
-## Reply format
-First line: one of DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT, BLOCKED.
-Then at most 15 lines: what changed, the commit range, evidence, concerns, anything you noticed outside scope.
-Write the full report to REPORT.md in your worktree. Say "not verified" for anything you did not check.
+```bash
+python3 $CO/ledger.py context T-014 "Goal: ... Files: ... Ruled out: ..."   # replaces the section
+python3 $CO/ledger.py brief T-014                                          # the worker's page
+python3 $CO/ledger.py brief T-014 --for reviewer                           # the reviewer's page
 ```
 
-Point at material; do not retype it. A brief that copies the spec goes stale and hides what you actually want.
+The context is at most 2000 characters, and the ledger refuses more. It says:
+
+- **Goal**: what must be true at the end, in one or two sentences.
+- **Files**: what to change, and the exact places to read ("spec.md section 3", "commit abc1234"). Point; do not copy.
+- **Ruled out**: what was tried or decided against.
+- **Off limits**: files another agent is changing.
+
+Leave out the plan, the other tasks, the history and anything the agent does not need. If it needs more, the task is too big: split it.
+
+**Send it without reading it.** You wrote it, so do not print it into your own conversation:
+
+- **Claude subagent**: the whole prompt is "Run `python3 <absolute path of $CO>/ledger.py --root <absolute path of the ledger> brief T-014` and do what it says", plus its worktree path. `--root` is required, because inside a worktree the default points at a different ledger. Start the Agent tool's `description` with the task id ("T-014 build", "T-014 review"): the trace groups by it.
+- **Other vendors**: `python3 $CO/ledger.py brief T-014 > <scratch folder>/T-014.md`, then `models.py run --brief` with that file. Its name is the label in the trace.
+- **Scouts, voters and sweep reviewers** have no task. Put the one question, the exact places to look and "answer in at most 10 lines" in the prompt, and nothing else.
+
+**Use the leanest agent type.** What an agent loads before it starts is paid again on every step, and a general agent with every tool loads several times more than one with a short tool list. Use `coordinator-worker` for workers and reviewers and `coordinator-reader` for scouts if the Agent tool lists them (see "Lean agents" in the README). If not, take the type with the fewest tools that can do the job. A task that needs a connector or a browser tool takes a type that has it.
+
+## Limits
+
+An agent stops at `max_agent_steps` tool calls or `max_agent_minutes` minutes, both in `PROJECT.md`. Its page tells it so. `models.py run` kills a vendor run at `--timeout` (default 900 seconds); keep it in line with `max_agent_minutes`.
+
+An agent past its limits, or quiet for that long, is not going to get cheaper. Stop it, look at what it committed, and split the rest into new tasks. Do not wait for it and do not send it more messages.
 
 ## Handle the reply
 
@@ -89,8 +87,9 @@ Point at material; do not retype it. A brief that copies the spec goes stale and
 |---|---|
 | DONE | `ledger.py evidence`, move to `in-review`, send to a reviewer |
 | DONE_WITH_CONCERNS | Same, and log each concern as a gap or pass it to the reviewer |
-| NEEDS_CONTEXT | Answer from the ledger, a scout or your own ruling, then resume the same worker. Ask the manager only about the goal of the approved work, never how or whether to close a gap |
+| NEEDS_CONTEXT | Answer from the ledger, a scout or your own ruling, add it to the context, then send a fresh agent. Ask the manager only about the goal of the approved work, never how or whether to close a gap |
 | BLOCKED | Decide: unblock, re-scope, or park (`ledger.py move ID parked --note ...`) and tell the manager. A gap's fix task: see "Request changes" in `review-and-gaps.md` |
+| TOO_BIG | Keep the commits. Narrow this task to what is finished, open tasks for what is left, and send each to a fresh agent |
 
 Anything the worker noticed outside its scope becomes a gap (`ledger.py add gap --raised-by T-014 ...`). Do not let it ride along in the task.
 
@@ -99,8 +98,8 @@ Anything the worker noticed outside its scope becomes a gap (`ledger.py add gap 
 You do not edit, commit or merge. Workers do, in this order:
 
 1. **One worktree per writing task**, on its own branch (`git worktree add ../wt-T-014 -b task/T-014`). Creating a worktree is setup, not hands-on work; you may run it or include it in the brief. Claude subagents get one with the Agent tool's worktree isolation.
-2. **The worker commits** on its task branch before replying. Its reply names the commit range. Files it must hand over (its full report, screenshots) are saved inside the worktree; you copy screenshots into the report folder afterwards.
-3. **The reviewer** gets the brief, the task file and the commit range, in its own disposable worktree checked out at that commit.
+2. **The worker commits** on its task branch before replying. Its reply names the commit range. Files it must hand over (screenshots) are saved inside the worktree; you copy screenshots into the report folder afterwards.
+3. **The reviewer** gets its page (`brief T-014 --for reviewer`) and the commit range, in its own disposable worktree checked out at that commit.
 4. **After a pass**, an integration worker (mid tier) merges the task branches into the working branch the manager named, resolves conflicts, and runs the project's verify commands from `PROJECT.md`. Its evidence is the verify output. A failed verify after merging is a critical gap.
 5. Nobody pushes, and nobody merges into a shared branch. That stays with the manager.
 

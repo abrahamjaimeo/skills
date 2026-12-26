@@ -13,6 +13,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from ledger_store import LedgerError, now, resolve_root
+
 PLACEHOLDER = "Run `models.py detect` to fill this file."
 CANDIDATES = ("claude", "codex", "gemini", "cursor-agent", "opencode", "aider")
 DEFAULT_MODEL = "(default)"
@@ -278,6 +280,22 @@ def run(vendor, brief, model=None, write=False, cwd=None, timeout=RUN_TIMEOUT, o
             "timed_out": timed_out}
 
 
+def record_run(brief, result):
+    """Add this run to the project's trace; a failed write must not lose the run's result."""
+    try:
+        root = resolve_root(argparse.Namespace(root=None, project=None))
+        if not (root / "LEDGER.md").is_file():
+            return
+        line = {"ended": now(), "session": os.environ.get("CLAUDE_CODE_SESSION_ID", ""),
+                "label": Path(brief).stem,
+                **{k: result[k] for k in ("vendor", "model", "mode", "seconds", "exit_code",
+                                          "timed_out")}}
+        with open(root / "runs.jsonl", "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(line) + "\n")
+    except (LedgerError, OSError) as error:
+        print(f"models.py: run not traced: {error}", file=sys.stderr)
+
+
 def probe_one(vendor, runner):
     """Send the fixed harmless prompt from an empty directory and summarise the reply."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -378,6 +396,7 @@ def main(argv=None, runner=run_process, git=git_dirs):
             print(probe(args["vendor"], runner=runner, write=args["write"]))
         else:
             result = run(runner=runner, git=git, **args)
+            record_run(args["brief"], result)
             print(json.dumps(result))
             return result["exit_code"]
     except (Refused, OSError) as error:
