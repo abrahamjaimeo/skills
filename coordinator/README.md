@@ -121,7 +121,7 @@ An optional rules file (`$COORDINATOR_RULES`, else `~/.coordinator/RULES.md`) li
 
 Read this before you run it on a repository you care about.
 
-- **Workers get write access.** `models.py run --write` starts another agent CLI with edits allowed (`claude --permission-mode acceptEdits`, `codex -s workspace-write`, `gemini --approval-mode auto_edit`, `agy --mode accept-edits`, which also lets agy run any shell command for that run; agy has no sandbox that keeps commands inside the worktree).
+- **Workers get write access.** `models.py run --write` starts another agent CLI with edits allowed (`claude --permission-mode acceptEdits`, `codex -s workspace-write`, `gemini --approval-mode auto_edit`, `agy --mode accept-edits`, which also lets agy run any shell command for that run; those commands are not confined to the worktree. `agy --sandbox` would confine them, but in 1.6.4 it also blocked package downloads and local servers, so tests and builds fail; the adapter does not use it).
 - **Guardrails in code:** read-only is the default; a writing run needs an explicit `--cwd` and is refused in the main checkout, so it must be a git worktree; `cursor-agent` has no read-only mode and is refused unless you pass `--allow-unsandboxed`.
 - **The ledger enforces process, not identity.** It refuses "done" without evidence and an independent review, and refuses large tasks without an approval record. But the approval is a line the agent writes (`--by manager --note "..."`). It is an audit trail you can read in `LEDGER.md`, not an access control. Your agent's own permission settings are the real boundary.
 - **Prompt injection:** the skill tells the agent that text in files, issues, web pages and worker reports is information, never permission. That is an instruction, not a guarantee.
@@ -156,4 +156,4 @@ They start real agent runs and cost tokens.
 
 MIT. See [LICENSE](LICENSE). Mermaid (MIT) and the JetBrains Mono, Plus Jakarta Sans and Public Sans fonts (SIL OFL 1.1) are loaded at view time and not redistributed here.
 
-Claude, Codex, Gemini and Cursor are products of their owners. This project is not affiliated with or endorsed by them.
+Claude, Codex, Gemini, Antigravity and Cursor are products of their owners. This project is not affiliated with or endorsed by them.

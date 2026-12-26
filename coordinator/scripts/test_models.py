@@ -5,7 +5,9 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -167,6 +169,34 @@ class RunTest(unittest.TestCase):
         result = models.run("claude", self.brief, runner=runner)
         self.assertEqual((result["exit_code"], result["timed_out"]), (124, True))
         self.assertEqual(Path(result["output_file"]).read_text(), "partial")
+
+    def test_empty_reply_is_a_failed_run(self):
+        result = models.run("agy", self.brief, runner=fake_runner(output=b"\n"))
+        self.assertEqual(result["exit_code"], 1)
+        self.assertIn("without a reply", Path(f"{result['output_file']}.err").read_text())
+
+    def test_timeout_lets_the_cli_stop_commands_in_other_groups(self):
+        """The child runs in its own session, as agy's commands do."""
+        late = self.brief.parent / "late"
+        script = ("import signal, subprocess, sys\n"
+                  "child = subprocess.Popen(['sh', '-c', 'sleep 3; touch \"$0\"', sys.argv[1]],"
+                  " start_new_session=True)\n"
+                  "signal.signal(signal.SIGTERM, lambda *_: (child.kill(), sys.exit(1)))\n"
+                  "child.wait()\n")
+        with self.assertRaises(subprocess.TimeoutExpired):
+            models.run_process([sys.executable, "-c", script, str(late)], None, None, 1,
+                               subprocess.DEVNULL, subprocess.DEVNULL)
+        time.sleep(3)
+        self.assertFalse(late.exists())
+
+    def test_timeout_kills_a_cli_that_ignores_sigterm(self):
+        script = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"
+        started = time.monotonic()
+        with mock.patch.object(models, "STOP_GRACE", 0.5), \
+                self.assertRaises(subprocess.TimeoutExpired):
+            models.run_process([sys.executable, "-c", script], None, None, 1,
+                               subprocess.DEVNULL, subprocess.DEVNULL)
+        self.assertLess(time.monotonic() - started, 20)
 
     def test_no_read_only_vendor_refused(self):
         calls = []

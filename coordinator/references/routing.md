@@ -45,9 +45,10 @@ python3 $CO/models.py run --vendor codex --brief /path/brief.md --cwd /path/revi
 
 - Default is read-only: use it for scouts and council voters.
 - `--write` is for a worker that must change files. It requires `--cwd`, and refuses the main checkout: point it at a git worktree made for that task.
-- `--review` is for reviewers. They must run tests, builds and the app, which read-only modes block, so they get write access to a **disposable** worktree at the task's commit. Whatever a reviewer changes there is thrown away. Only codex's write mode is known to run shell commands inside its sandbox; gemini and cursor-agent may still block them. agy runs shell commands in `--write` and `--review` runs (allowed for that run only) and blocks them in read-only runs; its commands are not confined to the worktree. A reviewer that must run tests goes to a Claude subagent or to codex, and a reviewer that could not run something says "not verified" instead of trusting the worker's pasted output.
+- `--review` is for reviewers. They must run tests, builds and the app, which read-only modes block, so they get write access to a **disposable** worktree at the task's commit. Whatever a reviewer changes there is thrown away. Only codex's write mode is known to run shell commands inside its sandbox; gemini and cursor-agent may still block them. agy runs them in `--write` and `--review` runs (allowed for that run only), not confined to the worktree. A reviewer that must run tests goes to a Claude subagent, codex or agy, and a reviewer that could not run something says "not verified" instead of trusting the worker's pasted output.
+- A read-only agy run cannot run commands, reads only files inside `--cwd` and may not be able to list a folder. Name the files in the brief, paste what lies outside, and send a scout that needs `git log` or a test elsewhere.
 - A vendor with no read-only mode (cursor-agent) is refused for read-only work. Do not pass `--allow-unsandboxed` unless the manager approved it for this project.
-- The command prints JSON with `exit_code`, `output_file` and `timed_out`. Read the output file; a non-zero exit is a failed run, not a result.
+- The command prints JSON with `exit_code`, `output_file` and `timed_out`. Read the output file; a non-zero exit is a failed run, not a result. A run that exits without a reply counts as failed too; `<output_file>.err` says why.
 - Run long calls in the background and continue with other tasks.
 
 ## The brief

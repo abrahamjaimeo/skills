@@ -22,14 +22,18 @@ DEFAULT_MODEL = "(default)"
 MODELS = {"claude": (("haiku", "small"), ("sonnet", "mid"), ("opus", "top"), ("fable", "top"))}
 # gemini requires a value for -p; the brief on stdin is placed before it.
 GEMINI_SUFFIX = "Follow the instructions above."
-# agy in plan mode writes a plan file and waits unless told to answer.
-AGY_READ_ONLY_PREFIX = "Answer directly in your reply. Do not write a plan or any file.\n\n"
+# agy in plan mode writes a plan file and waits unless told to answer, and it ends the run
+# with no reply as soon as it tries a shell command.
+AGY_READ_ONLY_PREFIX = ("Answer directly in your reply. Do not write a plan or any file. "
+                        "Do not run shell commands, they end this run: use your file tools, "
+                        "and say what you could not check.\n\n")
 # Print mode cannot ask, so a writing run allows shell commands for that run only (never saved).
 AGY_WRITE_SETTINGS = '{"permissions":{"allow":["command(*)"]}}'
 PROBE_PROMPT = "Reply with the single word OK and nothing else."
 PROBE_TIMEOUT = 120
 RUN_TIMEOUT = 900
 TIMEOUT_EXIT = 124
+STOP_GRACE = 5
 DEFAULT_NOTE = "vendor default model; add rows for specific models"
 
 
@@ -179,7 +183,11 @@ def write_registry(path, text, force):
 
 
 def run_process(argv, stdin, cwd, timeout, stdout, stderr):
-    """Run a CLI in its own process group so a timeout also kills its children."""
+    """Run a CLI in its own process group so a timeout also stops its children.
+
+    agy starts its commands in other process groups and only stops them itself when it is
+    asked to end, so the group gets SIGTERM and a short wait before SIGKILL.
+    """
     pipe = subprocess.DEVNULL if stdin is None else subprocess.PIPE
     process = subprocess.Popen(argv, stdin=pipe, stdout=stdout, stderr=stderr,
                                cwd=cwd, start_new_session=True)
@@ -187,8 +195,13 @@ def run_process(argv, stdin, cwd, timeout, stdout, stderr):
         process.communicate(stdin, timeout=timeout)
     except BaseException:
         try:
+            os.killpg(process.pid, signal.SIGTERM)
+            process.wait(STOP_GRACE)
+        except (ProcessLookupError, subprocess.TimeoutExpired):
+            pass
+        try:
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):  # macOS: only a zombie is left
             pass
         process.wait()
         raise
@@ -267,6 +280,10 @@ def execute(argv, stdin, cwd, timeout, out, runner):
         if not out.exists() or out.stat().st_size == 0:
             stdout.seek(0)
             out.write_bytes(stdout.read())
+        # agy exits 0 with no reply when a tool it needs is blocked.
+        if code == 0 and not out.read_bytes().strip():
+            stderr.write(b"\nmodels.py: the CLI exited 0 without a reply\n")
+            code = 1
     return code, timed_out
 
 

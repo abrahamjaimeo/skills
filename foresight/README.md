@@ -6,7 +6,7 @@ An agent skill that runs a premortem: it finds how a design will fail before you
 
 ## Requirements
 
-Claude Code. Other agents that load `SKILL.md` skills and can start subagents may work. No scripts, no dependencies.
+Claude Code. Other agents that load `SKILL.md` skills and can start subagents may work. No scripts, no dependencies. Optional: to run the agents on Gemini, install the [coordinator](../coordinator/) skill next to this one and Google's `agy` CLI.
 
 ## Install
 

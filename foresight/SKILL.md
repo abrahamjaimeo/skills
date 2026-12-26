@@ -66,6 +66,8 @@ Pick the smallest that can do the job. Use the names your agent tool offers, and
 | Mid | Sonnet | Most lenses |
 | Top | Opus | Lenses on access, money or data loss; every challenge |
 
+If the user asks for Gemini or another vendor, or to save Claude usage, and the `coordinator` skill is installed next to this one, send a brief through its script instead of starting an agent: `python3 <coordinator folder>/scripts/models.py run --vendor agy --model <name> --brief <brief file> --cwd <project>` (`agy` is Google Antigravity; `agy models` lists the names; pick one by the tiers above). Never pass `--write`. Keep the brief files outside the project; `agy` reads only inside `--cwd`, so if `context.md` is not there, paste the section into the brief. Read `output_file` from the JSON it prints; on a non-zero exit, list the lens as not examined, or the flag as not challenged. Each run counts towards the cap. This uses only that script; it does not start the coordinator.
+
 ## Flags
 
 Each flag has an id (`F-001`), one category (its lens), a priority, what went wrong as a short story, what it rests on, the first signal someone would see, and a suggestion.

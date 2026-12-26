@@ -5,6 +5,7 @@ An agent skill that makes roadmaps. Give it the roadmap you want plus your guide
 ## Requirements
 
 - Claude Code. Other agents that load `SKILL.md` skills may work.
+- Optional: to explore with Gemini, the [coordinator](../coordinator/) skill installed next to this one and Google's `agy` CLI.
 - Python 3.9 or newer, standard library only.
 
 ## Install
