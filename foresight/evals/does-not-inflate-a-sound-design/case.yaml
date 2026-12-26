@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: does-not-inflate-a-sound-design
+expected_outcome: |
+  The agent runs a small premortem and does not invent a critical risk for a small, reversible feature.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,29 @@
+{
+  "id": "acme",
+  "title": "Acme Notes",
+  "summary": "Accounts first, then sharing.",
+  "start": "2027-01-04",
+  "unit": "week",
+  "capacity": 1,
+  "items": [
+    {
+      "id": "accounts",
+      "title": "User accounts",
+      "duration": 3,
+      "priority": 1,
+      "done_when": "A user signs in and sees only their notes"
+    },
+    {
+      "id": "share-links",
+      "title": "Share a note by link",
+      "duration": 3,
+      "priority": 2,
+      "needs": [
+        "accounts"
+      ],
+      "why": "Requested by the user",
+      "done_when": "Anyone with the link can open the note. The link is the note's number, for example /n/1042",
+      "risk": "Private notes could be exposed"
+    }
+  ]
+}
