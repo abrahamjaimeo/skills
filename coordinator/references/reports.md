@@ -86,6 +86,8 @@ The template is the "Coordinator Design Kit" in its Iris & Sakura style: up to 1
 
 You do not style anything.
 
+In a delivery, `stats` always includes what the run used, from `run_trace.py`: tokens, agents and elapsed time. Write "not measured" for what it could not measure.
+
 The generator adds a "Providers used" stat from every item's `owner` and `reviewer`, so the manager sees which vendors did the work. Name each one as in `MODELS.md` (`codex`, `sonnet`, `gemini/pro`).
 
 ## What goes in, what stays out

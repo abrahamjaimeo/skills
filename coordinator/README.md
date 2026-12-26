@@ -50,6 +50,36 @@ What happens:
 
 It never pushes and never merges into a shared branch.
 
+## Short agents
+
+Each agent gets one small task and reads one page: that task's section of the ledger, at most 2000 characters of context plus its criteria. It stops at 30 tool calls or 15 minutes (`max_agent_steps` and `max_agent_minutes` in `PROJECT.md`), and what is left becomes a new task for a fresh agent.
+
+### Lean agents
+
+An agent pays for its tool list again on every step. With many connectors installed, a general agent can start at several times the size of one with a short tool list. This skill includes two agent types with only the basic tools. Copy them once, then start a new session:
+
+```bash
+mkdir -p ~/.claude/agents && cp ~/.claude/skills/coordinator/agents/*.md ~/.claude/agents/
+```
+
+Without them the coordinator still works, with the general agent.
+
+## Reviews
+
+Each task gets one review by a model other than the one that built it. When a module is finished it gets one second review as a whole, so 15 tasks in 3 modules take 18 reviews, not 30. Critical tasks get their own second review at once. Change it with `second_review: module | task | off` in the ledger's `PROJECT.md`; ledgers from older versions get the default written in. The trace shows how many tasks pass the first review and how often a second one finds something.
+
+## Usage trace and improvements
+
+Every run is measured with `scripts/run_trace.py`: tokens, steps and time per agent, which agents passed their limits and which went quiet. It reads this session's Claude Code transcripts on your machine and saves only numbers, agent labels and model names in the ledger (`traces/`). For other vendors it records time, not tokens. The transcript format is internal to Claude Code and may change; when it cannot be read, the trace says "not measured".
+
+You decide whether the coordinator also proposes improvements at the end of a run:
+
+```bash
+python3 scripts/ledger.py config --optimize on
+```
+
+With `on`, its last message lists up to three improvements. If you accept one that belongs to the skill, it prepares a pull request to this public repository and shows you the exact content and the GitHub account before sending it. With `off`, it only measures. It asks once if you have not chosen.
+
 ## Where the ledger lives
 
 The ledger is the coordinator's memory: markdown files for tasks, gaps, decisions and a log.

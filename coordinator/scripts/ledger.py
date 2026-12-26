@@ -7,14 +7,17 @@ import sys
 from pathlib import Path
 
 from ledger_rules import (IMPACTS, LENSES, REWORK, SETTABLE, SEVERITIES, STATUSES, YES_NO,
-    check_lowering, check_move, check_review, checked, known_model, manager_note, model_rows,
-    model_table,
-    read_votes, reviewed, settings, tally, task_changes, tier_for, top_choice)
-from ledger_store import (DEFAULT_FOLDER, KINDS, LedgerError, all_items, append_log, append_section, create,
-    config_file, kind_of, load, locked, new_body, now, one_line, project_name, quote_headings,
-    read_config, resolve_root, save, write_atomic, write_config)
+    check_lowering, check_module_reviewer, check_move, check_review, checked, fill_settings,
+    known_model, manager_note, model_rows,
+    model_table, modules_to_review,
+    read_votes, reviewed, second_review, settings, tally, task_changes, tier_for, top_choice)
+from ledger_store import (DEFAULT_FOLDER, KINDS, LedgerError, add_review, all_items, append_log, append_section, create,
+    config_file, kind_of, load, locked, new_body, now, one_line, optimize_setting, project_name,
+    quote_headings, read_config, resolve_root, save, save_config, section_text, set_section,
+    write_atomic, write_config)
 
 MAX_COUNCILS = 3
+CONTEXT_LIMIT = 2000  # characters, about 500 tokens: a longer context means the task is too big
 PROJECT_TEMPLATE = """---
 project: {project}
 autonomy: 2
@@ -23,6 +26,9 @@ council_min_margin: 1.0
 council_voters: 5
 max_sweep_rounds: 5
 max_review_rounds: 2
+max_agent_steps: 30
+max_agent_minutes: 15
+second_review: module
 ---
 
 ## Preferences
@@ -43,6 +49,36 @@ TEMPLATES = {
 }
 
 
+WORKER_RULES = """- Read and change only what the context names. Do not open the rest of the ledger.
+- Do not start other agents. Never push.
+- Put related commands in one call, and print only the lines you need.
+- Stop at {steps} tool calls or {minutes} minutes: commit what works and reply TOO_BIG.
+- Commit on your task branch before you reply.
+
+## Reply
+
+First line: DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT, BLOCKED or TOO_BIG.
+Then at most 15 lines: what changed, the commit range, each command you ran with the line that
+proves its result, concerns, and anything wrong you noticed outside this task.
+For TOO_BIG: what is finished and what is left. Say "not verified" for what you did not check."""
+REVIEWER_RULES = """- You did not write this. Check it; do not fix it.
+- Run the commands yourself. The worker's evidence is a claim, not proof.
+- Do not open the rest of the ledger, and do not start other agents.
+- Put related commands in one call, and print only the lines you need.
+- A real defect outside this review: name it in one line, after the verdict.
+- Stop at {steps} tool calls or {minutes} minutes and mark the rest "not verified".
+
+## Reply
+
+First line: PASS or CHANGES. PASS needs {passing}.
+PASS: one more line with the commands you ran. CHANGES: one line per {failure},
+with the proof. No praise, no summary."""
+MODULE_RULES = """- Each task was already reviewed alone. Do not check its criteria again.
+- Look only for what one task's review cannot see: pieces that do not fit together, contradictions,
+  duplicated logic, a path nobody handles, a security hole between two pieces.
+"""
+
+
 class Parser(argparse.ArgumentParser):
     """Keeps usage errors to the same one-line, exit-2 shape as every other refusal."""
 
@@ -55,10 +91,13 @@ def cmd_config(root, args):
     """Show where ledgers go, after changing it when --destination is given."""
     if args.destination:
         write_config(args.destination, args.path)
+    if args.optimize:
+        save_config({**read_config(), "optimize": args.optimize == "on"})
     data = read_config()
     print(f"destination: {data.get('destination', 'repo')}")
     print(f"path: {data.get('path', '(inside each repository)')}")
     print(f"ledger for this project: {resolve_root(args)}")
+    print(f"optimize: {optimize_setting()}")
     print(f"settings file: {config_file()}")
 
 
@@ -78,6 +117,15 @@ def cmd_init(root, args):
               "unless you mean to commit it", file=sys.stderr)
 
 
+def short_context(text):
+    """The only background an agent gets, refused when it is too long to be one small task."""
+    text = quote_headings(text)
+    if len(text) > CONTEXT_LIMIT:
+        raise LedgerError(f"context has {len(text)} characters, limit {CONTEXT_LIMIT}; "
+                          "point at files instead of copying them, or split the task")
+    return text
+
+
 def cmd_add_task(root, args):
     """Record a new unit of work."""
     blocked_by = [b.strip() for value in args.blocked_by for b in value.split(",") if b.strip()]
@@ -90,13 +138,14 @@ def cmd_add_task(root, args):
     fields = {
         "status": "todo", "priority": checked("priority", args.priority),
         "impact": args.impact, "size": size, "tier": tier_for(size),
+        "module": checked("module", args.module), "critical": args.critical,
         "model": model, "reviewer": one_line(args.reviewer), "rounds": 0,
         "blocked_by": blocked_by, "raised_gaps": [], "review_passed": "no",
         "past_models": [model] if model else [], "passes": [], "rounds_on_model": 0,
         "needs_evidence": "yes", "manager_approved": "no",
     }
     criteria = "\n".join(f"- [ ] {one_line(c)}" for c in args.criteria)
-    body = new_body(Acceptance_criteria=criteria, Evidence="", Review_notes="")
+    body = new_body(Context=short_context(args.context), Acceptance_criteria=criteria, Evidence="", Review_notes="")
     print(create(root, "tasks", args.title, fields, body))
 
 
@@ -151,6 +200,38 @@ def cmd_set(root, args):
     save(root, path, {**meta, **changes}, body, f"{args.id} set {note} by {args.by}", quote)
 
 
+def cmd_context(root, args):
+    """Replace the context section of a task."""
+    path, meta, body = load(root, args.id, "tasks")
+    text = short_context(args.text)
+    if not text:
+        raise LedgerError("context must not be empty")
+    save(root, path, meta, set_section(body, "Context", text), f"{args.id} context set")
+
+
+def cmd_brief(root, args):
+    """Print the one page an agent works from: its own section of the ledger and nothing else."""
+    _, meta, body = load(root, args.id, "tasks")
+    context = section_text(body, "Context")
+    if not context:
+        raise LedgerError(f"{args.id} has no context; add it with: context {args.id} \"...\"")
+    parts = [("Context", context), ("Acceptance criteria", section_text(body, "Acceptance criteria"))]
+    last_round = section_text(body, "Review notes").rpartition("### Round ")[2]
+    if args.reader == "reviewer":
+        parts.append(("Worker's evidence", section_text(body, "Evidence")))
+    if last_round and " — changes\n" in last_round:
+        title = "Findings to fix" if args.reader == "worker" else "Findings of the last review"
+        parts.append((title, last_round.partition("\n")[2].strip()))
+    limits = settings(root)
+    rules = WORKER_RULES if args.reader == "worker" else REVIEWER_RULES
+    parts.append(("Rules", rules.format(steps=limits["max_agent_steps"],
+                                        minutes=limits["max_agent_minutes"],
+                                        passing="every criterion met and verified",
+                                        failure="failed criterion")))
+    print(f"# {args.id} {meta['title']}\n")
+    print("\n\n".join(f"## {name}\n\n{text}" for name, text in parts if text))
+
+
 def cmd_evidence(root, args):
     """Attach proof; done and closed depend on it."""
     path, meta, body = load(root, args.id)
@@ -174,16 +255,55 @@ def cmd_review(root, args):
     table = model_table(root)
     check_review(table, meta, reviewer, args.verdict)
     limit = settings(root)["max_review_rounds"]
-    changed = reviewed(table, meta, reviewer, args.verdict)
+    changed = reviewed(table, meta, reviewer, args.verdict, second_review(root))
     entry = (f"### Round {meta.get('rounds', 0) + 1} — {reviewer} — {args.verdict}\n\n{now()}\n\n"
              f"{quote_headings(args.notes)}\n")
     save(root, path, changed, append_section(body, "Review notes", entry),
          f"{args.id} {meta['status']} -> {changed['status']} "
          f"(review {args.verdict} by {reviewer})")
+    again = meta.get("rounds") or reviewer.lower() in map(str.lower, meta.get("passes", []))
+    kind = "repeat" if again else "second" if meta.get("passes") else "first"
+    add_review(root, kind=kind, tasks=[args.id], by=reviewer, verdict=args.verdict)
     failed = changed.get("rounds_on_model", 0)
     if args.verdict == "changes" and failed >= limit:
         print(f"ESCALATE: {args.id} failed {failed} rounds on {meta['model']}; "
               "give it to a fresh worker one tier up")
+
+
+def cmd_module_brief(root, args):
+    """Print the page for the one second review of a finished module."""
+    tasks = module_tasks(root, args.module)
+    limits = settings(root)
+    print(f"# Second review of module {args.module}\n\n## Tasks in it\n")
+    for item_id in tasks:
+        print(f"- {item_id} {load(root, item_id, 'tasks')[1]['title']}")
+    rules = REVIEWER_RULES.format(
+        steps=limits["max_agent_steps"], minutes=limits["max_agent_minutes"],
+        passing="no problem of that kind", failure="problem")
+    print(f"\n## Rules\n\n{MODULE_RULES}{rules}")
+
+
+def module_tasks(root, module):
+    """Tasks the second review of this module covers, refused when it is not due."""
+    ready = modules_to_review(root)
+    if module not in ready:
+        raise LedgerError(f"module {module!r} has no second review due; due: "
+                          f"{', '.join(ready) or 'none'}")
+    return ready[module]
+
+
+def cmd_module_review(root, args):
+    """Record the second review of a module; its problems become gaps, not reopened tasks."""
+    tasks, reviewer = module_tasks(root, args.module), one_line(args.by)
+    if not reviewer or not args.notes.strip():
+        raise LedgerError("--by and --notes must not be empty")
+    check_module_reviewer(root, tasks, reviewer)
+    add_review(root, kind="module", module=args.module, tasks=tasks, by=reviewer,
+               verdict=args.verdict)
+    append_log(root, f"module {args.module} second review {args.verdict} by {reviewer} "
+                     f"({', '.join(tasks)}): {args.notes}")
+    if args.verdict == "changes":
+        print("log each problem with: add gap --raised-by <task>")
 
 
 def cmd_approve(root, args):
@@ -334,20 +454,24 @@ def summarize(root):
             line.startswith("MANAGER:")
             for line in (root / "LEDGER.md").read_text(encoding="utf-8").split("\n")),
         "ambiguous": [m["id"] for m in items["decisions"] if m["status"] == "ambiguous"],
+        "modules_to_review": list(modules_to_review(root)),
+        "optimize": optimize_setting(),
         "models_enabled": [f"{v}/{m}" for v, m, enabled in model_rows(root) if enabled],
         "models_disabled": [f"{v}/{m}" for v, m, enabled in model_rows(root) if not enabled],
     }
 
 
 def cmd_status(root, args):
-    """Print the summary."""
+    """Print the summary, after completing the settings of a ledger made by an older version."""
+    fill_settings(root)
     summary = summarize(root)
     if args.json:
         print(json.dumps(summary))
         return
     for kind, by_status in summary.pop("counts").items():
         print(f"{kind}: " + (", ".join(f"{s} {n}" for s, n in by_status.items()) or "none"))
-    print(f"manager_actions: {summary.pop('manager_actions')}")
+    for name in ("manager_actions", "optimize"):
+        print(f"{name}: {summary.pop(name)}")
     for name, ids in summary.items():
         print(f"{name}: {', '.join(ids) or 'none'}")
 
@@ -363,6 +487,9 @@ def add_parsers(sub):
     task.add_argument("--model", default="")
     task.add_argument("--reviewer", default="")
     task.add_argument("--criteria", action="append", default=[])
+    task.add_argument("--module", default="general")
+    task.add_argument("--critical", choices=YES_NO, default="no")
+    task.add_argument("--context", default="")
     task.add_argument("--blocked-by", action="append", default=[])
     gap = kinds.add_parser("gap")
     gap.set_defaults(func=cmd_add_gap)
@@ -393,6 +520,9 @@ def change_parsers(sub):
     edit.add_argument("pairs", nargs="+", metavar="key=value")
     edit.add_argument("--by", choices=("coordinator", "manager"), default="coordinator")
     edit.add_argument("--note")
+    command("context", cmd_context).add_argument("text")
+    brief = command("brief", cmd_brief)
+    brief.add_argument("--for", dest="reader", choices=("worker", "reviewer"), default="worker")
     evidence = command("evidence", cmd_evidence)
     evidence.add_argument("text", nargs="?")
     evidence.add_argument("--file")
@@ -400,6 +530,15 @@ def change_parsers(sub):
     review.add_argument("--by", required=True)
     review.add_argument("--verdict", required=True, choices=("pass", "changes"))
     review.add_argument("--notes", required=True)
+    page = sub.add_parser("module-brief")
+    page.set_defaults(func=cmd_module_brief)
+    page.add_argument("module")
+    second = sub.add_parser("module-review")
+    second.set_defaults(func=cmd_module_review)
+    second.add_argument("module")
+    second.add_argument("--by", required=True)
+    second.add_argument("--verdict", required=True, choices=("pass", "changes"))
+    second.add_argument("--notes", required=True)
     move = command("move", cmd_move)
     move.add_argument("status")
     move.add_argument("--note")
@@ -426,6 +565,7 @@ def build_parser():
     config.set_defaults(func=cmd_config)
     config.add_argument("--destination")
     config.add_argument("--path")
+    config.add_argument("--optimize", choices=("on", "off"))
     add_parsers(sub)
     change_parsers(sub)
     log = sub.add_parser("log")

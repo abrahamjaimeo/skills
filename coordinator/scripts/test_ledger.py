@@ -293,8 +293,30 @@ class ReviewRuleTests(Base):
         self.ok("approve", item, "--note", "yes")
         self.ok("move", item, "done")
 
+    def second_review(self, mode):
+        """Choose the project's second review."""
+        path = self.root / "PROJECT.md"
+        path.write_text(path.read_text().replace("second_review: module", f"second_review: {mode}"))
+
+    def test_one_review_is_enough_unless_critical(self):
+        """The default is one review per task, at any tier the coordinator may run alone."""
+        item = self.ready(size="85")
+        self.review(item)
+        self.ok("set", item, "critical=yes")
+        self.refused("move", item, "done")
+        self.refused("set", item, "critical=no")
+        self.review(item, by="haiku")
+        self.ok("move", item, "done")
+
+    def test_bad_second_review_setting_is_refused(self):
+        """A typo must not silently drop a review."""
+        item = self.ready()
+        self.second_review("modul")
+        self.assertIn("second_review", self.refused(*self.verdict(item)))
+
     def test_high_tier_needs_two_reviewers(self):
         """One reviewer twice is one reviewer; a changes verdict clears passes."""
+        self.second_review("task")
         item = self.ready(size="60")
         self.ok(*self.verdict(item))
         self.ok(*self.verdict(item, "Sonnet"))
@@ -308,6 +330,7 @@ class ReviewRuleTests(Base):
 
     def test_raising_size_voids_a_single_pass(self):
         """A pass for a small task is not enough for a big one."""
+        self.second_review("task")
         item = self.ready()
         self.ok(*self.verdict(item))
         self.ok("set", item, "size=60")
@@ -561,6 +584,121 @@ class StatusAndRootTests(Base):
             done = subprocess.run([sys.executable, str(SCRIPT), "--root", str(self.root), *argv],
                                   capture_output=True, text=True, check=False)
             self.assertEqual((done.returncode, len(done.stderr.strip().splitlines())), (2, 1))
+
+
+class ModuleReviewTest(Base):
+    """One second review per finished module."""
+
+    def done(self, *extra, model="opus"):
+        """A finished task."""
+        item = self.task(*extra, model=model)
+        self.ok("evidence", item, "proof")
+        self.ok("move", item, "in-review")
+        self.ok("review", item, "--by", "sonnet", "--verdict", "pass", "--notes", "ok")
+        self.ok("move", item, "done")
+        return item
+
+    def due(self):
+        """Modules waiting for their second review."""
+        return json.loads(self.ok("status", "--json"))["modules_to_review"]
+
+    def test_due_once_when_every_task_is_done(self):
+        first = self.done("--module", "notes")
+        self.assertEqual(self.due(), [])
+        last = self.task("--module", "notes")
+        self.done("--module", "notes")
+        self.assertEqual(self.due(), [])
+        self.refused("module-brief", "notes")
+        self.ok("move", last, "parked", "--note", "dropped")
+        self.assertEqual(self.due(), ["notes"])
+        page = self.ok("module-brief", "notes")
+        self.assertIn(first, page)
+        self.assertNotIn(last, page)
+        self.assertNotIn("{", page)
+        self.refused("module-review", "notes", "--by", "opus", "--verdict", "pass", "--notes", "ok")
+        self.ok("module-review", "notes", "--by", "fable", "--verdict", "changes", "--notes", "x")
+        self.assertEqual(self.due(), [])
+        self.refused("module-review", "notes", "--by", "fable", "--verdict", "pass", "--notes", "x")
+
+    def test_gap_fixes_and_critical_tasks_do_not_ask_for_another(self):
+        self.done("--module", "notes")
+        fix = self.done("--module", "notes")
+        self.ok("set", self.gap(), f"fix_task={fix}")
+        self.assertEqual(self.due(), [])
+
+    def test_a_builder_may_review_only_when_no_model_is_free(self):
+        rows = "| vendor | model | tier |\n|---|---|---|\n| claude | opus | top |\n| claude | sonnet | mid |\n"
+        (self.root / "MODELS.md").write_text(rows)
+        self.done("--module", "notes")
+        self.done("--module", "notes")
+        argv = ("module-review", "notes", "--by", "opus", "--verdict", "pass", "--notes", "ok")
+        self.assertIn("claude/sonnet", self.refused(*argv))
+        (self.root / "MODELS.md").write_text(rows.replace("| claude | sonnet | mid |\n", ""))
+        self.ok(*argv)
+
+    def test_older_ledger_gets_the_defaults_and_keeps_its_own(self):
+        path = self.root / "PROJECT.md"
+        path.write_text("---\nproject: p\nautonomy: 3\nmax_review_rounds: 4\n---\n\n## Notes\n\nmine\n")
+        self.ok("status")
+        text = path.read_text()
+        self.assertIn("second_review: module", text)
+        self.assertIn("max_agent_steps: 30", text)
+        self.assertIn("max_review_rounds: 4", text)
+        self.assertEqual(text.count("max_review_rounds"), 1)
+        self.assertTrue(text.endswith("---\n\n## Notes\n\nmine\n"))
+        self.ok("status")
+        self.assertEqual(path.read_text(), text)
+
+
+class BriefTest(Base):
+    """One short page per agent."""
+
+    def test_brief_holds_only_its_own_task(self):
+        first = self.task("--context", "Files: a.py\n# not a heading")
+        self.task("--context", "OTHER TASK")
+        out = self.ok("brief", first)
+        self.assertIn("Files: a.py", out)
+        self.assertIn("\\# not a heading", out)
+        self.assertIn("- [ ] works", out)
+        self.assertIn("Stop at 30 tool calls or 15 minutes", out)
+        self.assertNotIn("OTHER TASK", out)
+
+    def test_context_is_required_and_short(self):
+        task = self.task()
+        self.assertIn("no context", self.refused("brief", task))
+        self.assertIn("limit 2000", self.refused("context", task, "x" * 2001))
+        self.refused("context", task, " ")
+        self.ok("context", task, "old")
+        self.ok("context", task, "new")
+        out = self.ok("brief", task)
+        self.assertIn("new", out)
+        self.assertNotIn("old", out)
+
+    def test_task_from_an_older_ledger_can_get_a_context(self):
+        task = self.task()
+        path = next((self.root / "tasks").glob("T-*.md"))
+        path.write_text(path.read_text().replace("\n## Context\n", ""))
+        self.ok("context", task, "late")
+        self.assertIn("late", self.ok("brief", task))
+
+    def test_only_the_last_findings_go_back(self):
+        task = self.task("--context", "c")
+        for note in ("FIRST", "SECOND"):
+            self.ok("evidence", task, "proof")
+            self.ok("move", task, "in-review")
+            self.ok("review", task, "--by", "sonnet", "--verdict", "changes", "--notes", note)
+        out = self.ok("brief", task)
+        self.assertIn("SECOND", out)
+        self.assertNotIn("FIRST", out)
+        self.assertNotIn("proof", out)
+        self.assertIn("proof", self.ok("brief", task, "--for", "reviewer"))
+
+    def test_optimize_is_the_users_choice_and_keeps_other_settings(self):
+        self.assertIn("optimize: not set", self.ok("status"))
+        self.ok("config", "--destination", "folder", "--path", str(self.tmp))
+        self.assertIn("optimize: on", self.ok("config", "--optimize", "on"))
+        self.assertIn("destination: folder", self.ok("config", "--optimize", "off"))
+        self.assertEqual(json.loads(self.ok("status", "--json"))["optimize"], "off")
 
 
 if __name__ == "__main__":

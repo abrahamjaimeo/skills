@@ -16,21 +16,43 @@ Every task that changes behaviour carries a testing criterion (see the ratchet b
 Agents praise their own work. A separate, skeptical reviewer is the only check that holds, so the worker's "done" is a claim, not a result.
 
 1. Record the worker's evidence: `ledger.py evidence T-014 "..."`, then `ledger.py move T-014 in-review`.
-2. Send a reviewer on a **different model** (mid tier or higher, and never a model that worked on this task before) the brief, the task file and the commit range, in a disposable worktree where it can run things (`--review`, see `routing.md`). Ask for: pass or fail **per criterion** with evidence, plus anything wrong outside the criteria. The reviewer re-runs the commands; it does not take the worker's output on trust. For a screen, it drives the running app with Playwright and looks.
+2. Send a reviewer on a **different model** (mid tier or higher, and never a model that worked on this task before) its page (`ledger.py brief T-014 --for reviewer`) and the commit range, in a disposable worktree where it can run things (`--review`, see `routing.md`). Ask for: pass or fail **per criterion** with evidence, plus anything wrong outside the criteria. The reviewer re-runs the commands; it does not take the worker's output on trust. For a screen, it drives the running app with Playwright and looks.
 3. Do not pre-judge. Do not tell the reviewer what you expect to find.
 4. Record the verdict: `ledger.py review T-014 --by sonnet --verdict pass|changes --notes "..."`.
 5. `pass` → `ledger.py move T-014 done`. `changes` → send the findings back.
 
-For tasks at tier top, use two independent reviewers on different models. Both must pass, and the ledger enforces it: the task is not reviewable as passed until two different reviewers have passed it since the last `changes` verdict. A task touching auth, money or personal data should already be at tier top by the bump rule.
+The reviewer's answer is a verdict, good or not good, with the failed criteria when it is not. Do not ask for an essay.
+
+## One review per task, one more per module
+
+By default each task gets **one** review, by one model that fits the task: mid tier for small and mid tasks, top tier for top ones. A second look happens once per finished module, not per task. Fifteen tasks in three modules take 15 + 3 reviews instead of 30.
+
+`second_review` in `PROJECT.md` sets it, and the manager may change it:
+
+| Value | Second review |
+|---|---|
+| `module` (default) | One per module when all its tasks are done and at least two were built |
+| `task` | A second reviewer on every task at tier top |
+| `off` | None, except for critical tasks |
+
+**Critical tasks** get their own second review at once, on a different model, whatever the setting. Mark one with `--critical yes` (or `ledger.py set T-014 critical=yes`) when a mistake would lose or leak data, move money, open access, or break everything that depends on it. Give the reason in the report. Do not mark a task critical because it is big. Tasks scored above 85 always get two reviews. Only the manager can take the mark away.
+
+**The module review.** Give every task a `--module` when you add it. `ledger.py status` lists `modules_to_review`. Then:
+
+1. Send a reviewer, top tier and not a model that built part of it, the page `ledger.py module-brief notes`, the module's path and its commit range, in a disposable worktree.
+2. Record it: `ledger.py module-review notes --by opus --verdict pass|changes --notes "..."`.
+3. Each problem becomes a gap (`add gap --raised-by T-014`). Its fix gets one review; the module review is not repeated.
+
+`run_trace.py` shows, for the whole project, how many tasks passed the first review and how many second reviews found something the first missed. Use it, not opinion, when you propose changing `second_review`. Under about ten second reviews the numbers say little; say so.
 
 ## Request changes
 
-Send the same worker the reviewer's findings, verbatim and specific: what is wrong, which criterion, what evidence is missing. Then review again.
+Record the reviewer's findings, verbatim and specific: what is wrong, which criterion, what evidence is missing. `ledger.py brief T-014` then carries the last findings. Send it to a fresh agent in the same worktree; the first agent's long conversation would be re-read on every step. Then review again.
 
-- Rounds 1 and 2: the same worker fixes.
-- After two failed rounds (`max_review_rounds` in `PROJECT.md`; the ledger prints `ESCALATE` when you reach it): a fresh worker, one tier up, gets the brief plus all findings. Update the task: `ledger.py set T-014 model=<new>`. The earlier worker can no longer review this task.
+- Rounds 1 and 2: a fresh agent on the same model fixes.
+- After two failed rounds (`max_review_rounds` in `PROJECT.md`; the ledger prints `ESCALATE` when you reach it): a fresh worker, one tier up, gets the task. Update it first: `ledger.py set T-014 model=<new>`, and put what the failed rounds ruled out in its context. The earlier model can no longer review this task.
 - Each `changes` verdict, and any move back to `todo`, `doing` or `changes-requested`, needs new evidence (`ledger.py evidence`) before the next review can pass.
-- A task at tier top cannot be resized into a lower tier to avoid its two reviewers or the manager's yes: the ledger asks for `set T-014 size=40 --by manager --note "<their words>"`.
+- A task at tier top cannot be resized into a lower tier to avoid its safeguards or the manager's yes: the ledger asks for `set T-014 size=40 --by manager --note "<their words>"`.
 - If that also fails: park the task with a note, and tell the manager what was tried and what you recommend. Do not loop.
 - A gap's fix task is different: parking it does not end the gap. Open a new fix task with a different approach or a smaller split, and continue until the gap closes or the budget cap is reached; then report it as not closed, with what was tried. Do not ask what to do.
 
@@ -57,7 +79,7 @@ When a gap's fix task starts, link them and mark it: `ledger.py set G-031 fix_ta
 
 ## Gap sweeps
 
-When the priority tasks are done, run round 1. Dispatch one reviewer per lens, in parallel, read-only, each on the changed module as a whole (not per task):
+When the priority tasks are done and `modules_to_review` is empty, run round 1. Dispatch one reviewer per lens, in parallel, read-only, each on the changed module as a whole (not per task). Give each its lens row from this table and the module's path, nothing else. A module too big for one short run is split by folder:
 
 | Lens | The reviewer checks | Clean when |
 |---|---|---|
@@ -72,8 +94,8 @@ Add `ux` when a screen changed and `infra` when infrastructure changed.
 Each reviewer returns findings as gaps (title, lens, severity, evidence). Log them with `--round N`. Then:
 
 1. Turn open gaps into fix tasks, highest severity first. Route and review them like any task.
-2. Run the next round. Fixes open new gaps; that is expected.
-3. Stop when a full round finds nothing new and no gap is open except blocked ones, or at `max_sweep_rounds` in `PROJECT.md` (default 5). At the cap, stop and report as under "Budget" in `SKILL.md`.
+2. Run the next round only on what the fixes changed, with the lenses that found something plus testing. Fixes open new gaps; that is expected.
+3. Stop when a round finds nothing new and no gap is open except blocked ones, or at `max_sweep_rounds` in `PROJECT.md` (default 5). At the cap, stop and report as under "Budget" in `SKILL.md`.
 
 "No gaps" cannot be proven, only tested. Report it as "sweep round N found nothing", with the models that looked.
 

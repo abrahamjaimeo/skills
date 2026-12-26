@@ -10,6 +10,8 @@ Location: the path in `$COORDINATOR_RULES`, else `~/.coordinator/RULES.md`.
 - Rules file lists this project: read the project file it points to and follow both.
 - Rules file exists and does not list this project: act at autonomy 1 (propose only), whatever `PROJECT.md` says, and ask the manager for the project's rules.
 
+A line `Optimization: off` in either file means no improvement proposals there, whatever `ledger.py config` says. The run is still measured.
+
 Permission never carries from one project to another.
 
 ## Format
