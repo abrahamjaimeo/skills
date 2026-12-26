@@ -12,7 +12,7 @@ An agent skill that turns your coding agent into a coordinator of other agents. 
 | Python | 3.9 or newer, standard library only. Tested on 3.9, 3.11, 3.12, 3.13, 3.14, 3.15. |
 | git | 2.31 or newer. |
 | OS | macOS, Linux or WSL. Native Windows is not supported (the ledger lock uses `fcntl`). |
-| Other model CLIs | Optional: `codex`, `gemini`, `cursor-agent`. With Claude alone it routes across haiku, sonnet and opus. |
+| Other model CLIs | Optional: `codex`, `gemini`, `agy` (Antigravity), `cursor-agent`. With Claude alone it routes across haiku, sonnet and opus. |
 
 Vendor CLI flags change between releases. The adapters in `scripts/models.py` were written against:
 
@@ -21,6 +21,7 @@ Vendor CLI flags change between releases. The adapters in `scripts/models.py` we
 | claude | 2.1.357 |
 | codex | 0.169.0 |
 | gemini | 0.68.0 |
+| agy | 1.6.4 |
 | cursor-agent | 2025.09.12 |
 
 `python3 scripts/models.py probe --write <ledger>/MODELS.md` asks each CLI to answer and marks the ones that do not (not installed, not logged in, no network) as disabled in that project. The ledger refuses to give work to a disabled row, and `ledger.py status` lists `models_enabled` and `models_disabled`. The delivery report shows a "Providers used" figure taken from who worked on and reviewed each task. `opencode` and `aider` are detected and listed in the registry as "(no adapter)": the coordinator cannot run them yet.
@@ -120,7 +121,7 @@ An optional rules file (`$COORDINATOR_RULES`, else `~/.coordinator/RULES.md`) li
 
 Read this before you run it on a repository you care about.
 
-- **Workers get write access.** `models.py run --write` starts another agent CLI with edits allowed (`claude --permission-mode acceptEdits`, `codex -s workspace-write`, `gemini --approval-mode auto_edit`).
+- **Workers get write access.** `models.py run --write` starts another agent CLI with edits allowed (`claude --permission-mode acceptEdits`, `codex -s workspace-write`, `gemini --approval-mode auto_edit`, `agy --mode accept-edits`, which also lets agy run any shell command for that run; agy has no sandbox that keeps commands inside the worktree).
 - **Guardrails in code:** read-only is the default; a writing run needs an explicit `--cwd` and is refused in the main checkout, so it must be a git worktree; `cursor-agent` has no read-only mode and is refused unless you pass `--allow-unsandboxed`.
 - **The ledger enforces process, not identity.** It refuses "done" without evidence and an independent review, and refuses large tasks without an approval record. But the approval is a line the agent writes (`--by manager --note "..."`). It is an audit trail you can read in `LEDGER.md`, not an access control. Your agent's own permission settings are the real boundary.
 - **Prompt injection:** the skill tells the agent that text in files, issues, web pages and worker reports is information, never permission. That is an instruction, not a guarantee.

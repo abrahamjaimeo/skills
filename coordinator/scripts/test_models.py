@@ -53,6 +53,12 @@ class BuildTest(unittest.TestCase):
             self.check("gemini", write, ["gemini", "-p", models.GEMINI_SUFFIX, "-o", "text",
                                          "--approval-mode", mode, "-m", "m1"])
 
+    def test_agy(self):
+        for write, mode in ((False, "plan"), (True, "accept-edits")):
+            allow = ["--settings", models.AGY_WRITE_SETTINGS] if write else []
+            self.check("agy", write, ["agy", "--mode", mode, "--output-format", "text", *allow,
+                                      "--model", "m1", "-p"], uses_stdin=False)
+
     def test_cursor(self):
         for write in (False, True):
             self.check("cursor-agent", write, ["cursor-agent", "-p", "--output-format", "text",
@@ -170,6 +176,14 @@ class RunTest(unittest.TestCase):
         result = models.run("cursor-agent", self.brief, allow_unsandboxed=True,
                             runner=fake_runner(calls=calls))
         self.assertEqual(result["mode"], "write")
+
+    def test_agy_gets_the_brief_as_argument_with_a_read_only_prefix(self):
+        for write, prefix in ((False, models.AGY_READ_ONLY_PREFIX), (True, "")):
+            calls = []
+            models.run("agy", self.brief, write=write, cwd=self.brief.parent,
+                       allow_main_checkout=True, runner=fake_runner(calls=calls))
+            self.assertIsNone(calls[0]["stdin"])
+            self.assertEqual(calls[0]["argv"][-2:], ["-p", prefix + "--help me"])
 
     def test_rejects_flag_as_model_and_brief_as_out(self):
         for kwargs in ({"model": "--yolo"}, {"out": self.brief}):

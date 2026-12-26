@@ -16,12 +16,16 @@ from pathlib import Path
 from ledger_store import LedgerError, now, resolve_root
 
 PLACEHOLDER = "Run `models.py detect` to fill this file."
-CANDIDATES = ("claude", "codex", "gemini", "cursor-agent", "opencode", "aider")
+CANDIDATES = ("claude", "codex", "gemini", "agy", "cursor-agent", "opencode", "aider")
 DEFAULT_MODEL = "(default)"
 # Only aliases confirmed by the CLI's --help, plus the Claude subagent tiers.
 MODELS = {"claude": (("haiku", "small"), ("sonnet", "mid"), ("opus", "top"), ("fable", "top"))}
 # gemini requires a value for -p; the brief on stdin is placed before it.
 GEMINI_SUFFIX = "Follow the instructions above."
+# agy in plan mode writes a plan file and waits unless told to answer.
+AGY_READ_ONLY_PREFIX = "Answer directly in your reply. Do not write a plan or any file.\n\n"
+# Print mode cannot ask, so a writing run allows shell commands for that run only (never saved).
+AGY_WRITE_SETTINGS = '{"permissions":{"allow":["command(*)"]}}'
 PROBE_PROMPT = "Reply with the single word OK and nothing else."
 PROBE_TIMEOUT = 120
 RUN_TIMEOUT = 900
@@ -59,6 +63,14 @@ def build_gemini(model, write, cwd, out):
     return argv + model_args("-m", model), True
 
 
+def build_agy(model, write, cwd, out):
+    """Antigravity print mode; `plan` is its read-only mode. `-p` takes the brief as its value."""
+    mode = "accept-edits" if write else "plan"
+    argv = ["agy", "--mode", mode, "--output-format", "text"]
+    argv += ["--settings", AGY_WRITE_SETTINGS] if write else []
+    return argv + model_args("--model", model) + ["-p"], False
+
+
 def build_cursor(model, write, cwd, out):
     """Cursor print mode has all tools and no read-only switch; `--` guards the prompt."""
     argv = ["cursor-agent", "-p", "--output-format", "text"]
@@ -69,6 +81,7 @@ ADAPTERS = {
     "claude": {"build": build_claude, "read_only": True},
     "codex": {"build": build_codex, "read_only": True},
     "gemini": {"build": build_gemini, "read_only": True},
+    "agy": {"build": build_agy, "read_only": True, "read_only_prefix": AGY_READ_ONLY_PREFIX},
     "cursor-agent": {"build": build_cursor, "read_only": False},
 }
 
@@ -269,7 +282,8 @@ def run(vendor, brief, model=None, write=False, cwd=None, timeout=RUN_TIMEOUT, o
     argv, uses_stdin = ADAPTERS[vendor]["build"](model, writes, cwd, str(out))
     prompt = brief.read_bytes()
     if not uses_stdin:
-        argv = argv + [prompt.decode(errors="replace")]
+        prefix = "" if writes else ADAPTERS[vendor].get("read_only_prefix", "")
+        argv = argv + [prefix + prompt.decode(errors="replace")]
     started = time.monotonic()
     code, timed_out = execute(argv, prompt if uses_stdin else None, cwd, timeout, out, runner)
     # A vendor without a read-only mode can write, so never report it as read-only.

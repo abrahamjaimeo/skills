@@ -27,6 +27,8 @@ You are the most capable model available, which is exactly why routine work shou
 - A missing vendor is normal. With only Claude available, route across haiku, sonnet and opus and keep the reviewer on a different one.
 - `python3 $CO/models.py probe --write <ledger>/MODELS.md` asks each vendor CLI to answer and sets Enabled on its rows. Run it when the ledger is created and again when a vendor call fails. `ledger.py status` lists `models_enabled` and `models_disabled`.
 
+A vendor that offers several models (for example `agy`, whose `agy models` lists Gemini models with an effort suffix) gets one row per model you use. You choose the model and effort for each task from its size and complexity; do not ask the manager. Add a row before using a model that has none.
+
 After each task, add a dated line under "Notes from past runs" when a model did notably well or badly at a kind of work. This is how routing improves per project.
 
 ## Dispatch
@@ -43,7 +45,7 @@ python3 $CO/models.py run --vendor codex --brief /path/brief.md --cwd /path/revi
 
 - Default is read-only: use it for scouts and council voters.
 - `--write` is for a worker that must change files. It requires `--cwd`, and refuses the main checkout: point it at a git worktree made for that task.
-- `--review` is for reviewers. They must run tests, builds and the app, which read-only modes block, so they get write access to a **disposable** worktree at the task's commit. Whatever a reviewer changes there is thrown away. Only codex's write mode is known to run shell commands inside its sandbox; gemini and cursor-agent may still block them. A reviewer that must run tests goes to a Claude subagent or to codex, and a reviewer that could not run something says "not verified" instead of trusting the worker's pasted output.
+- `--review` is for reviewers. They must run tests, builds and the app, which read-only modes block, so they get write access to a **disposable** worktree at the task's commit. Whatever a reviewer changes there is thrown away. Only codex's write mode is known to run shell commands inside its sandbox; gemini and cursor-agent may still block them. agy runs shell commands in `--write` and `--review` runs (allowed for that run only) and blocks them in read-only runs; its commands are not confined to the worktree. A reviewer that must run tests goes to a Claude subagent or to codex, and a reviewer that could not run something says "not verified" instead of trusting the worker's pasted output.
 - A vendor with no read-only mode (cursor-agent) is refused for read-only work. Do not pass `--allow-unsandboxed` unless the manager approved it for this project.
 - The command prints JSON with `exit_code`, `output_file` and `timed_out`. Read the output file; a non-zero exit is a failed run, not a result.
 - Run long calls in the background and continue with other tasks.
