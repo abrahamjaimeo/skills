@@ -32,6 +32,7 @@ Outputs: `<first_last>_cv.pdf` and `<first_last>_cv_changes.html`. The name come
 - `source`: `cv` or `user`. `status`: `unconfirmed`, `confirmed` or `rejected`.
 - `quote`: never empty. With source `cv` it must appear in `original.md` (line breaks and extra spaces do not count).
 - `topics` (optional): topics this fact covers. `role` (optional): the role it belongs to, `R-1`, `R-2`...
+- `approximate` (optional): `true`, set only when the user gave the figure and called it approximate.
 - The gate fails while any fact is still `unconfirmed`: confirm it or reject it.
 
 ## gaps.json
@@ -79,8 +80,9 @@ An **item** is `{"text": "...", "fact_ids": ["F-001"]}`.
 - Optional: `impact`, `location`, `earlier_career`, `certifications`, `languages`. `education` may be left out only when its gap was declined. No other keys are accepted.
 - Every item cites at least one fact, and every cited fact is `confirmed`.
 - Every number in an item appears in a fact it cites. `1,200,000`, `1.200.000`, `$1.2M` and `1.2 million` are the same number; so are `30%` and `30 %`.
+- When a cited fact has `"approximate": true`, an item stating its number must carry an approximation marker (`about`, `around`, `approximately`, `~`, `aprox.`, `cerca de`, `alrededor de`).
 - `name`, `title` and `employer` appear word for word in a cited fact (letter case aside). A translated or standardised title is a claim: the user confirms it, and it becomes a fact.
-- Refused: any photo or image, a street address, and any year in `education`.
+- Refused: any photo or image, a street address, any year in `education`, and date of birth, marital status or national ID — whether as a key or as a label inside an item.
 
 ## changes.json
 
