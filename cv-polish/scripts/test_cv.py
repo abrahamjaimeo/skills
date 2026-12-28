@@ -330,8 +330,8 @@ class ConfigFailureTests(unittest.TestCase):
                 ws / "config.json",
                 {
                     "paper": "B5",
-                    "cv_language": "fr",
-                    "chat_language": "pt",
+                    "cv_language": "de",
+                    "chat_language": "fr",
                     "readback_quote": "   ",
                     "extra": True,
                 },
@@ -343,6 +343,17 @@ class ConfigFailureTests(unittest.TestCase):
             self.assertTrue(any("chat_language" in p for p in problems))
             self.assertTrue(any("readback_quote" in p for p in problems))
             self.assertTrue(any("extra" in p for p in problems))
+
+            _write_json(
+                ws / "config.json",
+                {
+                    "paper": "A4",
+                    "cv_language": "fr",
+                    "chat_language": "es",
+                    "readback_quote": "Sí, confirmado.",
+                },
+            )
+            self.assertEqual(cv.check(ws), [])
 
 
 class FactsFailureAndWarningTests(unittest.TestCase):
@@ -2469,6 +2480,366 @@ class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
                     idx = norm.find(token, cursor)
                     self.assertNotEqual(idx, -1, (lang, token, norm))
                     cursor = idx + len(token)
+
+
+class FileSourceAndFrenchCvTests(unittest.TestCase):
+    def test_file_source_validation_and_unconfirmed_rule(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-500",
+                        "text": "Migrated 40 microservices at Northwind Labs",
+                        "source": "file",
+                        "file": "linkedin_export.csv",
+                        "entry": "pos-1",
+                        "status": "confirmed",
+                        "quote": "Led migration of 40 microservices across EU regions",
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-501",
+                        "text": "Speaks French natively",
+                        "source": "file",
+                        "file": "cv_2022.pdf",
+                        "status": "confirmed",
+                        "quote": "Languages: Spanish, English, French",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+            self.assertEqual(cv.check(ws), [])
+
+            # Unconfirmed file fact fails gate like any other fact.
+            facts[0]["status"] = "confirmed"
+            facts[-1]["status"] = "unconfirmed"
+            _write_json(ws / "facts.json", facts)
+            self.assertTrue(any("F-501" in p and "unconfirmed" in p for p in cv.check(ws)))
+
+            # Missing 'file', empty 'entry', and 'file'/'entry' on 'cv'/'user' sources all fail.
+            facts[-1]["status"] = "confirmed"
+            facts.extend(
+                [
+                    {
+                        "id": "F-502",
+                        "text": "Missing file name",
+                        "source": "file",
+                        "status": "confirmed",
+                        "quote": "Some quote in another file",
+                    },
+                    {
+                        "id": "F-503",
+                        "text": "Empty entry id",
+                        "source": "file",
+                        "file": "ledger.md",
+                        "entry": "  ",
+                        "status": "confirmed",
+                        "quote": "Some quote in ledger",
+                    },
+                    {
+                        "id": "F-504",
+                        "text": "Full name is Elena Morales",
+                        "source": "cv",
+                        "file": "cv_2022.pdf",
+                        "status": "confirmed",
+                        "quote": "Elena Morales",
+                    },
+                    {
+                        "id": "F-505",
+                        "text": "Spoke at KubeCon",
+                        "source": "user",
+                        "entry": "talk-1",
+                        "status": "confirmed",
+                        "quote": "di una charla en KubeCon",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+            probs = cv.check(ws)
+            self.assertTrue(any("F-502" in p and "'file'" in p for p in probs), probs)
+            self.assertTrue(any("F-503" in p and "'entry'" in p for p in probs), probs)
+            self.assertTrue(any("F-504" in p and "'file'" in p for p in probs), probs)
+            self.assertTrue(any("F-505" in p and "'entry'" in p for p in probs), probs)
+
+    def test_diff_labels_file_source_separately_from_user_answers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-510",
+                    "text": "Migrated 40 microservices across EU regions",
+                    "source": "file",
+                    "file": "linkedin_<script>x()</script>.csv",
+                    "entry": "row-4",
+                    "status": "confirmed",
+                    "quote": "Migrated 40 services <script>q()</script>",
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].append(
+                {"text": "Migrated 40 microservices across EU regions.", "fact_ids": ["F-510"]}
+            )
+            _write_json(ws / "cv.json", cv_data)
+
+            changes = _make_passing_changes(ws)
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "FileOnlySection",
+                    "before": "",
+                    "after": "Migrated 40 microservices across EU regions.",
+                    "reason": "Recovered from LinkedIn export",
+                    "fact_ids": ["F-510"],
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+
+            # Spanish chat_language -> "De tus archivos" with file name & quote, never "Información nueva de tus respuestas" in that card.
+            self.assertEqual(cv.diff(ws), [])
+            doc_es = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            file_card = doc_es.split("<h2>FileOnlySection</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("De tus archivos", file_card)
+            self.assertIn("linkedin_&lt;script&gt;x()&lt;/script&gt;.csv", file_card)
+            self.assertIn("Migrated 40 services &lt;script&gt;q()&lt;/script&gt;", file_card)
+            self.assertNotIn("Información nueva de tus respuestas", file_card)
+            self.assertNotIn("<script", doc_es.lower())
+
+            # English chat_language -> "From your files", never "New information from your answers" in that card.
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+            self.assertEqual(cv.diff(ws), [])
+            doc_en = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            file_card_en = doc_en.split("<h2>FileOnlySection</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("From your files", file_card_en)
+            self.assertIn("linkedin_&lt;script&gt;x()&lt;/script&gt;.csv", file_card_en)
+            self.assertNotIn("New information from your answers", file_card_en)
+
+    def test_french_approximate_markers_and_one_page_cv_with_accents(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _write_json(
+                ws / "config.json",
+                {
+                    "paper": "A4",
+                    "cv_language": "fr",
+                    "chat_language": "en",
+                    "readback_quote": "Yes, everything in French is accurate.",
+                },
+            )
+            (ws / "original.md").write_text(
+                "Chloé Lefèvre\n"
+                "chloe.lefevre@example.com | Lyon, France\n"
+                "Architecte Plateforme — Élan Cloud (2021 - 2025)\n"
+                "Gestion d'une infrastructure critique.\n"
+                "Python, Kubernetes\n"
+                "Master Informatique, École Centrale\n",
+                encoding="utf-8",
+            )
+            _write_json(
+                ws / "facts.json",
+                [
+                    {
+                        "id": "F-001",
+                        "text": "Nom complet : Chloé Lefèvre",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Chloé Lefèvre",
+                    },
+                    {
+                        "id": "F-002",
+                        "text": "Contact : chloe.lefevre@example.com, Lyon, France",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "chloe.lefevre@example.com | Lyon, France",
+                        "topics": ["contact"],
+                    },
+                    {
+                        "id": "F-003",
+                        "text": "Cible Architecte Plateforme en France",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "I target Platform Architect roles in France",
+                        "topics": ["target_role", "target_market"],
+                    },
+                    {
+                        "id": "F-004",
+                        "text": "Architecte Plateforme chez Élan Cloud à Lyon de 2021 à 2025",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Architecte Plateforme — Élan Cloud (2021 - 2025)",
+                        "topics": ["role_identity"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-005",
+                        "text": "Réduit la latence d'environ 30% sur près de 1,2 M€ de budget avec autour de 12 ingénieurs",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "cut latency by about 30% on roughly 1.2M EUR with around 12 engineers",
+                        "approximate": True,
+                        "topics": ["role_results"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-006",
+                        "text": "Maîtrise Python, Kubernetes, Terraform",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Python, Kubernetes",
+                        "topics": ["current_tools"],
+                    },
+                    {
+                        "id": "F-007",
+                        "text": "Master Informatique, École Centrale",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Master Informatique, École Centrale",
+                        "topics": ["education"],
+                    },
+                    {
+                        "id": "F-008",
+                        "text": "Certification AWS Solutions Architect",
+                        "source": "file",
+                        "file": "linkedin_fr.json",
+                        "entry": "cert-1",
+                        "status": "confirmed",
+                        "quote": "AWS Solutions Architect",
+                    },
+                    {
+                        "id": "F-009",
+                        "text": "Publié « Déploiements zéro coupure » dans Revue Systèmes",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Published Déploiements zéro coupure in Revue Systèmes",
+                    },
+                    {
+                        "id": "F-010",
+                        "text": "Expérience antérieure : Ingénieure Systèmes chez Cœur Réseau (2018 – 2021)",
+                        "source": "file",
+                        "file": "ancien_cv.pdf",
+                        "status": "confirmed",
+                        "quote": "Ingénieure Systèmes — Cœur Réseau (2018 – 2021)",
+                    },
+                    {
+                        "id": "F-011",
+                        "text": "Français (natif), Anglais (courant)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Native French, fluent English",
+                    },
+                ],
+            )
+            _write_json(
+                ws / "gaps.json",
+                [
+                    {
+                        "id": "G-001",
+                        "topic": "employment_gaps",
+                        "question": "Any employment gaps?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "No employment gaps.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-002",
+                        "topic": "contradictions",
+                        "question": "Confirm timeline?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "Timeline confirmed.",
+                        "fact_ids": ["F-004"],
+                    },
+                ],
+            )
+
+            cv_data: dict[str, object] = {
+                "name": {"text": "Chloé Lefèvre", "fact_ids": ["F-001"]},
+                "contact": [
+                    {"text": "chloe.lefevre@example.com", "fact_ids": ["F-002"]},
+                    {"text": "Lyon, France", "fact_ids": ["F-002"]},
+                ],
+                "headline": {"text": "Architecte Plateforme", "fact_ids": ["F-004"]},
+                "summary": {
+                    "text": "Architecte plateforme pilotant environ 12 ingénieurs sur des systèmes critiques.",
+                    "fact_ids": ["F-004", "F-005"],
+                },
+                "impact": [
+                    {"text": "Latence réduite d'environ 30 % sur près de 1,2 M€ de budget.", "fact_ids": ["F-005"]}
+                ],
+                "experience": [
+                    {
+                        "role": "R-1",
+                        "title": {"text": "Architecte Plateforme", "fact_ids": ["F-004"]},
+                        "employer": {"text": "Élan Cloud", "fact_ids": ["F-004"]},
+                        "location": {"text": "Lyon, France", "fact_ids": ["F-002", "F-004"]},
+                        "dates": {"text": "2021 – 2025", "fact_ids": ["F-004"]},
+                        "bullets": [
+                            {
+                                "text": "Piloté autour de 12 ingénieurs et économisé Près de 1,2 M€ (environ 30 %).",
+                                "fact_ids": ["F-005"],
+                            }
+                        ],
+                    }
+                ],
+                "earlier_career": {
+                    "text": "Ingénieure Systèmes — Cœur Réseau (2018 – 2021)",
+                    "fact_ids": ["F-010"],
+                },
+                "skills": [{"text": "Python, Kubernetes, Terraform", "fact_ids": ["F-006"]}],
+                "education": [{"text": "Master Informatique, École Centrale", "fact_ids": ["F-007"]}],
+                "certifications": [{"text": "AWS Solutions Architect", "fact_ids": ["F-008"]}],
+                "publications": [{"text": "« Déploiements zéro coupure », Revue Systèmes", "fact_ids": ["F-009"]}],
+                "languages": [{"text": "Français (natif), Anglais (courant)", "fact_ids": ["F-011"]}],
+            }
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+            self.assertEqual(cv.render(ws), [])
+
+            out_pdf = ws / "chloe_lefevre_cv.pdf"
+            self.assertTrue(out_pdf.is_file())
+            reader = pypdf.PdfReader(str(out_pdf))
+            self.assertEqual(len(reader.pages), 1)
+            norm = " ".join((reader.pages[0].extract_text() or "").split())
+            expected_tokens = (
+                "Chloé Lefèvre",
+                "RÉSUMÉ",
+                "IMPACT CLÉ",
+                "EXPÉRIENCE",
+                "Élan Cloud",
+                "EXPÉRIENCE ANTÉRIEURE",
+                "Cœur Réseau",
+                "COMPÉTENCES",
+                "FORMATION",
+                "École Centrale",
+                "CERTIFICATIONS",
+                "PUBLICATIONS",
+                "LANGUES",
+            )
+            cursor = 0
+            for token in expected_tokens:
+                idx = norm.find(token, cursor)
+                self.assertNotEqual(idx, -1, (token, norm))
+                cursor = idx + len(token)
+
+            # Unmarked approximate number or unaccented 'pres de' must fail check.
+            cv_data["experience"][0]["bullets"] = [
+                {"text": "Piloté pres de 12 ingénieurs.", "fact_ids": ["F-005"]}
+            ]
+            _write_json(ws / "cv.json", cv_data)
+            probs = cv.check(ws)
+            self.assertTrue(any("12" in p and "approximate" in p for p in probs), probs)
 
 
 if __name__ == "__main__":

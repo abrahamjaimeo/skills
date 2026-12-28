@@ -19,8 +19,9 @@ STARTER_CONFIG = {
 }
 
 VALID_PAPERS = ("A4", "Letter")
-VALID_LANGUAGES = ("en", "es")
-VALID_FACT_SOURCES = ("cv", "user")
+VALID_CV_LANGUAGES = ("en", "es", "fr")
+VALID_CHAT_LANGUAGES = ("en", "es")
+VALID_FACT_SOURCES = ("cv", "user", "file")
 VALID_FACT_STATUSES = ("unconfirmed", "confirmed", "rejected")
 VALID_GAP_SEVERITIES = ("blocking", "optional")
 VALID_GAP_STATUSES = ("open", "answered", "declined")
@@ -40,7 +41,7 @@ GAP_ONLY_TOPICS = ("employment_gaps", "contradictions")
 PER_ROLE_TOPICS = ("role_identity", "role_results")
 
 CONFIG_KEYS = {"paper", "cv_language", "chat_language", "readback_quote"}
-FACT_KEYS = {"id", "text", "source", "status", "quote", "topics", "role", "approximate"}
+FACT_KEYS = {"id", "text", "source", "status", "quote", "topics", "role", "approximate", "file", "entry"}
 GAP_KEYS = {"id", "topic", "role", "question", "severity", "status", "answer", "fact_ids"}
 CV_SINGLE_ITEM_KEYS = ("name", "headline", "summary")
 CV_OPTIONAL_SINGLE_ITEM_KEYS = ("earlier_career",)
@@ -145,7 +146,7 @@ CONTACT_NATIONAL_ID_RE = re.compile(
 APPROX_MARKER_PREFIX_RE = re.compile(
     r"(?:"
     r"(?:^|(?<!\w))~"
-    r"|\b(?:about|around|approximately|aproximadamente|cerca\s+de|alrededor\s+de|unos|unas)\b"
+    r"|\b(?:about|around|approximately|aproximadamente|cerca\s+de|alrededor\s+de|unos|unas|environ|près\s+de|autour\s+de)\b"
     r"|\b(?:approx|aprox)(?:\.|(?=\s))"
     r")"
     r"(?:\s+(?:a|un)\b)?"
@@ -246,6 +247,7 @@ NUMBER_RE = re.compile(
             | mil
             | trillions?
             | billions?
+            | milliards?
             | millions?|mln|mn
             | thousands?
         )\b
@@ -275,6 +277,8 @@ MULTIPLIERS = {
     "billions": Decimal("1000000000"),
     "millardo": Decimal("1000000000"),
     "millardos": Decimal("1000000000"),
+    "milliard": Decimal("1000000000"),
+    "milliards": Decimal("1000000000"),
     "mil millones": Decimal("1000000000"),
     "trillion": Decimal("1000000000000"),
     "trillions": Decimal("1000000000000"),
@@ -350,10 +354,12 @@ def _check_config(ws: Path, problems: list[str]) -> None:
     paper = data.get("paper")
     if not isinstance(paper, str) or paper not in VALID_PAPERS:
         _add(problems, "config.json (paper)", "paper must be 'A4' or 'Letter'; set a valid paper size")
-    for lang_key in ("cv_language", "chat_language"):
-        val = data.get(lang_key)
-        if not isinstance(val, str) or val not in VALID_LANGUAGES:
-            _add(problems, f"config.json ({lang_key})", f"{lang_key} must be 'en' or 'es'; set a valid language")
+    cv_lang = data.get("cv_language")
+    if not isinstance(cv_lang, str) or cv_lang not in VALID_CV_LANGUAGES:
+        _add(problems, "config.json (cv_language)", "cv_language must be 'en', 'es' or 'fr'; set a valid language")
+    chat_lang = data.get("chat_language")
+    if not isinstance(chat_lang, str) or chat_lang not in VALID_CHAT_LANGUAGES:
+        _add(problems, "config.json (chat_language)", "chat_language must be 'en' or 'es'; set a valid language")
     quote = data.get("readback_quote")
     if not isinstance(quote, str):
         _add(problems, "config.json (readback_quote)", "readback_quote must be a string; record the user's confirmation words")
@@ -521,7 +527,18 @@ def _check_fact_entry(
 
     source = entry.get("source")
     if not isinstance(source, str) or source not in VALID_FACT_SOURCES:
-        _add(problems, fid, "source must be 'cv' or 'user'; set a valid source")
+        _add(problems, fid, "source must be 'cv', 'user' or 'file'; set a valid source")
+
+    if source == "file":
+        if not _is_nonempty_str(entry.get("file")):
+            _add(problems, fid, "source 'file' requires a non-empty 'file' name; set 'file'")
+        file_entry = entry.get("entry")
+        if file_entry is not None and not _is_nonempty_str(file_entry):
+            _add(problems, fid, "'entry' must be a non-empty string id; fix or omit 'entry'")
+    else:
+        for key in ("file", "entry"):
+            if key in entry:
+                _add(problems, fid, f"'{key}' is only allowed when source is 'file'; remove '{key}'")
 
     status = entry.get("status")
     if not isinstance(status, str) or status not in VALID_FACT_STATUSES:
@@ -531,7 +548,7 @@ def _check_fact_entry(
 
     quote = entry.get("quote")
     if not _is_nonempty_str(quote):
-        _add(problems, fid, "quote is missing or empty; include the exact quote from original.md or the user")
+        _add(problems, fid, "quote is missing or empty; include the exact quote from original.md, the source file or the user")
     elif source == "cv" and norm_original is not None:
         norm_quote = " ".join(str(quote).split())
         if norm_quote not in norm_original:
@@ -1249,18 +1266,20 @@ SECTION_HEADINGS = {
            "skills": "SKILLS", "education": "EDUCATION", "certifications": "CERTIFICATIONS", "publications": "PUBLICATIONS", "languages": "LANGUAGES"},
     "es": {"summary": "RESUMEN", "impact": "IMPACTO CLAVE", "experience": "EXPERIENCIA", "earlier_career": "EXPERIENCIA ANTERIOR",
            "skills": "HABILIDADES", "education": "EDUCACIÓN", "certifications": "CERTIFICACIONES", "publications": "PUBLICACIONES", "languages": "IDIOMAS"},
+    "fr": {"summary": "RÉSUMÉ", "impact": "IMPACT CLÉ", "experience": "EXPÉRIENCE", "earlier_career": "EXPÉRIENCE ANTÉRIEURE",
+           "skills": "COMPÉTENCES", "education": "FORMATION", "certifications": "CERTIFICATIONS", "publications": "PUBLICATIONS", "languages": "LANGUES"},
 }
 DIFF_LABELS = {
     "en": {"title": "CV Changes", "subtitle": "Comparison of original CV vs. updated CV", "legend_intro": "Highlighting guide:",
            "legend_del": "Removed words (strikethrough)", "legend_ins": "Added words (underlined)", "changed": "Changed",
            "added": "Added", "removed": "Removed", "kept": "Kept", "before": "Before (original — removed highlighted)",
            "after": "After (updated — added highlighted)", "empty_before": "Not in original CV", "reason": "Reason",
-           "user_source": "New information from your answers", "removed_heading": "Removed from Original CV"},
+           "user_source": "New information from your answers", "file_source": "From your files", "removed_heading": "Removed from Original CV"},
     "es": {"title": "Cambios del CV", "subtitle": "Comparación entre el CV original y el CV actualizado", "legend_intro": "Guía de resaltado:",
            "legend_del": "Palabras eliminadas (tachado)", "legend_ins": "Palabras añadidas (subrayado)", "changed": "Modificado",
            "added": "Añadido", "removed": "Eliminado", "kept": "Sin cambios", "before": "Antes (original — eliminado resaltado)",
            "after": "Después (actualizado — añadido resaltado)", "empty_before": "No figuraba en el CV original", "reason": "Motivo",
-           "user_source": "Información nueva de tus respuestas", "removed_heading": "Eliminado del CV original"},
+           "user_source": "Información nueva de tus respuestas", "file_source": "De tus archivos", "removed_heading": "Eliminado del CV original"},
 }
 DIFF_CSS = (
     ":root{color-scheme:light dark;--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#475569;--line:#cbd5e1;"
@@ -1831,13 +1850,30 @@ def _build_diff_html(name_text: str, chat_lang: str, entries: list[dict[str, obj
             )
             if _is_nonempty_str(e.get("reason")):
                 out.append(f'<p class="meta"><b>{_esc(L["reason"])}:</b> {_esc(e["reason"])}</p>')
-            quotes: list[str] = []
+            user_quotes: list[str] = []
+            file_quotes: list[tuple[str, str]] = []
             for fid in e.get("fact_ids") or []:  # type: ignore[union-attr]
                 f = facts_map.get(str(fid))
-                if f and f.get("source") == "user" and _is_nonempty_str(f.get("quote")) and str(f["quote"]) not in quotes:
-                    quotes.append(str(f["quote"]))
-            if quotes:
-                out.append(f'<div class="meta"><b>{_esc(L["user_source"])}:</b>' + "".join(f"<blockquote>“{_esc(q)}”</blockquote>" for q in quotes) + "</div>")
+                if not f or not _is_nonempty_str(f.get("quote")):
+                    continue
+                q = str(f["quote"])
+                if f.get("source") == "user" and q not in user_quotes:
+                    user_quotes.append(q)
+                elif f.get("source") == "file":
+                    pair = (str(f.get("file") or ""), q)
+                    if pair not in file_quotes:
+                        file_quotes.append(pair)
+            if user_quotes:
+                out.append(f'<div class="meta"><b>{_esc(L["user_source"])}:</b>' + "".join(f"<blockquote>“{_esc(q)}”</blockquote>" for q in user_quotes) + "</div>")
+            if file_quotes:
+                out.append(
+                    f'<div class="meta"><b>{_esc(L["file_source"])}:</b>'
+                    + "".join(
+                        f'<blockquote><b>{_esc(fn)}:</b> “{_esc(q)}”</blockquote>' if fn else f'<blockquote>“{_esc(q)}”</blockquote>'
+                        for fn, q in file_quotes
+                    )
+                    + "</div>"
+                )
             out.append("</article>")
         out.append("</section>")
 

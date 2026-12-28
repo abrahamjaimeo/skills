@@ -19,7 +19,7 @@ Outputs: `<first_last>_cv.pdf` and `<first_last>_cv_changes.html`. The name come
 {"paper": "A4", "cv_language": "en", "chat_language": "es", "readback_quote": ""}
 ```
 
-- `paper`: `A4` or `Letter`. `cv_language` and `chat_language`: `en` or `es`. `init` writes all three empty, and the gate fails until each is set.
+- `paper`: `A4` or `Letter`. `cv_language`: `en`, `es` or `fr`. `chat_language`: `en` or `es`. `init` writes all three empty, and the gate fails until each is set.
 - `readback_quote`: the user's own words confirming the facts you read back. Empty until they do, and the gate fails while it is empty.
 
 ## facts.json
@@ -29,8 +29,9 @@ Outputs: `<first_last>_cv.pdf` and `<first_last>_cv_changes.html`. The name come
   "quote": "éramos 12 ingenieros a mi cargo", "topics": ["role_results"], "role": "R-1"}]
 ```
 
-- `source`: `cv` or `user`. `status`: `unconfirmed`, `confirmed` or `rejected`.
-- `quote`: never empty. With source `cv` it must appear in `original.md` (line breaks and extra spaces do not count).
+- `source`: `cv`, `user` or `file` (from the user's other files, such as older CVs, a LinkedIn export or a ledger). `status`: `unconfirmed`, `confirmed` or `rejected`.
+- `file` and `entry`: allowed only with `source: "file"`. `file` (required with `source: "file"`) is the file name; `entry` (optional) is an id inside that file. No other source accepts `file` or `entry`.
+- `quote`: never empty. With source `cv` it must appear in `original.md` (line breaks and extra spaces do not count). With source `file` it is the text in that file.
 - `topics` (optional): topics this fact covers. `role` (optional): the role it belongs to, `R-1`, `R-2`...
 - `approximate` (optional): `true`, set only when the user gave the figure and called it approximate.
 - The gate fails while any fact is still `unconfirmed`: confirm it or reject it.
@@ -83,11 +84,11 @@ An **item** is `{"text": "...", "fact_ids": ["F-001"]}`.
 - Optional: `impact`, `location`, `about`, `earlier_career`, `certifications`, `publications`, `languages`. `education` may be left out only when its gap was declined. No other keys are accepted.
 - `about` (what the employer does, why the person was hired) renders in one line under the role header, before the bullets.
 - An `experience` entry may instead be a career break `{"break": item, "dates": item}` and nothing else (no `role`, `title`, `employer` or `bullets`); it renders as one line with its dates, in the order given, counts as items for `changes.json`, and needs no role coverage.
-- `publications` follows the same rules as `certifications`, rendered after it (`Publications` / `Publicaciones`).
+- `publications` follows the same rules as `certifications`, rendered after it (`Publications` / `Publicaciones` / `Publications`).
 - `skills`: one item per skill prints joined on wrapped lines. To group them, write up to 3 items as `Label: skill, skill`, each citing the facts of all its skills; each prints on its own line. Do not mix both forms. `languages` always print on one line.
 - Every item cites at least one fact, and every cited fact is `confirmed`.
 - Every number in an item appears in a fact it cites. `1,200,000`, `1.200.000`, `$1.2M` and `1.2 million` are the same number; so are `30%` and `30 %`.
-- When a cited fact has `"approximate": true`, an item stating its number must carry an approximation marker (`about`, `around`, `approximately`, `~`, `aprox.`, `cerca de`, `alrededor de`).
+- When a cited fact has `"approximate": true`, an item stating its number must carry an approximation marker (`about`, `around`, `approximately`, `~`, `aprox.`, `cerca de`, `alrededor de`, `environ`, `près de`, `autour de`).
 - `name`, `title` and `employer` appear word for word in a cited fact (letter case aside). A translated or standardised title is a claim: the user confirms it, and it becomes a fact.
 - Refused: any photo or image, a street address, any year in `education`, and date of birth, marital status or national ID — whether as a key or as a label inside an item.
 
