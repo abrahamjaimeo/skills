@@ -8,3 +8,6 @@ __pycache__/
 *.zip
 *.skill
 *.bak-*/
+
+# Local working material, never published.
+cv-polish-input/

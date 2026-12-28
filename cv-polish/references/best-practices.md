@@ -1,6 +1,6 @@
 # Senior CV best practices
 
-Distilled from 117 video notes (Dec 2024 to Dec 2026) by executive recruiter Deepali Vyas (@the_elite_recruiter), plus video notes by Jerry Lee (@jerryjhlee), Lee Harding (@theintrovertedrecruiter_) and Ochuko Dasimaka (@careerheights). Rules marked **[owner]** come from the owner of this skill and win over everything else. The statistics and figures quoted by the sources are their own claims, not verified data; never repeat them to the user as facts.
+Distilled from public career advice by recruiters and career coaches. Rules marked **[owner]** come from the owner of this skill and win over everything else. The statistics and figures quoted by the sources are their own claims, not verified data; never repeat them to the user as facts.
 
 ## What the page must do
 Readers scan in an F shape for about 6 seconds, reading the top third first. Most recent employer, title and best result sit at the left and top, and Experience takes roughly 70 to 80% of the page. In that scan they look for, in order: what you do, what you delivered (with numbers), and why they should call you. Tests: after 7 seconds, could a stranger say what this person does and why to call them? **One-title test:** a stranger, or a fresh model given only the CV text, should name the same target title the user gave; if not, fix the top third.
@@ -60,13 +60,13 @@ Photo; objective statement; full address; date of birth, marital status, nationa
 ## Where the sources disagree, and what this skill does
 | Topic | Source says | This skill does |
 |---|---|---|
-| Summary | Jerry Lee says never include one; Vyas, Harding and Dasimaka want a short one | Keep it, 2 to 3 lines maximum, only with proof in it |
-| ATS | Some Vyas videos: it rejects on keywords. Vyas (July 2026): a person sees every CV in most companies. Harding and Lee: people, not software, reject CVs; automatic rejections come from application-form answers, and "ATS scores" are not real | Parseable file and true market terms, written for a human. Never promise that a CV "passes the ATS" and never show an ATS score |
-| History | Vyas: 12 to 15 years, 15, or 15 to 20 | 15 years; older work only when directly relevant, as employer and role only in one undated line, if kept at all |
-| Tailoring | Vyas: tailor to each posting. Harding: one strong CV per job family | **[owner]** Output is one general CV, aimed at the target role family the user names. Mention once that per-job tailoring is separate |
-| Length | Harding accepts 3 to 4 pages; Dasimaka recommends 2; Lee and Vyas say 1 (Vyas not fixed in all videos) | **[owner]** Exactly one page |
-| Embellishing | Lee suggests inventing a fitting title, listing skills you could learn fast, and estimating metrics | **[owner]** Rejected. Standard-equivalent title only when the user confirms it, with the official title kept beside it or recorded and the user told that employers verify titles |
-| Estimates | Harding allows an honest estimate | Allowed only when the user supplies the figure and confirms it as approximate; the CV marks it (`about`, `~`, etc.). The agent never proposes the figure |
-| Gaps | Lee drops months to hide short gaps or adds a "Personal break" entry; Harding says do not mention gaps; Vyas says explain briefly | Always raise a gap of 6+ months with the user, explain the options, and let the user choose. Year-only dates are allowed only as a consistent format the user picked knowingly, and the diff must state it |
-| Photo and personal data | Lee notes that some countries expect them (e.g. Spain, France, Germany, Japan, China) | **[owner]** No photo ever (if the target market usually expects a photo, tell the user in one line). This guide removes DOB, marital status, nationality and national ID |
+| Summary | Some say never include one; most want a short one | Keep it, 2 to 3 lines maximum, only with proof in it |
+| ATS | Some say it rejects on keywords. Others say that people, not software, reject CVs, that automatic rejections come from application-form answers, and that "ATS scores" are not real | Parseable file and true market terms, written for a human. Never promise that a CV "passes the ATS" and never show an ATS score |
+| History | From 12 to 20 years | 15 years; older work only when directly relevant, as employer and role only in one undated line, if kept at all |
+| Tailoring | Some tailor to each posting; others keep one strong CV per job family | **[owner]** Output is one general CV, aimed at the target role family the user names. Mention once that per-job tailoring is separate |
+| Length | From 1 page to 3 or 4 | **[owner]** Exactly one page |
+| Embellishing | Some suggest inventing a fitting title, listing skills you could learn fast, and estimating metrics | **[owner]** Rejected. Standard-equivalent title only when the user confirms it, with the official title kept beside it or recorded and the user told that employers verify titles |
+| Estimates | Some allow an honest estimate | Allowed only when the user supplies the figure and confirms it as approximate; the CV marks it (`about`, `~`, etc.). The agent never proposes the figure |
+| Gaps | Some drop months to hide short gaps or add a "Personal break" entry; others do not mention gaps, or explain them briefly | Always raise a gap of 6+ months with the user, explain the options, and let the user choose. Year-only dates are allowed only as a consistent format the user picked knowingly, and the diff must state it |
+| Photo and personal data | Some countries expect them (e.g. Spain, France, Germany, Japan, China) | **[owner]** No photo ever (if the target market usually expects a photo, tell the user in one line). This guide removes DOB, marital status, nationality and national ID |
 | Format | Video CVs and paid platforms | Out of scope |

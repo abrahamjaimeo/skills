@@ -29,8 +29,8 @@ def _make_passing_gate(ws: Path) -> None:
         },
     )
     (ws / "original.md").write_text(
-        "Elena Morales\n"
-        "Tel: +34 612-34-56-78 | elena.morales@example.com | Madrid, Spain\n\n"
+        "John Doe\n"
+        "Tel: +34 612-34-56-78 | john.doe@example.com | Madrid, Spain\n\n"
         "Senior Platform Engineer — Northwind Labs (2021 - 2025)\n"
         "Managed cloud billing of $1,200,000 and cut deploy latency by\n"
         "   30 % across services.\n\n"
@@ -43,17 +43,17 @@ def _make_passing_gate(ws: Path) -> None:
         [
             {
                 "id": "F-001",
-                "text": "Full name is Elena Morales",
+                "text": "Full name is John Doe",
                 "source": "cv",
                 "status": "confirmed",
-                "quote": "Elena Morales",
+                "quote": "John Doe",
             },
             {
                 "id": "F-002",
-                "text": "Contact: +34 612 345 678, elena.morales@example.com, Madrid, Spain",
+                "text": "Contact: +34 612 345 678, john.doe@example.com, Madrid, Spain",
                 "source": "cv",
                 "status": "confirmed",
-                "quote": "Tel: +34 612-34-56-78 | elena.morales@example.com | Madrid, Spain",
+                "quote": "Tel: +34 612-34-56-78 | john.doe@example.com | Madrid, Spain",
                 "topics": ["contact"],
             },
             {
@@ -144,10 +144,10 @@ def _make_passing_gate(ws: Path) -> None:
 
 def _make_passing_cv(ws: Path) -> dict[str, object]:
     data: dict[str, object] = {
-        "name": {"text": "ELENA MORALES", "fact_ids": ["F-001"]},
+        "name": {"text": "JOHN DOE", "fact_ids": ["F-001"]},
         "contact": [
             {"text": "+34 (612) 345.678", "fact_ids": ["F-002"]},
-            {"text": "elena.morales@example.com", "fact_ids": ["F-002"]},
+            {"text": "john.doe@example.com", "fact_ids": ["F-002"]},
             {"text": "Madrid, Spain", "fact_ids": ["F-002"]},
         ],
         "headline": {"text": "Senior Platform Engineer", "fact_ids": ["F-004"]},
@@ -185,7 +185,7 @@ def _make_passing_cv(ws: Path) -> dict[str, object]:
 class InitTests(unittest.TestCase):
     def test_init_creates_starter_files_only(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ws = Path(tmp) / "nested" / "elena"
+            ws = Path(tmp) / "nested" / "sample"
             rc = cv.main(["init", str(ws)])
             self.assertEqual(rc, 0)
             self.assertTrue((ws / "config.json").is_file())
@@ -243,12 +243,12 @@ class InitTests(unittest.TestCase):
 
     def test_init_never_overwrites_existing_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ws = Path(tmp) / "marcus"
+            ws = Path(tmp) / "sample"
             ws.mkdir()
-            (ws / "original.md").write_text("Marcus Vance CV\n", encoding="utf-8")
+            (ws / "original.md").write_text("John Doe CV\n", encoding="utf-8")
             (ws / "facts.json").write_text('[{"id": "F-1"}]\n', encoding="utf-8")
             cv.init(ws)
-            self.assertEqual((ws / "original.md").read_text(encoding="utf-8"), "Marcus Vance CV\n")
+            self.assertEqual((ws / "original.md").read_text(encoding="utf-8"), "John Doe CV\n")
             self.assertEqual((ws / "facts.json").read_text(encoding="utf-8"), '[{"id": "F-1"}]\n')
             self.assertTrue((ws / "config.json").is_file())
             self.assertTrue((ws / "gaps.json").is_file())
@@ -398,7 +398,7 @@ class FactsFailureAndWarningTests(unittest.TestCase):
                         "text": "Bad source fact",
                         "source": "linkedin",
                         "status": "confirmed",
-                        "quote": "Elena Morales",
+                        "quote": "John Doe",
                     },
                 ]
             )
@@ -651,7 +651,7 @@ class CvJsonFailureAndNumberTests(unittest.TestCase):
             ws = Path(tmp)
             _make_passing_gate(ws)
             cv_data = _make_passing_cv(ws)
-            cv_data["photo"] = "elena.jpg"
+            cv_data["photo"] = "photo.jpg"
             cv_data["street_address"] = "742 Evergreen Terrace"
             cv_data["hobby"] = {"text": "Chess", "fact_ids": ["F-001"]}
             cv_data["contact"].append({"text": "Calle Mayor 14, 28013 Madrid", "fact_ids": ["F-002"]})
@@ -722,7 +722,7 @@ class CvJsonFailureAndNumberTests(unittest.TestCase):
             ws = Path(tmp)
             _make_passing_gate(ws)
             cv_data = _make_passing_cv(ws)
-            cv_data["name"] = {"text": "Elena M. Morales", "fact_ids": ["F-001"]}
+            cv_data["name"] = {"text": "John M. Doe", "fact_ids": ["F-001"]}
             cv_data["experience"][0]["title"] = {"text": "Lead Cloud Architect", "fact_ids": ["F-004"]}
             cv_data["experience"][0]["employer"] = {"text": "Northwind", "fact_ids": ["F-005"]}
             _write_json(ws / "cv.json", cv_data)
@@ -824,10 +824,10 @@ class MalformedJsonAndWrongTypeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
             _write_json(ws / "config.json", ["not", "an", "object"])
-            (ws / "original.md").write_text("Elena Morales\n", encoding="utf-8")
+            (ws / "original.md").write_text("John Doe\n", encoding="utf-8")
             _write_json(ws / "facts.json", ["not_a_dict", {"id": 123, "text": None, "source": 9, "status": False, "quote": [], "topics": "bad"}])
             _write_json(ws / "gaps.json", ["not_a_dict", {"id": None, "topic": 5, "question": [], "severity": 1, "status": {}, "fact_ids": "F-1"}])
-            _write_json(ws / "cv.json", {"name": "Elena", "contact": "bad", "headline": 1, "summary": [], "experience": ["bad"], "skills": {}, "education": [123]})
+            _write_json(ws / "cv.json", {"name": "John", "contact": "bad", "headline": 1, "summary": [], "experience": ["bad"], "skills": {}, "education": [123]})
 
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
@@ -1394,7 +1394,7 @@ class RegressionFindingsTests(unittest.TestCase):
             for f in facts:
                 if f["id"] == "F-002":
                     f["source"] = "user"
-                    f["text"] = "Tel: +34 612 345 678 / +44 20 7946 0958 | elena.morales@example.com | Madrid, Spain"
+                    f["text"] = "Tel: +34 612 345 678 / +44 20 7946 0958 | john.doe@example.com | Madrid, Spain"
                     f["quote"] = "Tel: +34 612 345 678 / +44 20 7946 0958"
             _write_json(ws / "facts.json", facts)
 
@@ -1438,17 +1438,17 @@ class RegressionFindingsTests(unittest.TestCase):
             facts.append(
                 {
                     "id": "F-130",
-                    "text": "Blvd. Manuel Ávila Camacho 40, CDMX; UPM",
+                    "text": "Blvd. Álamos del Río 40, CDMX; UPM",
                     "source": "user",
                     "status": "confirmed",
-                    "quote": "Blvd. Manuel Ávila Camacho 40, CDMX; UPM",
+                    "quote": "Blvd. Álamos del Río 40, CDMX; UPM",
                 }
             )
             _write_json(ws / "facts.json", facts)
 
             cv_data = _make_passing_cv(ws)
             cv_data["contact"].append(
-                {"text": "Blvd. Manuel Ávila Camacho 40, CDMX", "fact_ids": ["F-130"]}
+                {"text": "Blvd. Álamos del Río 40, CDMX", "fact_ids": ["F-130"]}
             )
             cv_data["education"] = [
                 {"text": "UPM ('14)", "fact_ids": ["F-130"]},
@@ -1466,16 +1466,16 @@ def _make_passing_changes(ws: Path) -> list[dict[str, object]]:
         {
             "type": "changed",
             "section": "Header",
-            "before": "Elena Morales",
-            "after": "ELENA MORALES",
+            "before": "John Doe",
+            "after": "JOHN DOE",
             "reason": "Uppercase display name in header",
             "fact_ids": ["F-001"],
         },
         {
             "type": "changed",
             "section": "Contact",
-            "before": "Tel: +34 612-34-56-78 | elena.morales@example.com | Madrid, Spain",
-            "after": "+34 (612) 345.678\nelena.morales@example.com\nMadrid, Spain",
+            "before": "Tel: +34 612-34-56-78 | john.doe@example.com | Madrid, Spain",
+            "after": "+34 (612) 345.678\njohn.doe@example.com\nMadrid, Spain",
             "reason": "Clean structured contact items without Tel label",
             "fact_ids": ["F-002"],
         },
@@ -1584,7 +1584,7 @@ class RenderTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
-            out_pdf = ws / "elena_morales_cv.pdf"
+            out_pdf = ws / "john_doe_cv.pdf"
             self.assertTrue(out_pdf.is_file())
 
             reader = pypdf.PdfReader(str(out_pdf))
@@ -1593,9 +1593,9 @@ class RenderTests(unittest.TestCase):
             norm = " ".join((reader.pages[0].extract_text() or "").split())
 
             ordered_expected = [
-                "ELENA MORALES",
+                "JOHN DOE",
                 "+34 (612) 345.678",
-                "elena.morales@example.com",
+                "john.doe@example.com",
                 "Madrid, Spain",
                 "Senior Platform Engineer",
                 "SUMMARY",
@@ -1634,13 +1634,13 @@ class RenderTests(unittest.TestCase):
             _make_passing_gate(ws)
             _make_passing_cv(ws)
             self.assertEqual(cv.render(ws), [])
-            page = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf")).pages[0]
+            page = pypdf.PdfReader(str(ws / "john_doe_cv.pdf")).pages[0]
             fonts_by_text: dict[str, str] = {}
             page.extract_text(visitor_text=lambda text, _cm, _tm, font, _size: fonts_by_text.__setitem__(
                 text.strip(), str((font or {}).get("/BaseFont", ""))))
             header = next(t for t in fonts_by_text if t.startswith("senior platform engineer, Northwind Labs"))
             self.assertIn("Bold", fonts_by_text[header])
-            if cv._select_fonts("Elena", [])[0] != "Helvetica":
+            if cv._select_fonts("John", [])[0] != "Helvetica":
                 self.assertFalse([f for f in fonts_by_text.values() if "Helvetica" in f])
 
     def test_skill_groups_take_a_line_each_and_flat_skills_and_languages_are_joined(self) -> None:
@@ -1656,7 +1656,7 @@ class RenderTests(unittest.TestCase):
                 data["languages"] = [{"text": t, "fact_ids": ["F-006"]} for t in ("English: native", "Spanish: fluent")]
                 _write_json(ws / "cv.json", data)
                 self.assertEqual(cv.render(ws), [])
-                pages = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf")).pages
+                pages = pypdf.PdfReader(str(ws / "john_doe_cv.pdf")).pages
                 self.assertEqual(len(pages), 1)
                 return [" ".join(ln.split()) for ln in pages[0].extract_text().splitlines()]
 
@@ -1687,7 +1687,7 @@ class RenderTests(unittest.TestCase):
             "F-1": {"id": "F-1", "text": "Uses SQL", "source": "user", "quote": "Uses SQL"},
             "F-2": {"id": "F-2", "text": "Uses SQL weekly", "source": "user", "quote": "ok"},
         }
-        page = cv._build_diff_html("Elena Morales", "en", [entry], facts)
+        page = cv._build_diff_html("John Doe", "en", [entry], facts)
         self.assertIn("<blockquote>“Uses SQL”</blockquote>", page)
         self.assertIn("<b>Uses SQL weekly:</b> “ok”", page)
 
@@ -1724,7 +1724,7 @@ class RenderTests(unittest.TestCase):
             _make_passing_gate(ws)
             _make_passing_cv(ws)
             self.assertEqual(cv.render(ws), [])
-            made = ws / "elena_morales_cv.pdf"
+            made = ws / "john_doe_cv.pdf"
             (ws / "final.pdf").write_bytes(made.read_bytes())
             (ws / "cv.json").write_text("{", encoding="utf-8")
             self.assertTrue(cv.render(ws))
@@ -1740,7 +1740,7 @@ class RenderTests(unittest.TestCase):
             with mock.patch.object(cv, "TTF_SEARCH_DIRS", ()), contextlib.redirect_stderr(err):
                 self.assertEqual(cv.render(ws), [])
             self.assertIn("warning: fonts:", err.getvalue())
-            self.assertTrue((ws / "elena_morales_cv.pdf").is_file())
+            self.assertTrue((ws / "john_doe_cv.pdf").is_file())
 
     def test_overflow_fails_names_lines_to_cut_and_removes_older_pdf(self) -> None:
         import re as _re
@@ -1750,7 +1750,7 @@ class RenderTests(unittest.TestCase):
             _make_passing_gate(ws)
             cv_data = _make_passing_cv(ws)
             self.assertEqual(cv.render(ws), [])
-            stale_pdf = ws / "elena_morales_cv.pdf"
+            stale_pdf = ws / "john_doe_cv.pdf"
             self.assertTrue(stale_pdf.is_file())
 
             cv_data["experience"][0]["bullets"] = [
@@ -1787,38 +1787,38 @@ class RenderTests(unittest.TestCase):
             _write_json(ws / "config.json", cfg)
 
             facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
-            facts[0]["text"] = "Nombre completo: Íñigo Núñez-Ávila"
+            facts[0]["text"] = "Nombre completo: Nómbre Apellído-Ñandú"
             facts[0]["source"] = "user"
-            facts[0]["quote"] = "Íñigo Núñez-Ávila"
+            facts[0]["quote"] = "Nómbre Apellído-Ñandú"
             facts.append(
                 {
                     "id": "F-025",
-                    "text": "Colaboró con Łukasz Čapek en Zürich ahorrando €1.200.000",
+                    "text": "Colaboró con Łódź Čáslav en Zürich ahorrando €1.200.000",
                     "source": "user",
                     "status": "confirmed",
-                    "quote": "con Łukasz Čapek en Zürich ahorramos €1.200.000",
+                    "quote": "con Łódź Čáslav en Zürich ahorramos €1.200.000",
                     "role": "R-1",
                 }
             )
             _write_json(ws / "facts.json", facts)
 
             cv_data = _make_passing_cv(ws)
-            cv_data["name"] = {"text": "Íñigo Núñez-Ávila", "fact_ids": ["F-001"]}
+            cv_data["name"] = {"text": "Nómbre Apellído-Ñandú", "fact_ids": ["F-001"]}
             cv_data["experience"][0]["bullets"].append(
                 {
-                    "text": "Colaboró con Łukasz Čapek en Zürich ahorrando €1.200.000.",
+                    "text": "Colaboró con Łódź Čáslav en Zürich ahorrando €1.200.000.",
                     "fact_ids": ["F-025"],
                 }
             )
             _write_json(ws / "cv.json", cv_data)
 
             self.assertEqual(cv.render(ws), [])
-            out_pdf = ws / "inigo_nunez_avila_cv.pdf"
+            out_pdf = ws / "nombre_apellido_nandu_cv.pdf"
             self.assertTrue(out_pdf.is_file())
             reader = pypdf.PdfReader(str(out_pdf))
             self.assertEqual(len(reader.pages), 1)
             extracted = " ".join((reader.pages[0].extract_text() or "").split())
-            for expected in ("Íñigo Núñez-Ávila", "RESUMEN", "EXPERIENCIA", "EDUCACIÓN", "Łukasz Čapek", "Zürich", "€1.200.000"):
+            for expected in ("Nómbre Apellído-Ñandú", "RESUMEN", "EXPERIENCIA", "EDUCACIÓN", "Łódź Čáslav", "Zürich", "€1.200.000"):
                 self.assertIn(expected, extracted)
 
     def test_unencodable_characters_fail_naming_characters_and_leave_no_pdf(self) -> None:
@@ -1839,7 +1839,7 @@ class RenderTests(unittest.TestCase):
             _write_json(ws / "facts.json", facts)
             cv_data = _make_passing_cv(ws)
             self.assertEqual(cv.render(ws), [])
-            stale_pdf = ws / "elena_morales_cv.pdf"
+            stale_pdf = ws / "john_doe_cv.pdf"
             self.assertTrue(stale_pdf.is_file())
             cv_data["summary"] = {"text": "Launched rocket \U0001F680 platform", "fact_ids": ["F-026"]}
             _write_json(ws / "cv.json", cv_data)
@@ -1876,7 +1876,7 @@ class RenderTests(unittest.TestCase):
             _write_json(ws / "cv.json", cv_data)
 
             self.assertEqual(cv.render(ws), [])
-            reader = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf"))
+            reader = pypdf.PdfReader(str(ws / "john_doe_cv.pdf"))
             extracted = " ".join((reader.pages[0].extract_text() or "").split())
             self.assertIn(tricky, extracted)
 
@@ -1894,7 +1894,7 @@ class RenderTests(unittest.TestCase):
             # Now write cv.json + render an older PDF, then break check (empty readback_quote).
             _make_passing_cv(ws)
             self.assertEqual(cv.render(ws), [])
-            stale_pdf = ws / "elena_morales_cv.pdf"
+            stale_pdf = ws / "john_doe_cv.pdf"
             self.assertTrue(stale_pdf.is_file())
             cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
             cfg["readback_quote"] = ""
@@ -1930,7 +1930,7 @@ class DiffTests(unittest.TestCase):
 
             rc = cv.main(["diff", str(ws)])
             self.assertEqual(rc, 0)
-            out_html = ws / "elena_morales_cv_changes.html"
+            out_html = ws / "john_doe_cv_changes.html"
             self.assertTrue(out_html.is_file())
             doc_es = out_html.read_text(encoding="utf-8")
 
@@ -1967,14 +1967,14 @@ class DiffTests(unittest.TestCase):
 
             orig = (ws / "original.md").read_text(encoding="utf-8")
             (ws / "original.md").write_text(
-                orig.replace("Elena Morales", "Elena Morales <script>name()</script>")
+                orig.replace("John Doe", "John Doe <script>name()</script>")
                 + "Legacy <script>removed()</script>\n",
                 encoding="utf-8",
             )
 
             facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
-            facts[0]["text"] = "Full name is Elena Morales <script>name()</script>"
-            facts[0]["quote"] = "Elena Morales <script>name()</script>"
+            facts[0]["text"] = "Full name is John Doe <script>name()</script>"
+            facts[0]["quote"] = "John Doe <script>name()</script>"
             facts.append(
                 {
                     "id": "F-<script>fid()</script>",
@@ -1988,7 +1988,7 @@ class DiffTests(unittest.TestCase):
             _write_json(ws / "facts.json", facts)
 
             cv_data = _make_passing_cv(ws)
-            cv_data["name"] = {"text": "Elena Morales <script>name()</script>", "fact_ids": ["F-001"]}
+            cv_data["name"] = {"text": "John Doe <script>name()</script>", "fact_ids": ["F-001"]}
             cv_data["experience"][0]["bullets"].append(
                 {"text": "Built <script>after()</script> tooling", "fact_ids": ["F-<script>fid()</script>"]}
             )
@@ -1998,8 +1998,8 @@ class DiffTests(unittest.TestCase):
             changes[0] = {
                 "type": "changed",
                 "section": "Header <script>sec()</script>",
-                "before": "Elena Morales <script>name()</script>",
-                "after": "Elena Morales <script>name()</script>",
+                "before": "John Doe <script>name()</script>",
+                "after": "John Doe <script>name()</script>",
                 "reason": "Reason <script>reason()</script>",
                 "fact_ids": ["F-001"],
             }
@@ -2093,7 +2093,7 @@ class DiffTests(unittest.TestCase):
             # cv.json present, stale HTML rendered by cv.py present, check fails
             _make_passing_cv(ws)
             self.assertEqual(cv.diff(ws), [])
-            stale_html = ws / "elena_morales_cv_changes.html"
+            stale_html = ws / "john_doe_cv_changes.html"
             self.assertTrue(stale_html.is_file())
             cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
             cfg["readback_quote"] = "  "
@@ -2114,8 +2114,8 @@ class DiffTests(unittest.TestCase):
                 {"paper": "A4", "cv_language": "en", "chat_language": "es", "readback_quote": "Todo confirmado."},
             )
             (ws / "original.md").write_text(
-                "Mateo Ríos\n"
-                "mateo.rios@example.com | Bilbao, Spain\n"
+                "Nombre Apellido\n"
+                "nombre.apellido@example.com | Bilbao, Spain\n"
                 "Platform Lead / Vela Systems (2021 - 2024)\n"
                 "- Deployed internal mesh across 4 clusters\n"
                 "Maintained platform uptime of 99.9% across\n"
@@ -2129,13 +2129,13 @@ class DiffTests(unittest.TestCase):
             _write_json(
                 ws / "facts.json",
                 [
-                    {"id": "F-01", "text": "Name is Mateo Ríos", "source": "cv", "status": "confirmed", "quote": "Mateo Ríos"},
+                    {"id": "F-01", "text": "Name is Nombre Apellido", "source": "cv", "status": "confirmed", "quote": "Nombre Apellido"},
                     {
                         "id": "F-02",
-                        "text": "Contact: mateo.rios@example.com, Bilbao, Spain",
+                        "text": "Contact: nombre.apellido@example.com, Bilbao, Spain",
                         "source": "cv",
                         "status": "confirmed",
-                        "quote": "mateo.rios@example.com | Bilbao, Spain",
+                        "quote": "nombre.apellido@example.com | Bilbao, Spain",
                         "topics": ["contact"],
                     },
                     {
@@ -2208,9 +2208,9 @@ class DiffTests(unittest.TestCase):
             _write_json(
                 ws / "cv.json",
                 {
-                    "name": {"text": "Mateo Ríos", "fact_ids": ["F-01"]},
+                    "name": {"text": "Nombre Apellido", "fact_ids": ["F-01"]},
                     "contact": [
-                        {"text": "mateo.rios@example.com", "fact_ids": ["F-02"]},
+                        {"text": "nombre.apellido@example.com", "fact_ids": ["F-02"]},
                         {"text": "Bilbao, Spain", "fact_ids": ["F-02"]},
                     ],
                     "headline": {"text": "Platform Lead", "fact_ids": ["F-04"]},
@@ -2236,12 +2236,12 @@ class DiffTests(unittest.TestCase):
             _write_json(
                 ws / "changes.json",
                 [
-                    {"type": "kept", "section": "Header", "before": "Mateo Ríos", "after": "Mateo Ríos"},
+                    {"type": "kept", "section": "Header", "before": "Nombre Apellido", "after": "Nombre Apellido"},
                     {
                         "type": "changed",
                         "section": "ContactSep",
-                        "before": "mateo.rios@example.com | Bilbao, Spain",
-                        "after": "mateo.rios@example.com\nBilbao, Spain",
+                        "before": "nombre.apellido@example.com | Bilbao, Spain",
+                        "after": "nombre.apellido@example.com\nBilbao, Spain",
                         "reason": "Split contact items",
                         "fact_ids": ["F-02"],
                     },
@@ -2311,7 +2311,7 @@ class DiffTests(unittest.TestCase):
             )
 
             self.assertEqual(cv.diff(ws), [])
-            doc_es = (ws / "mateo_rios_cv_changes.html").read_text(encoding="utf-8")
+            doc_es = (ws / "nombre_apellido_cv_changes.html").read_text(encoding="utf-8")
             # Zero em dashes anywhere in the page's own labels (CV content also has none).
             self.assertNotIn("\u2014", doc_es)
             # 4 changed (DateChange, NumberChange, SignChange, HeadingInline), 3 format only (ContactSep, BulletOnly, WrapOnly),
@@ -2345,7 +2345,7 @@ class DiffTests(unittest.TestCase):
             cfg["chat_language"] = "en"
             _write_json(ws / "config.json", cfg)
             self.assertEqual(cv.diff(ws), [])
-            doc_en = (ws / "mateo_rios_cv_changes.html").read_text(encoding="utf-8")
+            doc_en = (ws / "nombre_apellido_cv_changes.html").read_text(encoding="utf-8")
             self.assertNotIn("\u2014", doc_en)
             self.assertIn('<div class="stat"><b>4</b><span>Changed</span></div>', doc_en)
             self.assertIn('<div class="stat"><b>3</b><span>Format only</span></div>', doc_en)
@@ -2359,8 +2359,8 @@ class DiffTests(unittest.TestCase):
             _write_json(ws / "config.json", cfg)
 
             orig_extra = (
-                "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at elena.morales@example.com, https://example.com/elena/v1,\n"
-                "Rewrote legacy C++ daemon in Rust and tuned C# worker from 40% to 50% (ops@example.com, https://example.com/elena/v1)\n"
+                "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at john.doe@example.com, https://example.com/sample/v1,\n"
+                "Rewrote legacy C++ daemon in Rust and tuned C# worker from 40% to 50% (ops@example.com, https://example.com/sample/v1)\n"
             )
             (ws / "original.md").write_text(
                 (ws / "original.md").read_text(encoding="utf-8") + orig_extra,
@@ -2371,18 +2371,18 @@ class DiffTests(unittest.TestCase):
                 [
                     {
                         "id": "F-301",
-                        "text": "Built core engines in TypeScript, C++, C#, Node.js cutting 50% at elena.morales@example.com and https://example.com/elena/v1",
+                        "text": "Built core engines in TypeScript, C++, C#, Node.js cutting 50% at john.doe@example.com and https://example.com/sample/v1",
                         "source": "cv",
                         "status": "confirmed",
-                        "quote": "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at elena.morales@example.com, https://example.com/elena/v1,",
+                        "quote": "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at john.doe@example.com, https://example.com/sample/v1,",
                         "role": "R-1",
                     },
                     {
                         "id": "F-302",
-                        "text": "Rewrote legacy C daemon in Go and tuned Node.js worker from 40% to 60% (platform@example.org, https://example.com/elena/v2)",
+                        "text": "Rewrote legacy C daemon in Go and tuned Node.js worker from 40% to 60% (platform@example.org, https://example.com/sample/v2)",
                         "source": "user",
                         "status": "confirmed",
-                        "quote": "pasamos de C++ a C y Go, de C# a Node.js, de 40% a 60%, platform@example.org y https://example.com/elena/v2",
+                        "quote": "pasamos de C++ a C y Go, de C# a Node.js, de 40% a 60%, platform@example.org y https://example.com/sample/v2",
                         "role": "R-1",
                     },
                 ]
@@ -2390,8 +2390,8 @@ class DiffTests(unittest.TestCase):
             _write_json(ws / "facts.json", facts)
 
             cv_data = _make_passing_cv(ws)
-            after_punct = "Built core engines in TypeScript · C++ · C# · Node.js cutting 50% at elena.morales@example.com and https://example.com/elena/v1"
-            after_whole = "Rewrote legacy C daemon in Go and tuned Node.js worker from 40% to 60% (platform@example.org, https://example.com/elena/v2)"
+            after_punct = "Built core engines in TypeScript · C++ · C# · Node.js cutting 50% at john.doe@example.com and https://example.com/sample/v1"
+            after_whole = "Rewrote legacy C daemon in Go and tuned Node.js worker from 40% to 60% (platform@example.org, https://example.com/sample/v2)"
             cv_data["experience"][0]["bullets"].extend(
                 [
                     {"text": after_punct, "fact_ids": ["F-301"]},
@@ -2406,7 +2406,7 @@ class DiffTests(unittest.TestCase):
                     {
                         "type": "changed",
                         "section": "PunctSplit",
-                        "before": "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at elena.morales@example.com, https://example.com/elena/v1,",
+                        "before": "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at john.doe@example.com, https://example.com/sample/v1,",
                         "after": after_punct,
                         "reason": "Added core qualifier and cleaned punctuation",
                         "fact_ids": ["F-301"],
@@ -2414,7 +2414,7 @@ class DiffTests(unittest.TestCase):
                     {
                         "type": "changed",
                         "section": "WholeTokens",
-                        "before": "Rewrote legacy C++ daemon in Rust and tuned C# worker from 40% to 50% (ops@example.com, https://example.com/elena/v1)",
+                        "before": "Rewrote legacy C++ daemon in Rust and tuned C# worker from 40% to 50% (ops@example.com, https://example.com/sample/v1)",
                         "after": after_whole,
                         "reason": "Updated languages, percentage, email and URL",
                         "fact_ids": ["F-302"],
@@ -2424,14 +2424,14 @@ class DiffTests(unittest.TestCase):
             _write_json(ws / "changes.json", changes)
 
             self.assertEqual(cv.diff(ws), [])
-            doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            doc = (ws / "john_doe_cv_changes.html").read_text(encoding="utf-8")
 
             punct_card = doc.split("<h2>PunctSplit</h2>", 1)[1].split("</section>", 1)[0]
             # Only added words 'core' and 'and' are highlighted; unchanged tokens next to removed commas are unmarked.
             self.assertNotIn("<del>", punct_card)
             self.assertIn("<ins>core</ins>", punct_card)
             self.assertIn("<ins>and</ins>", punct_card)
-            for token in ("TypeScript", "C++", "C#", "Node.js", "50%", "elena.morales@example.com", "https://example.com/elena/v1"):
+            for token in ("TypeScript", "C++", "C#", "Node.js", "50%", "john.doe@example.com", "https://example.com/sample/v1"):
                 self.assertNotIn(f"<ins>{token}", punct_card)
                 self.assertNotIn(f"<del>{token}", punct_card)
 
@@ -2446,8 +2446,8 @@ class DiffTests(unittest.TestCase):
             self.assertIn("<ins>60%</ins>", whole_card)
             self.assertIn("<del>ops@example.com</del>", whole_card)
             self.assertIn("<ins>platform@example.org</ins>", whole_card)
-            self.assertIn("<del>https://example.com/elena/v1</del>", whole_card)
-            self.assertIn("<ins>https://example.com/elena/v2</ins>", whole_card)
+            self.assertIn("<del>https://example.com/sample/v1</del>", whole_card)
+            self.assertIn("<ins>https://example.com/sample/v2</ins>", whole_card)
 
     def test_diff_user_quote_shows_gap_question_or_fact_text_never_bare_ok(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -2542,7 +2542,7 @@ class DiffTests(unittest.TestCase):
             _write_json(ws / "changes.json", changes)
 
             self.assertEqual(cv.diff(ws), [])
-            doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            doc = (ws / "john_doe_cv_changes.html").read_text(encoding="utf-8")
             self.assertNotIn("<blockquote>“ok”</blockquote>", doc)
 
             gap_card = doc.split("<h2>GapAnsweredOk</h2>", 1)[1].split("</section>", 1)[0]
@@ -2596,7 +2596,7 @@ class DiffTests(unittest.TestCase):
             ]
             _write_json(ws / "changes.json", good_changes)
             self.assertEqual(cv.diff(ws), [])
-            doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            doc = (ws / "john_doe_cv_changes.html").read_text(encoding="utf-8")
             # Only the 1 real education item is counted in Kept; only 'Expired Cloud Badge' (1) is counted in Removed.
             self.assertIn('<div class="stat"><b>1</b><span>Kept</span></div>', doc)
             self.assertIn('<div class="stat"><b>1</b><span>Removed</span></div>', doc)
@@ -2706,7 +2706,7 @@ class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
             self.assertEqual(cv.check(ws), [])
             self.assertEqual(cv.render(ws), [])
 
-            reader = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf"))
+            reader = pypdf.PdfReader(str(ws / "john_doe_cv.pdf"))
             self.assertEqual(len(reader.pages), 1)
             spans: list[tuple[float, str]] = []
             reader.pages[0].extract_text(
@@ -2751,7 +2751,7 @@ class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
             )
             _write_json(ws / "changes.json", changes)
             self.assertEqual(cv.diff(ws), [])
-            diff_doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            diff_doc = (ws / "john_doe_cv_changes.html").read_text(encoding="utf-8")
             self.assertIn("Career break — family caregiving", diff_doc)
             self.assertIn("2020 – 2021", diff_doc)
 
@@ -2789,7 +2789,7 @@ class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
             _write_json(ws / "cv.json", cv_data)
             self.assertEqual(cv.render(ws), [])
 
-            reader = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf"))
+            reader = pypdf.PdfReader(str(ws / "john_doe_cv.pdf"))
             self.assertEqual(len(reader.pages), 1)
             spans: list[tuple[float, str]] = []
             reader.pages[0].extract_text(
@@ -2907,8 +2907,8 @@ class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
             self.assertEqual(cv.render(ws), [])
             self.assertEqual(cv.diff(ws), [])
 
-            own_pdf = ws / "elena_morales_cv.pdf"
-            own_html = ws / "elena_morales_cv_changes.html"
+            own_pdf = ws / "john_doe_cv.pdf"
+            own_html = ws / "john_doe_cv_changes.html"
             self.assertEqual(pypdf.PdfReader(str(own_pdf)).metadata.creator, "cv-polish")
             self.assertIn('<meta name="generator" content="cv-polish">', own_html.read_text(encoding="utf-8"))
 
@@ -2925,9 +2925,9 @@ class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
             other_file = ws / "notes.txt"
             other_file.write_text("keep me\n", encoding="utf-8")
 
-            # Change name in cv.json and break validation -> old elena_morales_cv.pdf is removed, user files & own_html survive.
+            # Change name in cv.json and break validation -> old john_doe_cv.pdf is removed, user files & own_html survive.
             cv_data = json.loads((ws / "cv.json").read_text(encoding="utf-8"))
-            cv_data["name"] = {"text": "Ana Ruiz", "fact_ids": ["F-001"]}
+            cv_data["name"] = {"text": "Jane Doe", "fact_ids": ["F-001"]}
             _write_json(ws / "cv.json", cv_data)
 
             err_r = io.StringIO()
@@ -2944,15 +2944,15 @@ class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
             # Failed diff when cv.json is malformed removes own_html, while user's x_cv_changes.html and x_cv.pdf survive.
             _make_passing_cv(ws)
             self.assertEqual(cv.render(ws), [])
-            # Now replace elena_morales_cv.pdf with user's own PDF (same slug filename!) while keeping an older cv-polish PDF.
+            # Now replace john_doe_cv.pdf with user's own PDF (same slug filename!) while keeping an older cv-polish PDF.
             older_own_pdf = ws / "previous_name_cv.pdf"
-            older_own_pdf.write_bytes((ws / "elena_morales_cv.pdf").read_bytes())
-            (ws / "elena_morales_cv.pdf").write_bytes(user_pdf_bytes)
+            older_own_pdf.write_bytes((ws / "john_doe_cv.pdf").read_bytes())
+            (ws / "john_doe_cv.pdf").write_bytes(user_pdf_bytes)
             (ws / "cv.json").write_text("{malformed json\n", encoding="utf-8")
 
             self.assertTrue(cv.render(ws))
             self.assertFalse(older_own_pdf.exists())
-            self.assertEqual((ws / "elena_morales_cv.pdf").read_bytes(), user_pdf_bytes)
+            self.assertEqual((ws / "john_doe_cv.pdf").read_bytes(), user_pdf_bytes)
 
             self.assertTrue(cv.diff(ws))
             self.assertFalse(own_html.exists())
@@ -3120,7 +3120,7 @@ class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
                 cfg["cv_language"] = lang
                 _write_json(ws / "config.json", cfg)
                 self.assertEqual(cv.render(ws), [])
-                norm = " ".join((pypdf.PdfReader(str(ws / "elena_morales_cv.pdf")).pages[0].extract_text() or "").split())
+                norm = " ".join((pypdf.PdfReader(str(ws / "john_doe_cv.pdf")).pages[0].extract_text() or "").split())
                 cursor = 0
                 for token in (cert_h, "Certified Kubernetes Administrator (CKA)", pub_h, pub_text, lang_h):
                     idx = norm.find(token, cursor)
@@ -3187,11 +3187,11 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
                     },
                     {
                         "id": "F-504",
-                        "text": "Full name is Elena Morales",
+                        "text": "Full name is John Doe",
                         "source": "cv",
                         "file": "cv_2022.pdf",
                         "status": "confirmed",
-                        "quote": "Elena Morales",
+                        "quote": "John Doe",
                     },
                     {
                         "id": "F-505",
@@ -3250,7 +3250,7 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
 
             # Spanish chat_language -> "De tus archivos" with file name & quote, never "Información nueva de tus respuestas" in that card.
             self.assertEqual(cv.diff(ws), [])
-            doc_es = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            doc_es = (ws / "john_doe_cv_changes.html").read_text(encoding="utf-8")
             file_card = doc_es.split("<h2>FileOnlySection</h2>", 1)[1].split("</section>", 1)[0]
             self.assertIn("De tus archivos", file_card)
             self.assertIn("linkedin_&lt;script&gt;x()&lt;/script&gt;.csv", file_card)
@@ -3263,7 +3263,7 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
             cfg["chat_language"] = "en"
             _write_json(ws / "config.json", cfg)
             self.assertEqual(cv.diff(ws), [])
-            doc_en = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            doc_en = (ws / "john_doe_cv_changes.html").read_text(encoding="utf-8")
             file_card_en = doc_en.split("<h2>FileOnlySection</h2>", 1)[1].split("</section>", 1)[0]
             self.assertIn("From your files", file_card_en)
             self.assertIn("linkedin_&lt;script&gt;x()&lt;/script&gt;.csv", file_card_en)
@@ -3284,8 +3284,8 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
                 },
             )
             (ws / "original.md").write_text(
-                "Chloé Lefèvre\n"
-                "chloe.lefevre@example.com | Lyon, France\n"
+                "Prénom Nom\n"
+                "prenom.nom@example.com | Lyon, France\n"
                 "Architecte Plateforme — Élan Cloud (2021 - 2025)\n"
                 "Gestion d'une infrastructure critique.\n"
                 "Python, Kubernetes\n"
@@ -3297,17 +3297,17 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
                 [
                     {
                         "id": "F-001",
-                        "text": "Nom complet : Chloé Lefèvre",
+                        "text": "Nom complet : Prénom Nom",
                         "source": "cv",
                         "status": "confirmed",
-                        "quote": "Chloé Lefèvre",
+                        "quote": "Prénom Nom",
                     },
                     {
                         "id": "F-002",
-                        "text": "Contact : chloe.lefevre@example.com, Lyon, France",
+                        "text": "Contact : prenom.nom@example.com, Lyon, France",
                         "source": "cv",
                         "status": "confirmed",
-                        "quote": "chloe.lefevre@example.com | Lyon, France",
+                        "quote": "prenom.nom@example.com | Lyon, France",
                         "topics": ["contact"],
                     },
                     {
@@ -3411,9 +3411,9 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
             )
 
             cv_data: dict[str, object] = {
-                "name": {"text": "Chloé Lefèvre", "fact_ids": ["F-001"]},
+                "name": {"text": "Prénom Nom", "fact_ids": ["F-001"]},
                 "contact": [
-                    {"text": "chloe.lefevre@example.com", "fact_ids": ["F-002"]},
+                    {"text": "prenom.nom@example.com", "fact_ids": ["F-002"]},
                     {"text": "Lyon, France", "fact_ids": ["F-002"]},
                 ],
                 "headline": {"text": "Architecte Plateforme", "fact_ids": ["F-004"]},
@@ -3453,13 +3453,13 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
             self.assertEqual(cv.check(ws), [])
             self.assertEqual(cv.render(ws), [])
 
-            out_pdf = ws / "chloe_lefevre_cv.pdf"
+            out_pdf = ws / "prenom_nom_cv.pdf"
             self.assertTrue(out_pdf.is_file())
             reader = pypdf.PdfReader(str(out_pdf))
             self.assertEqual(len(reader.pages), 1)
             norm = " ".join((reader.pages[0].extract_text() or "").split())
             expected_tokens = (
-                "Chloé Lefèvre",
+                "Prénom Nom",
                 "RÉSUMÉ",
                 "IMPACT CLÉ",
                 "EXPÉRIENCE",
@@ -3535,7 +3535,7 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
             refused_items = [
                 ("bullet", "12 rue des Lilas, 75011 Paris", "street address"),
                 ("contact", "12 RUE DES LILAS, 75011 PARIS", "street address"),
-                ("location", "8 avenue Victor Hugo, Lyon", "street address"),
+                ("location", "8 avenue Centrale, Lyon", "street address"),
                 ("bullet", "4 bis impasse des Roses", "street address"),
                 ("bullet", "5 boulevard des Érables, Lille", "street address"),
                 ("bullet", "3 place de la Gare, Nantes", "street address"),
@@ -3614,15 +3614,15 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
             ] + [
                 {
                     "id": "F-950",
-                    "text": "Email marie.moreau@example.com",
+                    "text": "Email sainte.marie@example.com",
                     "source": "user",
                     "status": "confirmed",
-                    "quote": "marie.moreau@example.com",
+                    "quote": "sainte.marie@example.com",
                 }
             ]
             _write_json(ws / "facts.json", facts)
             cv_ok = _make_passing_cv(ws)
-            cv_ok["contact"].append({"text": "marie.moreau@example.com", "fact_ids": ["F-950"]})
+            cv_ok["contact"].append({"text": "sainte.marie@example.com", "fact_ids": ["F-950"]})
             cv_ok["experience"][0]["bullets"].extend(
                 {"text": b, "fact_ids": [f"F-{910 + i}"]} for i, b in enumerate(valid_bullets)
             )
@@ -3736,7 +3736,7 @@ class ModuleReviewFindingsTests(unittest.TestCase):
                 }
                 disp, counted = cv._classify_change(entry)
                 self.assertEqual((disp, counted), ("changed", True))
-                page = cv._build_diff_html("Claire Martin", "en", [entry], {})
+                page = cv._build_diff_html("Jane Doe", "en", [entry], {})
                 self.assertIn('<span class="badge">Changed</span>', page)
                 self.assertIn(expected_del, page)
 
@@ -3815,11 +3815,11 @@ class ModuleReviewFindingsTests(unittest.TestCase):
             return probs
 
         refused_anywhere = [
-            ("12 bd Voltaire", "street address"),
-            ("12, bd. Haussmann", "street address"),
-            ("12 BD VOLTAIRE", "street address"),
+            ("12 bd Central", "street address"),
+            ("12, bd. Principal", "street address"),
+            ("12 BD CENTRAL", "street address"),
             ("12, av. des Lilas 69003 Lyon", "street address"),
-            ("8 Av. Victor Hugo", "street address"),
+            ("8 Av. Centrale", "street address"),
             ("15 av. des pins", "street address"),
             ("Né à Lyon le 3 mai 1980", "date of birth"),
             ("Née à Marseille, 12/04/1985", "date of birth"),
@@ -3887,7 +3887,7 @@ class ModuleReviewFindingsTests(unittest.TestCase):
             "Married 2 datasets into one",
             "Single, unified control plane for 6 teams",
             "Separated, isolated staging clusters",
-            "Marie Moreau",
+            "Sainte Marie",
             "Built SS 7 signalling",
             "Resolved no SS regressions across 4 releases",
             "Led 12 BD managers across EMEA",
@@ -3908,8 +3908,8 @@ class SecondReviewFindingsTests(unittest.TestCase):
             _make_passing_cv(ws)
             _make_passing_changes(ws)
 
-            out_pdf = ws / "elena_morales_cv.pdf"
-            out_html = ws / "elena_morales_cv_changes.html"
+            out_pdf = ws / "john_doe_cv.pdf"
+            out_html = ws / "john_doe_cv_changes.html"
             user_pdf = b"%PDF-1.4 my own original"
             user_html = "<!DOCTYPE html><html><head><title>Notes</title></head><body>My own file</body></html>\n"
             out_pdf.write_bytes(user_pdf)
@@ -3920,7 +3920,7 @@ class SecondReviewFindingsTests(unittest.TestCase):
             with contextlib.redirect_stderr(err_r):
                 rc_r = cv.main(["render", str(ws)])
             self.assertEqual(rc_r, 1)
-            self.assertIn("elena_morales_cv.pdf", err_r.getvalue())
+            self.assertIn("john_doe_cv.pdf", err_r.getvalue())
             self.assertIn("move or rename", err_r.getvalue().lower())
             self.assertEqual(out_pdf.read_bytes(), user_pdf)
             self.assertEqual(sorted(p.name for p in ws.iterdir()), before_files)
@@ -3929,7 +3929,7 @@ class SecondReviewFindingsTests(unittest.TestCase):
             with contextlib.redirect_stderr(err_d):
                 rc_d = cv.main(["diff", str(ws)])
             self.assertEqual(rc_d, 1)
-            self.assertIn("elena_morales_cv_changes.html", err_d.getvalue())
+            self.assertIn("john_doe_cv_changes.html", err_d.getvalue())
             self.assertIn("move or rename", err_d.getvalue().lower())
             self.assertEqual(out_html.read_text(encoding="utf-8"), user_html)
             self.assertEqual(sorted(p.name for p in ws.iterdir()), before_files)
@@ -3974,8 +3974,8 @@ class SecondReviewFindingsTests(unittest.TestCase):
             "12 route de Lyon",
             "Route de Genève 12",
             "Rue de la Gare, 12",
-            "12 bld Voltaire",
-            "12 bd haussmann",
+            "12 bld Central",
+            "12 bd principal",
             "Grand-Rue 4",
             "12 faubourg Saint-Antoine",
         ):
