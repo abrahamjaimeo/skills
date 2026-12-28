@@ -13,8 +13,8 @@ The page has two readers: software that parses and searches it, and a person who
 3. **Summary, 2 to 3 lines maximum.** Value proposition with proof in it: what problem this person solves and for whom, core expertise, strongest proven result, differentiator. Position, do not write a biography. No objective statement.
 4. **Selected impact (optional), 2 to 3 lines.** Only when the best results would otherwise be buried.
 5. **Experience, newest first.** Current or most relevant roles 3 to 5 bullets, older ones 1 to 3. When an employer is not widely known, add a few words on what it does, its size or sector, and what the person was hired to do.
-6. **Skills.** About 6 to 10 concrete tools, methods and competencies the market searches for, visible in 5 seconds. No bars, stars or percentages.
-7. **Education, certifications, languages.** No graduation dates.
+6. **Skills.** About 6 to 10 concrete tools, methods and competencies the market searches for, visible in 5 seconds. With more than about 6, group them in up to 3 lines, each with a short label ("Platform and cloud: AWS, Docker"). A label only organises: it never claims a level ("Expert in"). No bars, stars or percentages.
+7. **Education, certifications, languages.** Compact: one line per degree, all languages on one line. No graduation dates. Leave the space saved to separate the jobs.
 
 ## Bullets
 - One achievement each, one line, two at most. Reads like a headline, not a task.
@@ -38,6 +38,7 @@ The page has two readers: software that parses and searches it, and a person who
 - Show judgment: decisions made, problems seen before, trade-offs owned.
 
 ## Passing the filters
+- `render` sets the look: bold name, role titles and employers (joined by a comma), more space between jobs than between bullets, black text, no strong colour.
 - Single column, real selectable text, standard section names, standard fonts, simple bullets. No tables, columns, text boxes, icons, images, charts, or contact data in a header or footer.
 - Use the terms the target market uses for this role, only where true, inside real achievements. No stuffing, no hidden text.
 - Dates in one consistent format (year-only only if the user picked it knowingly, and stated in the diff).

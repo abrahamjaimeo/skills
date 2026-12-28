@@ -1487,6 +1487,30 @@ class RenderTests(unittest.TestCase):
             if cv._select_fonts("Elena", [])[0] != "Helvetica":
                 self.assertFalse([f for f in fonts_by_text.values() if "Helvetica" in f])
 
+    def test_skill_groups_take_a_line_each_and_flat_skills_and_languages_are_joined(self) -> None:
+        import pypdf
+
+        def lines(skills: list[str]) -> list[str]:
+            with tempfile.TemporaryDirectory() as tmp:
+                ws = Path(tmp)
+                _make_passing_gate(ws)
+                _make_passing_cv(ws)
+                data = json.loads((ws / "cv.json").read_text(encoding="utf-8"))
+                data["skills"] = [{"text": t, "fact_ids": ["F-006"]} for t in skills]
+                data["languages"] = [{"text": t, "fact_ids": ["F-006"]} for t in ("English: native", "Spanish: fluent")]
+                _write_json(ws / "cv.json", data)
+                self.assertEqual(cv.render(ws), [])
+                pages = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf")).pages
+                self.assertEqual(len(pages), 1)
+                return [" ".join(ln.split()) for ln in pages[0].extract_text().splitlines()]
+
+        grouped = lines(["Code: Python", "Platform and cloud: Kubernetes, Terraform"])
+        self.assertIn("Code: Python", grouped)
+        self.assertIn("Platform and cloud: Kubernetes, Terraform", grouped)
+        self.assertIn("English: native \u00b7 Spanish: fluent", grouped)
+        long_skill = "Design of internal platforms for many product teams"
+        self.assertTrue(any(ln.startswith(f"{long_skill} \u00b7 Python") for ln in lines([long_skill, "Python"])))
+
     def test_warns_when_no_embeddable_bold_font_exists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)

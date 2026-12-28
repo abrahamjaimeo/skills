@@ -1463,7 +1463,7 @@ def _build_flowables(cv_data: dict[str, object], headings: dict[str, str], reg_f
         if isinstance(entries, list) and entries:
             _add_sec(key)
             texts = [str(it["text"]) for it in entries]  # type: ignore[index]
-            if key in ("skills", "languages") and len(texts) > 1 and all(len(t) <= 48 and ":" not in t for t in texts):
+            if key == "languages" or (key == "skills" and not any(":" in t for t in texts)):
                 flow.append(Paragraph("  ·  ".join(_esc(t) for t in texts), body_st))
             else:
                 for t in texts:

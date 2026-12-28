@@ -78,6 +78,7 @@ An **item** is `{"text": "...", "fact_ids": ["F-001"]}`.
 ```
 
 - Optional: `impact`, `location`, `earlier_career`, `certifications`, `languages`. `education` may be left out only when its gap was declined. No other keys are accepted.
+- `skills`: one item per skill prints joined on wrapped lines. To group them, write up to 3 items as `Label: skill, skill`, each citing the facts of all its skills; each prints on its own line. Do not mix both forms. `languages` always print on one line.
 - Every item cites at least one fact, and every cited fact is `confirmed`.
 - Every number in an item appears in a fact it cites. `1,200,000`, `1.200.000`, `$1.2M` and `1.2 million` are the same number; so are `30%` and `30 %`.
 - When a cited fact has `"approximate": true`, an item stating its number must carry an approximation marker (`about`, `around`, `approximately`, `~`, `aprox.`, `cerca de`, `alrededor de`).
