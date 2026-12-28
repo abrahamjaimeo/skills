@@ -37,7 +37,7 @@ GAP_ONLY_TOPICS = ("employment_gaps", "contradictions")
 PER_ROLE_TOPICS = ("role_identity", "role_results")
 
 CONFIG_KEYS = {"paper", "cv_language", "chat_language", "readback_quote"}
-FACT_KEYS = {"id", "text", "source", "status", "quote", "topics", "role"}
+FACT_KEYS = {"id", "text", "source", "status", "quote", "topics", "role", "approximate"}
 GAP_KEYS = {"id", "topic", "role", "question", "severity", "status", "answer", "fact_ids"}
 CV_SINGLE_ITEM_KEYS = ("name", "headline", "summary")
 CV_OPTIONAL_SINGLE_ITEM_KEYS = ("earlier_career",)
@@ -56,6 +56,73 @@ ITEM_KEYS = {"text", "fact_ids"}
 PHOTO_KEY_WORDS = ("photo", "image", "img", "avatar", "picture", "headshot", "portrait", "thumbnail")
 ADDRESS_KEY_WORDS = ("address", "street", "postal", "mailing")
 YEAR_KEY_WORDS = ("year", "graduation", "dates")
+DOB_KEY_TOKENS = {"dob", "birth", "born", "birthday", "nacimiento"}
+DOB_KEY_PHRASES = ("date of birth", "birth date", "fecha de nacimiento")
+MARITAL_KEY_TOKENS = {"marital", "married", "casado", "casada", "soltero", "soltera"}
+MARITAL_KEY_PHRASES = ("marital status", "civil status", "estado civil")
+NATIONAL_ID_KEY_TOKENS = {
+    "ssn",
+    "dni",
+    "curp",
+    "rfc",
+    "nie",
+    "nif",
+    "nss",
+    "passport",
+    "pasaporte",
+    "cedula",
+    "cédula",
+}
+NATIONAL_ID_KEY_PHRASES = ("national id", "social security", "seguridad social", "documento identidad")
+
+DOB_TEXT_RE = re.compile(
+    r"\bdate\s+of\s+birth\b"
+    r"|\bbirth\s*date\b"
+    r"|\bfecha\s+de\s+nacimiento\b"
+    r"|\b(?:birthday|nacimiento)\s*:"
+    r"|\bd\.?o\.?b\.?(?=\W|$)"
+    r"|\bborn\s*(?:[:]|(?:on|in)?\s*(?:(?:19|20)\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
+    r"|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|"
+    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b))"
+    r"|\bnacid[oa]\s*(?:[:]|(?:en|el)?\s*(?:(?:19|20)\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
+    r"|\d{1,2}\s+de\s+(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|"
+    r"jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)\b))",
+    re.IGNORECASE,
+)
+
+MARITAL_TEXT_RE = re.compile(
+    r"\b(?:marital\s+status|civil\s+status|estado\s+civil)\b"
+    r"|\b(?:married|casad[oa]|solter[oa]|divorciad[oa]|viud[oa])\s*:",
+    re.IGNORECASE,
+)
+
+CONTACT_MARITAL_RE = re.compile(
+    r"^\s*(?:married|single|divorced|widowed|separated|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|separad[oa])"
+    r"(?:\s*[.,;:!|/-].*)?\s*$",
+    re.IGNORECASE,
+)
+
+NATIONAL_ID_TEXT_RE = re.compile(
+    r"\b(?:ssn|dni|curp|nie|nif|nss)\b"
+    r"|\brfc\s*(?:[:=#]|(?:n\.?[oº°](?:\.|\b)|n[uú]m(?:ero)?\.?\b)|[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{2,3}\b|\d{6,}\b)"
+    r"|\b(?:national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social|"
+    r"c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?|documento\s+(?:nacional\s+)?de\s+identidad)\b"
+    r"|\b(?:passport|pasaporte)\s*(?:[:=#]|(?:no(?:\.|\b)|n\.?[º°]\.?|num(?:ber)?\.?|n[uú]mero|id\b)|"
+    r"(?=[A-Z0-9]*\d)[A-Z0-9-]{5,}\b)"
+    r"|\b(?:n[uú]mero|n\.?[oº°]\.?)\s+de\s+pasaporte\b",
+    re.IGNORECASE,
+)
+
+APPROX_MARKER_PREFIX_RE = re.compile(
+    r"(?:"
+    r"(?:^|(?<!\w))~"
+    r"|\b(?:about|around|approximately|aproximadamente|cerca\s+de|alrededor\s+de|unos|unas)\b"
+    r"|\b(?:approx|aprox)(?:\.|(?=\s))"
+    r")"
+    r"(?:\s+(?:a|un)\b)?"
+    r"\s*$",
+    re.IGNORECASE,
+)
 
 PHOTO_TEXT_RE = re.compile(
     r"!\[[^\]]*\]\([^)]+\)"
@@ -267,8 +334,8 @@ def _parse_decimal(num_str: str, has_mult_or_pct: bool) -> Decimal | None:
         return None
 
 
-def _extract_numbers(text: str) -> list[tuple[str, Decimal]]:
-    results: list[tuple[str, Decimal]] = []
+def _iter_numbers(text: str) -> list[tuple[re.Match[str], str, Decimal]]:
+    results: list[tuple[re.Match[str], str, Decimal]] = []
     for match in NUMBER_RE.finditer(text):
         num_str = match.group("num")
         mult_raw = match.group("attached_mult") or match.group("word_mult")
@@ -279,8 +346,12 @@ def _extract_numbers(text: str) -> list[tuple[str, Decimal]]:
         if mult_raw:
             mult_key = " ".join(mult_raw.casefold().split())
             base = base * MULTIPLIERS[mult_key]
-        results.append((match.group(0).strip(), base))
+        results.append((match, match.group(0).strip(), base))
     return results
+
+
+def _extract_numbers(text: str) -> list[tuple[str, Decimal]]:
+    return [(raw, val) for _, raw, val in _iter_numbers(text)]
 
 
 def _extract_contact_digits(text: str) -> list[tuple[str, str]]:
@@ -393,6 +464,10 @@ def _check_fact_entry(
                 if topic in PER_ROLE_TOPICS and not _is_nonempty_str(role):
                     _add(problems, fid, f"topic '{topic}' is per-role; set 'role' on this fact")
 
+    approx = entry.get("approximate")
+    if approx is not None and not isinstance(approx, bool):
+        _add(problems, fid, "'approximate' must be a boolean (true or false); fix or omit 'approximate'")
+
     if _is_nonempty_str(text) and _is_nonempty_str(quote):
         _warn_fact_numbers(fid, str(text), str(quote), "contact" in valid_topics)
 
@@ -402,6 +477,7 @@ def _check_fact_entry(
         "status": status if isinstance(status, str) and status in VALID_FACT_STATUSES else None,
         "topics": valid_topics,
         "role": str(role) if _is_nonempty_str(role) else None,
+        "approximate": approx is True,
     }
 
 
@@ -438,6 +514,7 @@ def _check_gap_entry(
     entry: object,
     index: int,
     seen_ids: set[str],
+    facts_by_id: dict[str, dict[str, object]] | None,
     problems: list[str],
 ) -> dict[str, object] | None:
     fallback_id = f"gaps.json[{index}]"
@@ -503,6 +580,10 @@ def _check_gap_entry(
     if fact_ids is not None:
         if not isinstance(fact_ids, list) or not all(_is_nonempty_str(f) for f in fact_ids):
             _add(problems, gid, "'fact_ids' must be a list of non-empty fact id strings; fix 'fact_ids'")
+        elif facts_by_id is not None:
+            for fid in fact_ids:
+                if fid not in facts_by_id:
+                    _add(problems, gid, f"cites unknown fact '{fid}'; add '{fid}' to facts.json or fix 'fact_ids'")
 
     return {
         "id": gid,
@@ -514,7 +595,11 @@ def _check_gap_entry(
     }
 
 
-def _check_gaps(ws: Path, problems: list[str]) -> tuple[list[dict[str, object]] | None, bool]:
+def _check_gaps(
+    ws: Path,
+    facts_by_id: dict[str, dict[str, object]] | None,
+    problems: list[str],
+) -> tuple[list[dict[str, object]] | None, bool]:
     ok, data = _read_json(ws / "gaps.json", "gaps.json", problems)
     if not ok:
         return None, False
@@ -529,7 +614,7 @@ def _check_gaps(ws: Path, problems: list[str]) -> tuple[list[dict[str, object]] 
     parsed: list[dict[str, object]] = []
     education_declined = False
     for idx, entry in enumerate(data):
-        item = _check_gap_entry(entry, idx, seen_ids, problems)
+        item = _check_gap_entry(entry, idx, seen_ids, facts_by_id, problems)
         if item is not None:
             parsed.append(item)
             if item["topic"] == "education" and item["status"] == "declined":
@@ -648,16 +733,38 @@ def _has_street_address(text: str) -> bool:
     )
 
 
+def _key_tokens(key: str) -> tuple[str, set[str]]:
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", key)
+    normalized = " ".join(re.split(r"[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+", spaced.casefold())).strip()
+    return normalized, set(normalized.split())
+
+
 def _report_unexpected_cv_key(loc: str, key: str, problems: list[str], in_education: bool = False) -> None:
     low = key.casefold()
+    norm, tokens = _key_tokens(key)
     if any(word in low for word in PHOTO_KEY_WORDS):
         _add(problems, loc, f"photo or image field '{key}' is refused; remove '{key}'")
     elif any(word in low for word in ADDRESS_KEY_WORDS):
         _add(problems, loc, f"street address field '{key}' is refused; remove '{key}'")
     elif in_education and any(word in low for word in YEAR_KEY_WORDS):
         _add(problems, loc, f"year field '{key}' in education is refused; remove '{key}'")
+    elif (tokens & DOB_KEY_TOKENS) or any(phrase in norm for phrase in DOB_KEY_PHRASES):
+        _add(problems, loc, f"date of birth field '{key}' is refused; remove '{key}'")
+    elif (tokens & MARITAL_KEY_TOKENS) or any(phrase in norm for phrase in MARITAL_KEY_PHRASES):
+        _add(problems, loc, f"marital status field '{key}' is refused; remove '{key}'")
+    elif (tokens & NATIONAL_ID_KEY_TOKENS) or any(phrase in norm for phrase in NATIONAL_ID_KEY_PHRASES):
+        _add(problems, loc, f"national ID field '{key}' is refused; remove '{key}'")
     else:
         _add(problems, loc, f"unexpected key '{key}' is not accepted; remove '{key}'")
+
+
+def _check_personal_data_text(text_str: str, loc: str, is_contact: bool, problems: list[str]) -> None:
+    if DOB_TEXT_RE.search(text_str):
+        _add(problems, loc, "date of birth in CV item is refused; remove personal birth data")
+    if MARITAL_TEXT_RE.search(text_str) or (is_contact and CONTACT_MARITAL_RE.match(text_str)):
+        _add(problems, loc, "marital status in CV item is refused; remove personal marital status")
+    if NATIONAL_ID_TEXT_RE.search(text_str) or (is_contact and re.search(r"\brfc\b", text_str, re.IGNORECASE)):
+        _add(problems, loc, "national ID in CV item is refused; remove personal identification numbers")
 
 
 def _check_cv_item(
@@ -699,6 +806,7 @@ def _check_cv_item(
                     loc,
                     f"year '{year_match.group(0)}' in education is refused; remove any graduation or attendance year",
                 )
+        _check_personal_data_text(text_str, loc, is_contact, problems)
 
     fact_ids = item.get("fact_ids")
     if not isinstance(fact_ids, list) or not fact_ids:
@@ -712,6 +820,8 @@ def _check_cv_item(
         return
 
     cited_texts: list[str] = []
+    exact_nums: set[Decimal] = set()
+    approx_nums: set[Decimal] = set()
     for fid in fact_ids:
         fact = facts_by_id.get(fid)
         if fact is None:
@@ -724,6 +834,11 @@ def _check_cv_item(
         ftext = fact.get("text")
         if isinstance(ftext, str):
             cited_texts.append(ftext)
+            fnums = {val for _, val in _extract_numbers(ftext)}
+            if fact.get("approximate"):
+                approx_nums |= fnums
+            else:
+                exact_nums |= fnums
 
     if text_str is None or not cited_texts:
         return
@@ -747,16 +862,28 @@ def _check_cv_item(
                     f"contact number '{raw}' does not match digits in cited facts {fact_ids}; use confirmed contact digits",
                 )
     else:
-        cited_nums = {val for ftext in cited_texts for _, val in _extract_numbers(ftext)}
+        cited_nums = exact_nums | approx_nums
+        approx_only_nums = approx_nums - exact_nums
         seen_nums: set[Decimal] = set()
-        for raw, val in _extract_numbers(text_str):
-            if val not in cited_nums and val not in seen_nums:
-                seen_nums.add(val)
-                _add(
-                    problems,
-                    loc,
-                    f"number '{raw}' does not appear in cited facts {fact_ids}; cite the fact holding '{raw}' or remove the unverified number",
-                )
+        seen_unmarked_approx: set[Decimal] = set()
+        for match, raw, val in _iter_numbers(text_str):
+            if val not in cited_nums:
+                if val not in seen_nums:
+                    seen_nums.add(val)
+                    _add(
+                        problems,
+                        loc,
+                        f"number '{raw}' does not appear in cited facts {fact_ids}; cite the fact holding '{raw}' or remove the unverified number",
+                    )
+            elif val in approx_only_nums:
+                prefix = text_str[: match.start()]
+                if not APPROX_MARKER_PREFIX_RE.search(prefix) and val not in seen_unmarked_approx:
+                    seen_unmarked_approx.add(val)
+                    _add(
+                        problems,
+                        loc,
+                        f"number '{raw}' comes from an approximate fact {fact_ids} and needs an approximation marker right before it",
+                    )
 
 
 def _check_cv_item_list(
@@ -940,8 +1067,10 @@ def check(ws: str | os.PathLike[str]) -> list[str]:
 
     _check_config(ws_path, problems)
     original_text = _read_text(ws_path / "original.md", "original.md", problems)
+    if original_text is not None and not original_text.strip():
+        _add(problems, "original.md", "original.md is empty; paste the original CV text before running check")
     facts, facts_by_id = _check_facts(ws_path, original_text, problems)
-    gaps, education_declined = _check_gaps(ws_path, problems)
+    gaps, education_declined = _check_gaps(ws_path, facts_by_id, problems)
 
     cv_path = ws_path / "cv.json"
     has_cv = os.path.lexists(cv_path)

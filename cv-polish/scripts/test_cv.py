@@ -772,5 +772,220 @@ class MalformedJsonAndWrongTypeTests(unittest.TestCase):
             self.assertGreaterEqual(len(lines), 10)
 
 
+class EmptyOriginalAndUnknownGapFactTests(unittest.TestCase):
+    def test_empty_or_blank_original_md_fails_and_nonempty_passes(self) -> None:
+        for content in ("", "   \n\t\n  "):
+            with self.subTest(content=repr(content)), tempfile.TemporaryDirectory() as tmp:
+                ws = Path(tmp)
+                _make_passing_gate(ws)
+                # Switch all facts to source='user' so quote matching doesn't mask the empty original.md error.
+                facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+                for f in facts:
+                    f["source"] = "user"
+                _write_json(ws / "facts.json", facts)
+                (ws / "original.md").write_text(content, encoding="utf-8")
+                problems = cv.check(ws)
+                self.assertTrue(any("original.md" in p and "empty" in p for p in problems), problems)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            self.assertEqual(cv.check(ws), [])
+
+    def test_gap_citing_unknown_fact_fails_and_known_fact_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            gaps = json.loads((ws / "gaps.json").read_text(encoding="utf-8"))
+            gaps[0]["fact_ids"] = ["F-999"]
+            _write_json(ws / "gaps.json", gaps)
+            problems = cv.check(ws)
+            self.assertTrue(any("G-001" in p and "F-999" in p for p in problems), problems)
+
+            gaps[0]["fact_ids"] = ["F-004"]
+            _write_json(ws / "gaps.json", gaps)
+            self.assertEqual(cv.check(ws), [])
+
+
+class ApproximateNumberTests(unittest.TestCase):
+    def test_invalid_approximate_type_in_facts_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts[4]["approximate"] = "yes"
+            _write_json(ws / "facts.json", facts)
+            problems = cv.check(ws)
+            self.assertTrue(any("F-005" in p and "approximate" in p for p in problems), problems)
+
+    def test_approximate_markers_pass_and_unmarked_or_distant_marker_fails(self) -> None:
+        markers = [
+            "Managed about $1.2M budget and cut latency by About a 30%.",
+            "Managed around $1.2M budget and cut latency by around 30%.",
+            "Managed approximately $1.2M budget and cut latency by APPROXIMATELY 30%.",
+            "Managed approx. $1.2M budget and cut latency by approx. 30%.",
+            "Managed ~$1.2M budget and cut latency by ~ 30%.",
+            "Gestionó aprox. $1.2M y bajó latencia aproximadamente 30%.",
+            "Gestionó cerca de $1.2M y bajó latencia cerca de un 30%.",
+            "Gestionó alrededor de 1.200.000 y bajó latencia unos 30%.",
+            "Gestionó unas 12 regiones y bajó latencia unas 30%.",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-030",
+                    "text": "Managed ~$1.2M budget across 12 regions and cut latency by ~30%",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "aproximadamente 1.2M en 12 regiones y 30%",
+                    "approximate": True,
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+
+            for bullet_text in markers:
+                with self.subTest(bullet=bullet_text):
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": bullet_text, "fact_ids": ["F-030"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    self.assertEqual(cv.check(ws), [])
+
+            # Unmarked approximate figure fails.
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].append(
+                {"text": "Managed $1.2M budget across ~12 regions.", "fact_ids": ["F-030"]}
+            )
+            _write_json(ws / "cv.json", cv_data)
+            problems = cv.check(ws)
+            self.assertTrue(any("$1.2M" in p and "approximate" in p for p in problems), problems)
+
+            # Marker elsewhere in sentence (not right before the approximate number) fails.
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].append(
+                {"text": "About 12 regions ran on $1.2M budget.", "fact_ids": ["F-030"]}
+            )
+            _write_json(ws / "cv.json", cv_data)
+            problems = cv.check(ws)
+            self.assertTrue(any("$1.2M" in p and "approximate" in p for p in problems), problems)
+
+    def test_exact_number_beside_approximate_number_needs_no_marker(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-031",
+                    "text": "Reduced error rate by about 45% across 12 engineers",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "bajamos errores alrededor de 45% con 12 ingenieros",
+                    "approximate": True,
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+            cv_data = _make_passing_cv(ws)
+            # 12 is also in cited exact fact F-005, so 12 needs no marker while 45% does.
+            cv_data["experience"][0]["bullets"].append(
+                {
+                    "text": "Led 12 engineers to cut errors by about 45%.",
+                    "fact_ids": ["F-005", "F-031"],
+                }
+            )
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+
+
+class PersonalDataRefusalTests(unittest.TestCase):
+    def test_personal_data_keys_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cv_data = _make_passing_cv(ws)
+            cv_data["date_of_birth"] = {"text": "1975-01-01", "fact_ids": ["F-001"]}
+            cv_data["estado_civil"] = {"text": "Casado", "fact_ids": ["F-001"]}
+            cv_data["experience"][0]["passport_no"] = {"text": "AB123456", "fact_ids": ["F-004"]}
+            cv_data["summary"]["dni"] = "12345678A"
+            _write_json(ws / "cv.json", cv_data)
+            problems = cv.check(ws)
+            self.assertTrue(any("date of birth" in p.lower() and "date_of_birth" in p for p in problems), problems)
+            self.assertTrue(any("marital status" in p.lower() and "estado_civil" in p for p in problems), problems)
+            self.assertTrue(any("national id" in p.lower() and "passport_no" in p for p in problems), problems)
+            self.assertTrue(any("national id" in p.lower() and "dni" in p for p in problems), problems)
+
+    def test_personal_data_labels_refused_in_english_and_spanish(self) -> None:
+        bad_texts = [
+            ("summary", "Date of birth: 1975-04-12"),
+            ("summary", "DOB 1975-04-12"),
+            ("summary", "Born 1975"),
+            ("summary", "Fecha de nacimiento: 12/04/1975"),
+            ("summary", "Nacido en 1975"),
+            ("summary", "Marital status: Married"),
+            ("summary", "Estado civil: Soltera"),
+            ("contact", "Married"),
+            ("summary", "SSN: 123-45-6789"),
+            ("summary", "DNI: 12345678A"),
+            ("summary", "CURP: ABCD750412HDFRRR01"),
+            ("summary", "RFC: ABCD750412123"),
+            ("summary", "NIE: X1234567L"),
+            ("summary", "Passport no. AB123456"),
+        ]
+        for target, text in bad_texts:
+            with self.subTest(target=target, text=text), tempfile.TemporaryDirectory() as tmp:
+                ws = Path(tmp)
+                _make_passing_gate(ws)
+                facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+                facts.append(
+                    {
+                        "id": "F-041",
+                        "text": text,
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": text,
+                    }
+                )
+                _write_json(ws / "facts.json", facts)
+                cv_data = _make_passing_cv(ws)
+                if target == "contact":
+                    cv_data["contact"].append({"text": text, "fact_ids": ["F-041"]})
+                else:
+                    cv_data["summary"] = {"text": text, "fact_ids": ["F-041"]}
+                _write_json(ws / "cv.json", cv_data)
+                problems = cv.check(ws)
+                self.assertTrue(problems, f"expected refusal for {target}: {text}")
+
+    def test_ordinary_bullets_do_not_trigger_false_alarms(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-042",
+                    "text": "Launched the passport renewal service and married two data platforms; authored RFCs",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "servicio de renovación de pasaportes, integré plataformas y escribí RFCs",
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].extend(
+                [
+                    {"text": "Launched the passport renewal service", "fact_ids": ["F-042"]},
+                    {"text": "Married two data platforms", "fact_ids": ["F-042"]},
+                    {"text": "Authored architecture RFCs for platform services", "fact_ids": ["F-042"]},
+                ]
+            )
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+
+
 if __name__ == "__main__":
     unittest.main()
