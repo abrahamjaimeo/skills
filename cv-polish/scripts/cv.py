@@ -2098,7 +2098,8 @@ def _build_diff_html(
                 out.append(
                     f'<div class="meta"><b>{_esc(L["user_source"])}:</b>'
                     + "".join(
-                        f'<blockquote><b>{_esc(ctx)}{"" if ctx.endswith(("?", ":")) else ":"}</b> “{_esc(q)}”</blockquote>'
+                        (f'<blockquote><b>{_esc(ctx)}{"" if ctx.endswith(("?", ":")) else ":"}</b> “{_esc(q)}”</blockquote>'
+                         if ctx.casefold() != q.strip().casefold() else f"<blockquote>“{_esc(q)}”</blockquote>")
                         for ctx, q in user_quotes
                     )
                     + "</div>"

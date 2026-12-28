@@ -1567,6 +1567,16 @@ class RenderTests(unittest.TestCase):
                 self.assertEqual(cv._bold_sibling(Path(tmp) / "Tahoma.ttf", needed), Path(tmp) / "Tahomabd.ttf")
                 self.assertIsNone(cv._bold_sibling(Path(tmp) / "Arial.ttf", needed))
 
+    def test_diff_does_not_repeat_an_answer_that_is_the_fact_text(self) -> None:
+        entry = {"type": "added", "section": "Skills", "before": "", "after": "SQL", "reason": "r", "fact_ids": ["F-1", "F-2"]}
+        facts = {
+            "F-1": {"id": "F-1", "text": "Uses SQL", "source": "user", "quote": "Uses SQL"},
+            "F-2": {"id": "F-2", "text": "Uses SQL weekly", "source": "user", "quote": "ok"},
+        }
+        page = cv._build_diff_html("Elena Morales", "en", [entry], facts)
+        self.assertIn("<blockquote>“Uses SQL”</blockquote>", page)
+        self.assertIn("<b>Uses SQL weekly:</b> “ok”", page)
+
     def test_french_patterns_leave_english_phrases_alone(self) -> None:
         for fact, item in (
             ("Managed 40 medical doctors", "Managed 40 MDs"),
