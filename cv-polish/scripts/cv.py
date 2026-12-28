@@ -187,6 +187,19 @@ APPROX_MARKER_PREFIX_RE = re.compile(
     re.IGNORECASE,
 )
 
+BOUND_MARKER_PREFIX_RE = re.compile(
+    r"(?:"
+    r"(?P<lt>(?<![-=<>!])<|\b(?:under|less\s+than|fewer\s+than|menos\s+(?:de(?:\s+un)?|del))\b|\bmoins\s+(?:de(?:\s+un)?\b|d['\u2019](?:un\b)?))"
+    r"|(?P<gt>(?<![-=<>!])>|\b(?:over|more\s+than|m[aá]s\s+(?:de(?:\s+un)?|del))\b|\bplus\s+(?:de(?:\s+un)?\b|d['\u2019](?:un\b)?))"
+    r")\s*$",
+    re.IGNORECASE,
+)
+
+BOUND_NEGATION_RE = re.compile(
+    r"\b(?:no|not|never|nothing|pas|non|jamais|ni|nunca|gu[eè]re)\s*$",
+    re.IGNORECASE,
+)
+
 PHOTO_TEXT_RE = re.compile(
     r"!\[[^\]]*\]\([^)]+\)"
     r"|<img\b"
@@ -947,6 +960,13 @@ def _check_personal_data_text(text_str: str, loc: str, is_contact: bool, problem
         _add(problems, loc, "national ID in CV item is refused; remove personal identification numbers")
 
 
+def _bound_marker_direction(prefix: str) -> str | None:
+    match = BOUND_MARKER_PREFIX_RE.search(prefix)
+    if match is None or BOUND_NEGATION_RE.search(prefix[: match.start()]):
+        return None
+    return "lt" if match.group("lt") is not None else "gt"
+
+
 def _check_cv_item(
     item: object,
     loc: str,
@@ -1002,6 +1022,8 @@ def _check_cv_item(
     cited_texts: list[str] = []
     exact_nums: set[Decimal] = set()
     approx_nums: set[Decimal] = set()
+    lt_nums: set[Decimal] = set()
+    gt_nums: set[Decimal] = set()
     for fid in fact_ids:
         fact = facts_by_id.get(fid)
         if fact is None:
@@ -1014,13 +1036,17 @@ def _check_cv_item(
         ftext = fact.get("text")
         if isinstance(ftext, str):
             cited_texts.append(ftext)
-            fnums: set[Decimal] = set()
-            for _, vals in _extract_numbers(ftext):
-                fnums |= vals
-            if fact.get("approximate"):
-                approx_nums |= fnums
-            else:
-                exact_nums |= fnums
+            is_approx = bool(fact.get("approximate"))
+            for fmatch, _, vals in _iter_numbers(ftext):
+                if is_approx:
+                    approx_nums |= vals
+                    bdir = _bound_marker_direction(unicodedata.normalize("NFC", ftext[: fmatch.start()]))
+                    if bdir == "lt":
+                        lt_nums |= vals
+                    elif bdir == "gt":
+                        gt_nums |= vals
+                else:
+                    exact_nums |= vals
 
     if text_str is None or not cited_texts:
         return
@@ -1059,13 +1085,24 @@ def _check_cv_item(
                     )
             elif not (vals & exact_nums):
                 prefix = unicodedata.normalize("NFC", text_str[: match.start()])
-                if not APPROX_MARKER_PREFIX_RE.search(prefix) and key not in seen_unmarked_approx:
+                bound_dir = _bound_marker_direction(prefix)
+                bound_ok = (bound_dir == "lt" and bool(vals & lt_nums)) or (
+                    bound_dir == "gt" and bool(vals & gt_nums)
+                )
+                if not APPROX_MARKER_PREFIX_RE.search(prefix) and not bound_ok and key not in seen_unmarked_approx:
                     seen_unmarked_approx.add(key)
-                    _add(
-                        problems,
-                        loc,
-                        f"number '{raw}' comes from an approximate fact {fact_ids} and needs an approximation marker right before it",
-                    )
+                    if bound_dir is not None:
+                        _add(
+                            problems,
+                            loc,
+                            f"number '{raw}' comes from an approximate fact {fact_ids} without a matching bound; use an approximation marker or match the fact's bound",
+                        )
+                    else:
+                        _add(
+                            problems,
+                            loc,
+                            f"number '{raw}' comes from an approximate fact {fact_ids} and needs an approximation marker right before it",
+                        )
 
 
 def _check_cv_item_list(
