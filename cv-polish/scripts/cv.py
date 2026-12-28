@@ -19,8 +19,9 @@ STARTER_CONFIG = {
 }
 
 VALID_PAPERS = ("A4", "Letter")
-VALID_LANGUAGES = ("en", "es")
-VALID_FACT_SOURCES = ("cv", "user")
+VALID_CV_LANGUAGES = ("en", "es", "fr")
+VALID_CHAT_LANGUAGES = ("en", "es")
+VALID_FACT_SOURCES = ("cv", "user", "file")
 VALID_FACT_STATUSES = ("unconfirmed", "confirmed", "rejected")
 VALID_GAP_SEVERITIES = ("blocking", "optional")
 VALID_GAP_STATUSES = ("open", "answered", "declined")
@@ -40,7 +41,7 @@ GAP_ONLY_TOPICS = ("employment_gaps", "contradictions")
 PER_ROLE_TOPICS = ("role_identity", "role_results")
 
 CONFIG_KEYS = {"paper", "cv_language", "chat_language", "readback_quote"}
-FACT_KEYS = {"id", "text", "source", "status", "quote", "topics", "role", "approximate"}
+FACT_KEYS = {"id", "text", "source", "status", "quote", "topics", "role", "approximate", "file", "entry"}
 GAP_KEYS = {"id", "topic", "role", "question", "severity", "status", "answer", "fact_ids"}
 CV_SINGLE_ITEM_KEYS = ("name", "headline", "summary")
 CV_OPTIONAL_SINGLE_ITEM_KEYS = ("earlier_career",)
@@ -58,12 +59,22 @@ BREAK_ALLOWED_KEYS = {"break", "dates"}
 ITEM_KEYS = {"text", "fact_ids"}
 
 PHOTO_KEY_WORDS = ("photo", "image", "img", "avatar", "picture", "headshot", "portrait", "thumbnail")
-ADDRESS_KEY_WORDS = ("address", "street", "postal", "mailing")
-YEAR_KEY_WORDS = ("year", "graduation", "dates")
-DOB_KEY_TOKENS = {"dob", "birth", "born", "birthday", "nacimiento"}
-DOB_KEY_PHRASES = ("date of birth", "birth date", "fecha de nacimiento")
-MARITAL_KEY_TOKENS = {"marital", "married", "casado", "casada", "soltero", "soltera"}
-MARITAL_KEY_PHRASES = ("marital status", "civil status", "estado civil")
+ADDRESS_KEY_WORDS = ("address", "adresse", "street", "postal", "mailing")
+ADDRESS_KEY_TOKENS = {"rue", "avenue", "boulevard", "place", "chemin", "impasse", "allee", "allée", "quai", "cours", "domicile", "bis"}
+YEAR_KEY_WORDS = ("year", "graduation", "dates", "annee", "promotion")
+DOB_KEY_TOKENS = {"dob", "birth", "born", "birthday", "nacimiento", "naissance", "ddn", "ne", "nee", "né", "née"}
+DOB_KEY_PHRASES = ("date of birth", "birth date", "fecha de nacimiento", "date de naissance")
+MARITAL_KEY_TOKENS = {
+    "marital", "married", "casado", "casada", "soltero", "soltera",
+    "marie", "marié", "mariee", "mariée", "celibataire", "célibataire",
+    "pacse", "pacsé", "pacsee", "pacsée", "pacs",
+    "divorce", "divorcé", "divorcee", "divorcée", "veuf", "veuve",
+    "separe", "séparé", "separee", "séparée", "familiale", "matrimonial", "matrimoniale",
+}
+MARITAL_KEY_PHRASES = (
+    "marital status", "civil status", "estado civil", "etat civil", "état civil",
+    "situation familiale", "statut marital", "situation matrimoniale", "statut matrimonial",
+)
 NATIONAL_ID_KEY_TOKENS = {
     "ssn",
     "dni",
@@ -72,83 +83,106 @@ NATIONAL_ID_KEY_TOKENS = {
     "nie",
     "nif",
     "nss",
+    "nir",
+    "cni",
+    "insee",
     "passport",
     "pasaporte",
+    "passeport",
     "cedula",
     "cédula",
 }
-NATIONAL_ID_KEY_PHRASES = ("national id", "social security", "seguridad social", "documento identidad")
+NATIONAL_ID_KEY_PHRASES = (
+    "national id", "social security", "seguridad social", "securite sociale", "sécurité sociale",
+    "documento identidad", "carte nationale", "carte d identite", "carte identite",
+    "piece d identite", "piece identite",
+)
+
+FR_MONTH_RE = (
+    r"(?:jan(?:v(?:ier)?)?|f[eé]vr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|"
+    r"ao[uû]t|sep(?:t(?:embre)?)?|oct(?:obre)?|nov(?:embre)?|d[eé]c(?:embre)?)"
+)
 
 DOB_TEXT_RE = re.compile(
     r"\bdate\s+of\s+birth\b"
     r"|\bbirth\s*date\b"
     r"|\bfecha\s+de\s+nacimiento\b"
-    r"|\b(?:birthday|nacimiento)\s*:"
+    r"|\bdate\s+de\s+naissance\b"
+    r"|\b(?:birthday|nacimiento|naissance)\s*:"
     r"|\bd\.?o\.?b\.?(?=\W|$)"
     r"|\bborn\s*(?:[:]|(?:on|in)?\s*(?:(?:19|20)\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
     r"|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|"
     r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b))"
     r"|\bnacid[oa]\s*(?:[:]|(?:en|el)?\s*(?:(?:19|20)\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
     r"|\d{1,2}\s+de\s+(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|"
-    r"jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)\b))",
+    r"jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)\b))"
+    rf"|\b(?:n[éÉ](?:e|\(e\))?|ne(?:e|\(e\)))\s*(?:[:]|(?:(?:en|le)\b)?\s*(?:(?:19|20)\d{{2}}\b|\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}\b|\d{{1,2}}(?:er)?\s+{FR_MONTH_RE}\b))"
+    rf"|\bne\s*(?:(?:en|le)\s+|:\s*)(?:(?:19|20)\d{{2}}\b|\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}\b|\d{{1,2}}(?:er)?\s+{FR_MONTH_RE}\b)",
     re.IGNORECASE,
 )
 
 MARITAL_TEXT_RE = re.compile(
-    r"\b(?:marital\s+status|civil\s+status|estado\s+civil)\b"
-    r"|\b(?:married|casad[oa]|solter[oa]|divorciad[oa]|viud[oa])\s*:",
+    r"\b(?:marital\s+status|civil\s+status|estado\s+civil|[eé]tat\s+civil|"
+    r"situation\s+familiale|statut\s+marital|situation\s+matrimoniale|statut\s+matrimonial)\b"
+    r"|\b(?:married|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|"
+    r"mari[eé](?:e|\(e\))?|c[eé]libataire|pacs[eé](?:e|\(e\))?|divorc[eé](?:e|\(e\))?|veuf|veuve|s[eé]par[eé](?:e|\(e\))?)\s*:",
     re.IGNORECASE,
 )
 
 CONTACT_MARITAL_RE = re.compile(
-    r"^\s*(?:married|single|divorced|widowed|separated|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|separad[oa])"
-    r"(?:\s*[.,;:!|/-].*)?\s*$",
+    r"^\s*(?:married|single|divorced|widowed|separated|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|separad[oa]|"
+    r"mari[eé](?:e|\(e\))?|c[eé]libataire|pacs[eé](?:e|\(e\))?|divorc[eé](?:e|\(e\))?|veuf|veuve|s[eé]par[eé](?:e|\(e\))?)"
+    r"(?:\s*[.,;:!|/].*|\s+-.*)?\s*$",
     re.IGNORECASE,
 )
 
 NATIONAL_ID_LABEL_RE = (
-    r"(?:ssn|dni|curp|rfc|nie|nif|nss"
-    r"|national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social"
+    r"(?:ssn|dni|curp|rfc|nie|nif|nss|nir|cni"
+    r"|national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social|s[eé]curit[eé]\s+sociale"
     r"|c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?"
     r"|documento\s+(?:nacional\s+)?de\s+identidad"
-    r"|passport|pasaporte)"
+    r"|carte\s+(?:nationale\s+)?d['\u2019\s]identit[eé]|pi[eè]ce\s+d['\u2019\s]identit[eé]"
+    r"|passport|pasaporte|passeport)"
 )
 
 NATIONAL_ID_TEXT_RE = re.compile(
     rf"\b{NATIONAL_ID_LABEL_RE}\s*[:=#]\s*\S"
     rf"|\b{NATIONAL_ID_LABEL_RE}\s+"
-    r"(?:no(?:\.|\b)|n\.?[º°o](?:\.|\b)|num(?:ber)?(?:\.|\b)|n[uú]m(?:ero)?(?:\.|\b)|id\b)"
+    r"(?:no(?:\.|\b)|n\.?[º°]\.?|n\.?o(?:\.|\b)|num(?:ber)?(?:\.|\b)|n[uú]m[eé]ro\b|n[uú]m(?:\.|\b)|id\b)"
     r"\s*(?:[:=#]\s*\S|[-#]?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
-    r"|\b(?:n[uú]mero|n\.?[oº°]\.?|num\.?)\s+de\s+"
-    r"(?:pasaporte|seguridad\s+social|seguro\s+social|documento\s+de\s+identidad|"
-    r"identidad|c[eé]dula|dni|nie|nif|nss|rfc|curp)\b"
+    r"|\b(?:n[uú]m[eé]ro|n\.?[º°]\.?|n\.?o\.?|num\.?)\s+(?:de\s+|d['\u2019])"
+    r"(?:pasaporte|passeport|seguridad\s+social|seguro\s+social|s[eé]curit[eé]\s+sociale|"
+    r"documento\s+(?:nacional\s+)?de\s+identidad|carte\s+(?:nationale\s+)?d['\u2019\s]identit[eé]|"
+    r"pi[eè]ce\s+d['\u2019\s]identit[eé]|identidad|identit[eé]|c[eé]dula|dni|nie|nif|nss|nir|cni|insee|rfc|curp)\b"
     r"\s*(?:[:=#]\s*\S|[-#]?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
-    r"|\b(?:ssn|dni|curp|nie|nif|nss)\s+#?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+\b"
+    r"|\b(?:ssn|dni|curp|nie|nif|nss|nir|cni)\s+#?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+\b"
     r"|\brfc\s+#?\s*(?:[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{2,3}|\d{6,})\b"
-    r"|\b(?:passport|pasaporte)\s+#?\s*(?=[A-Z0-9-]*\d)[A-Z0-9-]{5,}\b"
-    r"|\b(?:national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social|"
-    r"c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?|documento\s+(?:nacional\s+)?de\s+identidad)"
-    r"\s+#?\s*(?!(?:19|20)\d{2}\b\s+[A-Za-z])(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]{2,}\b",
+    r"|\b(?:passport|pasaporte|passeport)\s+#?\s*(?=[A-Z0-9-]*\d)[A-Z0-9-]{5,}\b"
+    r"|\b(?:national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social|s[eé]curit[eé]\s+sociale|"
+    r"c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?|documento\s+(?:nacional\s+)?de\s+identidad|"
+    r"carte\s+(?:nationale\s+)?d['\u2019\s]identit[eé]|pi[eè]ce\s+d['\u2019\s]identit[eé])"
+    r"\s+#?\s*(?:[12]\s+\d{2}\s+\d{2}\b|(?!(?:19|20)\d{2}\b\s+[A-Za-z])(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]{2,}\b)",
     re.IGNORECASE,
 )
 
 CONTACT_NATIONAL_ID_RE = re.compile(
-    rf"^\s*(?:{NATIONAL_ID_LABEL_RE}(?:\b.*)?|"
+    rf"^\s*(?:(?:(?:n[uú]m[eé]ro|n\.?[º°]\.?|n\.?o\.?|num\.?)\s+(?:de\s+|d['\u2019]))?{NATIONAL_ID_LABEL_RE}(?:\b.*)?|"
     r"\d{3}-\d{2}-\d{4}|"
     r"\d{8}[-\s]?[A-HJ-NP-TV-Z]|"
     r"[XYZ][-\s]?\d{7}[-\s]?[A-Z]|"
     r"[A-ZÑ&]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d|"
-    r"[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})\s*$",
+    r"[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}|"
+    r"[12][\s.-]?\d{2}[\s.-]?(?:0[1-9]|1[0-2])[\s.-]?(?:\d{2}|2[AB])[\s.-]?\d{3}[\s.-]?\d{3}(?:[\s.-]?\d{2})?)\s*$",
     re.IGNORECASE,
 )
 
 APPROX_MARKER_PREFIX_RE = re.compile(
     r"(?:"
-    r"(?:^|(?<!\w))~"
-    r"|\b(?:about|around|approximately|aproximadamente|cerca\s+de|alrededor\s+de|unos|unas)\b"
-    r"|\b(?:approx|aprox)(?:\.|(?=\s))"
+    r"(?:^|(?<!\w))~(?:\s+(?:a|un)\b)?"
+    r"|\b(?:about|around|approximately|aproximadamente|cerca\s+de|alrededor\s+de|unos|unas|environ|pr[eè]s\s+de|autour\s+de)\b(?:\s+(?:a|un)\b)?"
+    r"|\b(?:pr[eè]s|autour)\s+d['\u2019](?:un\b)?"
+    r"|\b(?:approx|aprox)(?:\.|(?=\s))(?:\s+(?:a|un)\b)?"
     r")"
-    r"(?:\s+(?:a|un)\b)?"
     r"\s*$",
     re.IGNORECASE,
 )
@@ -183,11 +217,22 @@ STREET_ES_RE = re.compile(
     r"\s*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.' -]{1,60}?(?:,?\s*(?:n\.?[º°o]?|n[uú]m\.?|#)?\s*\d+)\b",
     re.IGNORECASE,
 )
+STREET_FR_RE = re.compile(
+    r"\b\d+(?:\s*(?i:bis|ter))?\b,?[ \t\u00a0\u202f]+"
+    r"(?:"
+    r"(?i:rue|boulevard|impasse)\b[ \t\u00a0\u202f]+[A-Za-zÀ-ÖØ-öø-ÿŒœŸ0-9]"
+    r"|(?i:avenue|cours|place|quai|chemin|all[eé]e)\b"
+    r"(?:"
+    r"[ \t\u00a0\u202f]+(?:(?i:(?:de[ \t\u00a0\u202f]+la|de|du|des|la)[ \t\u00a0\u202f]+|(?:de[ \t\u00a0\u202f]+)?l['\u2019][ \t\u00a0\u202f]*|d['\u2019][ \t\u00a0\u202f]*))?[A-ZÀ-ÖØ-ÞŒŸ]"
+    r"|(?:[ \t\u00a0\u202f]+[^.;\n]{0,50}?)?(?:,[ \t\u00a0\u202f]*|[ \t\u00a0\u202f]+)\d{5}\b"
+    r")"
+    r")"
+)
 
 EDU_YEAR_RE = re.compile(
     r"(?<!\d)(?:19|20)\d{2}(?!\d)"
     r"|(?<!\w)['\u2018\u2019]\d{2}\b"
-    r"|\b(?:class(?:\s+of)?|graduated(?:\s+in)?|promoci[oó]n(?:\s+del?)?|generaci[oó]n(?:\s+del?)?)\s+['\u2018\u2019]?\d{2}\b",
+    r"|\b(?:class(?:\s+of)?|graduated(?:\s+in)?|promoci[oó]n(?:\s+del?)?|promo(?:tion)?(?:\s+de)?|generaci[oó]n(?:\s+del?)?)\s+['\u2018\u2019]?\d{2}\b",
     re.IGNORECASE,
 )
 
@@ -229,7 +274,8 @@ NUMBER_RE = re.compile(
     )
     (?<!\d)
     (?P<num>
-        \d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?(?!\d)
+        [1-9]\d{{0,2}}(?:[\x20\u00a0\u202f]\d{{3}})+(?:[.,]\d+)?(?!(?:[.,]\d|\d))
+        | \d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?(?!\d)
         | \d{{1,3}}(?:\.\d{{3}}){{2,}}(?:,\d+)?(?!\d)
         | \d{{1,3}}\.\d{{3}},\d+(?!\d)
         | \d{{1,3}}\.\d{{3}}(?!(?:\.\d|\d))
@@ -238,7 +284,7 @@ NUMBER_RE = re.compile(
         | \d+
     )
     (?:
-        \s*(?P<attached_mult>[mM]{{2}}|[bB][nN]|[kKmMbB])(?:(?={CURRENCY_CODES_RE}\b)|(?![A-Za-z0-9_&]))
+        \s*(?P<attached_mult>mds?(?=\s*(?:€|eur))|[mM]{{2}}|[bB][nN]|[kKmMbB])(?:(?={CURRENCY_CODES_RE}\b)|(?![A-Za-z0-9_&]))
         | \s+(?P<word_mult>
             mil\s+millones
             | millardos?
@@ -246,6 +292,7 @@ NUMBER_RE = re.compile(
             | mil
             | trillions?
             | billions?
+            | milliards?
             | millions?|mln|mn
             | thousands?
         )\b
@@ -271,10 +318,14 @@ MULTIPLIERS = {
     "millones": Decimal("1000000"),
     "b": Decimal("1000000000"),
     "bn": Decimal("1000000000"),
+    "md": Decimal("1000000000"),
+    "mds": Decimal("1000000000"),
     "billion": Decimal("1000000000"),
     "billions": Decimal("1000000000"),
     "millardo": Decimal("1000000000"),
     "millardos": Decimal("1000000000"),
+    "milliard": Decimal("1000000000"),
+    "milliards": Decimal("1000000000"),
     "mil millones": Decimal("1000000000"),
     "trillion": Decimal("1000000000000"),
     "trillions": Decimal("1000000000000"),
@@ -350,10 +401,12 @@ def _check_config(ws: Path, problems: list[str]) -> None:
     paper = data.get("paper")
     if not isinstance(paper, str) or paper not in VALID_PAPERS:
         _add(problems, "config.json (paper)", "paper must be 'A4' or 'Letter'; set a valid paper size")
-    for lang_key in ("cv_language", "chat_language"):
-        val = data.get(lang_key)
-        if not isinstance(val, str) or val not in VALID_LANGUAGES:
-            _add(problems, f"config.json ({lang_key})", f"{lang_key} must be 'en' or 'es'; set a valid language")
+    cv_lang = data.get("cv_language")
+    if not isinstance(cv_lang, str) or cv_lang not in VALID_CV_LANGUAGES:
+        _add(problems, "config.json (cv_language)", "cv_language must be 'en', 'es' or 'fr'; set a valid language")
+    chat_lang = data.get("chat_language")
+    if not isinstance(chat_lang, str) or chat_lang not in VALID_CHAT_LANGUAGES:
+        _add(problems, "config.json (chat_language)", "chat_language must be 'en' or 'es'; set a valid language")
     quote = data.get("readback_quote")
     if not isinstance(quote, str):
         _add(problems, "config.json (readback_quote)", "readback_quote must be a string; record the user's confirmation words")
@@ -369,7 +422,10 @@ def _preprocess_number_text(text: str) -> str:
 def _parse_decimals(num_str: str) -> set[Decimal]:
     out: set[Decimal] = set()
     try:
-        if "," in num_str and "." in num_str:
+        if any(sep in num_str for sep in (" ", "\u00a0", "\u202f")):
+            cleaned = num_str.replace(" ", "").replace("\u00a0", "").replace("\u202f", "").replace(",", ".")
+            out.add(Decimal(cleaned))
+        elif "," in num_str and "." in num_str:
             if num_str.rfind(",") > num_str.rfind("."):
                 cleaned = num_str.replace(".", "").replace(",", ".")
             else:
@@ -521,7 +577,18 @@ def _check_fact_entry(
 
     source = entry.get("source")
     if not isinstance(source, str) or source not in VALID_FACT_SOURCES:
-        _add(problems, fid, "source must be 'cv' or 'user'; set a valid source")
+        _add(problems, fid, "source must be 'cv', 'user' or 'file'; set a valid source")
+
+    if source == "file":
+        if not _is_nonempty_str(entry.get("file")):
+            _add(problems, fid, "source 'file' requires a non-empty 'file' name; set 'file'")
+        file_entry = entry.get("entry")
+        if file_entry is not None and not _is_nonempty_str(file_entry):
+            _add(problems, fid, "'entry' must be a non-empty string id; fix or omit 'entry'")
+    else:
+        for key in ("file", "entry"):
+            if key in entry:
+                _add(problems, fid, f"'{key}' is only allowed when source is 'file'; remove '{key}'")
 
     status = entry.get("status")
     if not isinstance(status, str) or status not in VALID_FACT_STATUSES:
@@ -531,7 +598,7 @@ def _check_fact_entry(
 
     quote = entry.get("quote")
     if not _is_nonempty_str(quote):
-        _add(problems, fid, "quote is missing or empty; include the exact quote from original.md or the user")
+        _add(problems, fid, "quote is missing or empty; include the exact quote from original.md, the source file or the user")
     elif source == "cv" and norm_original is not None:
         norm_quote = " ".join(str(quote).split())
         if norm_quote not in norm_original:
@@ -820,27 +887,38 @@ def _contains_verbatim(needle: str, haystack: str) -> bool:
         start = idx + 1
 
 
+def _strip_accents(text: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFD", text) if not unicodedata.combining(ch))
+
+
+def _has_french_street_address(text: str) -> bool:
+    scrubbed = EMAIL_OR_URL_RE.sub(" ", unicodedata.normalize("NFC", text))
+    return bool(STREET_FR_RE.search(scrubbed))
+
+
 def _has_street_address(text: str) -> bool:
-    scrubbed = EMAIL_OR_URL_RE.sub(" ", text)
+    scrubbed = EMAIL_OR_URL_RE.sub(" ", unicodedata.normalize("NFC", text))
     return bool(
         STREET_APT_RE.search(scrubbed)
         or STREET_EN_RE.search(scrubbed)
         or STREET_ES_RE.search(scrubbed)
+        or STREET_FR_RE.search(scrubbed)
     )
 
 
 def _key_tokens(key: str) -> tuple[str, set[str]]:
-    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", key)
-    normalized = " ".join(re.split(r"[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+", spaced.casefold())).strip()
+    plain = _strip_accents(key)
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", plain)
+    normalized = " ".join(re.split(r"[^0-9a-z]+", spaced.casefold())).strip()
     return normalized, set(normalized.split())
 
 
 def _report_unexpected_cv_key(loc: str, key: str, problems: list[str], in_education: bool = False) -> None:
-    low = key.casefold()
+    low = _strip_accents(key).casefold()
     norm, tokens = _key_tokens(key)
     if any(word in low for word in PHOTO_KEY_WORDS):
         _add(problems, loc, f"photo or image field '{key}' is refused; remove '{key}'")
-    elif any(word in low for word in ADDRESS_KEY_WORDS):
+    elif any(word in low for word in ADDRESS_KEY_WORDS) or (tokens & ADDRESS_KEY_TOKENS):
         _add(problems, loc, f"street address field '{key}' is refused; remove '{key}'")
     elif in_education and any(word in low for word in YEAR_KEY_WORDS):
         _add(problems, loc, f"year field '{key}' in education is refused; remove '{key}'")
@@ -855,12 +933,15 @@ def _report_unexpected_cv_key(loc: str, key: str, problems: list[str], in_educat
 
 
 def _check_personal_data_text(text_str: str, loc: str, is_contact: bool, problems: list[str]) -> None:
-    if DOB_TEXT_RE.search(text_str):
+    norm_text = unicodedata.normalize("NFC", text_str)
+    scrubbed_contact = EMAIL_OR_URL_RE.sub("", norm_text) if is_contact else ""
+    if DOB_TEXT_RE.search(norm_text):
         _add(problems, loc, "date of birth in CV item is refused; remove personal birth data")
-    if MARITAL_TEXT_RE.search(text_str) or (is_contact and CONTACT_MARITAL_RE.match(text_str)):
+    if MARITAL_TEXT_RE.search(norm_text) or (
+        is_contact and scrubbed_contact.strip() and CONTACT_MARITAL_RE.match(scrubbed_contact)
+    ):
         _add(problems, loc, "marital status in CV item is refused; remove personal marital status")
-    scrubbed_contact = EMAIL_OR_URL_RE.sub("", text_str) if is_contact else ""
-    if NATIONAL_ID_TEXT_RE.search(text_str) or (
+    if NATIONAL_ID_TEXT_RE.search(norm_text) or (
         is_contact and scrubbed_contact.strip() and CONTACT_NATIONAL_ID_RE.match(scrubbed_contact)
     ):
         _add(problems, loc, "national ID in CV item is refused; remove personal identification numbers")
@@ -895,7 +976,7 @@ def _check_cv_item(
     if text_str is not None:
         if PHOTO_TEXT_RE.search(text_str):
             _add(problems, loc, "photo or image in CV item is refused; remove image references")
-        if (is_contact or is_location) and _has_street_address(text_str):
+        if ((is_contact or is_location) and _has_street_address(text_str)) or _has_french_street_address(text_str):
             _add(problems, loc, "street address is refused; keep only city/region/country, phone, email or links")
         if is_education:
             year_match = EDU_YEAR_RE.search(text_str)
@@ -977,7 +1058,7 @@ def _check_cv_item(
                         f"number '{raw}' does not appear in cited facts {fact_ids}; cite the fact holding '{raw}' or remove the unverified number",
                     )
             elif not (vals & exact_nums):
-                prefix = text_str[: match.start()]
+                prefix = unicodedata.normalize("NFC", text_str[: match.start()])
                 if not APPROX_MARKER_PREFIX_RE.search(prefix) and key not in seen_unmarked_approx:
                     seen_unmarked_approx.add(key)
                     _add(
@@ -1249,18 +1330,20 @@ SECTION_HEADINGS = {
            "skills": "SKILLS", "education": "EDUCATION", "certifications": "CERTIFICATIONS", "publications": "PUBLICATIONS", "languages": "LANGUAGES"},
     "es": {"summary": "RESUMEN", "impact": "IMPACTO CLAVE", "experience": "EXPERIENCIA", "earlier_career": "EXPERIENCIA ANTERIOR",
            "skills": "HABILIDADES", "education": "EDUCACIÓN", "certifications": "CERTIFICACIONES", "publications": "PUBLICACIONES", "languages": "IDIOMAS"},
+    "fr": {"summary": "RÉSUMÉ", "impact": "IMPACT CLÉ", "experience": "EXPÉRIENCE", "earlier_career": "EXPÉRIENCE ANTÉRIEURE",
+           "skills": "COMPÉTENCES", "education": "FORMATION", "certifications": "CERTIFICATIONS", "publications": "PUBLICATIONS", "languages": "LANGUES"},
 }
 DIFF_LABELS = {
     "en": {"title": "CV Changes", "subtitle": "Comparison of original CV vs. updated CV", "legend_intro": "Highlighting guide:",
            "legend_del": "Removed words (strikethrough)", "legend_ins": "Added words (underlined)", "changed": "Changed",
            "added": "Added", "removed": "Removed", "kept": "Kept", "before": "Before (original — removed highlighted)",
            "after": "After (updated — added highlighted)", "empty_before": "Not in original CV", "reason": "Reason",
-           "user_source": "New information from your answers", "removed_heading": "Removed from Original CV"},
+           "user_source": "New information from your answers", "file_source": "From your files", "removed_heading": "Removed from Original CV"},
     "es": {"title": "Cambios del CV", "subtitle": "Comparación entre el CV original y el CV actualizado", "legend_intro": "Guía de resaltado:",
            "legend_del": "Palabras eliminadas (tachado)", "legend_ins": "Palabras añadidas (subrayado)", "changed": "Modificado",
            "added": "Añadido", "removed": "Eliminado", "kept": "Sin cambios", "before": "Antes (original — eliminado resaltado)",
            "after": "Después (actualizado — añadido resaltado)", "empty_before": "No figuraba en el CV original", "reason": "Motivo",
-           "user_source": "Información nueva de tus respuestas", "removed_heading": "Eliminado del CV original"},
+           "user_source": "Información nueva de tus respuestas", "file_source": "De tus archivos", "removed_heading": "Eliminado del CV original"},
 }
 DIFF_CSS = (
     ":root{color-scheme:light dark;--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#475569;--line:#cbd5e1;"
@@ -1831,13 +1914,30 @@ def _build_diff_html(name_text: str, chat_lang: str, entries: list[dict[str, obj
             )
             if _is_nonempty_str(e.get("reason")):
                 out.append(f'<p class="meta"><b>{_esc(L["reason"])}:</b> {_esc(e["reason"])}</p>')
-            quotes: list[str] = []
+            user_quotes: list[str] = []
+            file_quotes: list[tuple[str, str]] = []
             for fid in e.get("fact_ids") or []:  # type: ignore[union-attr]
                 f = facts_map.get(str(fid))
-                if f and f.get("source") == "user" and _is_nonempty_str(f.get("quote")) and str(f["quote"]) not in quotes:
-                    quotes.append(str(f["quote"]))
-            if quotes:
-                out.append(f'<div class="meta"><b>{_esc(L["user_source"])}:</b>' + "".join(f"<blockquote>“{_esc(q)}”</blockquote>" for q in quotes) + "</div>")
+                if not f or not _is_nonempty_str(f.get("quote")):
+                    continue
+                q = str(f["quote"])
+                if f.get("source") == "user" and q not in user_quotes:
+                    user_quotes.append(q)
+                elif f.get("source") == "file":
+                    pair = (str(f.get("file") or ""), q)
+                    if pair not in file_quotes:
+                        file_quotes.append(pair)
+            if user_quotes:
+                out.append(f'<div class="meta"><b>{_esc(L["user_source"])}:</b>' + "".join(f"<blockquote>“{_esc(q)}”</blockquote>" for q in user_quotes) + "</div>")
+            if file_quotes:
+                out.append(
+                    f'<div class="meta"><b>{_esc(L["file_source"])}:</b>'
+                    + "".join(
+                        f'<blockquote><b>{_esc(fn)}:</b> “{_esc(q)}”</blockquote>' if fn else f'<blockquote>“{_esc(q)}”</blockquote>'
+                        for fn, q in file_quotes
+                    )
+                    + "</div>"
+                )
             out.append("</article>")
         out.append("</section>")
 

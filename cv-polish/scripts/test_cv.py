@@ -330,8 +330,8 @@ class ConfigFailureTests(unittest.TestCase):
                 ws / "config.json",
                 {
                     "paper": "B5",
-                    "cv_language": "fr",
-                    "chat_language": "pt",
+                    "cv_language": "de",
+                    "chat_language": "fr",
                     "readback_quote": "   ",
                     "extra": True,
                 },
@@ -343,6 +343,17 @@ class ConfigFailureTests(unittest.TestCase):
             self.assertTrue(any("chat_language" in p for p in problems))
             self.assertTrue(any("readback_quote" in p for p in problems))
             self.assertTrue(any("extra" in p for p in problems))
+
+            _write_json(
+                ws / "config.json",
+                {
+                    "paper": "A4",
+                    "cv_language": "fr",
+                    "chat_language": "es",
+                    "readback_quote": "Sí, confirmado.",
+                },
+            )
+            self.assertEqual(cv.check(ws), [])
 
 
 class FactsFailureAndWarningTests(unittest.TestCase):
@@ -1556,6 +1567,23 @@ class RenderTests(unittest.TestCase):
                 self.assertEqual(cv._bold_sibling(Path(tmp) / "Tahoma.ttf", needed), Path(tmp) / "Tahomabd.ttf")
                 self.assertIsNone(cv._bold_sibling(Path(tmp) / "Arial.ttf", needed))
 
+    def test_french_patterns_leave_english_phrases_alone(self) -> None:
+        for fact, item in (
+            ("Managed 40 medical doctors", "Managed 40 MDs"),
+            ("Opened 3 avenue stores", "Opened 3 avenue stores"),
+        ):
+            with self.subTest(item=item), tempfile.TemporaryDirectory() as tmp:
+                ws = Path(tmp)
+                _make_passing_gate(ws)
+                _make_passing_cv(ws)
+                facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+                facts.append({"id": "F-900", "text": fact, "source": "user", "status": "confirmed", "quote": fact})
+                _write_json(ws / "facts.json", facts)
+                data = json.loads((ws / "cv.json").read_text(encoding="utf-8"))
+                data["experience"][0]["bullets"].append({"text": item, "fact_ids": ["F-900"]})
+                _write_json(ws / "cv.json", data)
+                self.assertEqual(cv.check(ws), [])
+
     def test_failed_render_keeps_a_copy_the_user_renamed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
@@ -2469,6 +2497,574 @@ class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
                     idx = norm.find(token, cursor)
                     self.assertNotEqual(idx, -1, (lang, token, norm))
                     cursor = idx + len(token)
+
+
+class FileSourceAndFrenchCvTests(unittest.TestCase):
+    def test_file_source_validation_and_unconfirmed_rule(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-500",
+                        "text": "Migrated 40 microservices at Northwind Labs",
+                        "source": "file",
+                        "file": "linkedin_export.csv",
+                        "entry": "pos-1",
+                        "status": "confirmed",
+                        "quote": "Led migration of 40 microservices across EU regions",
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-501",
+                        "text": "Speaks French natively",
+                        "source": "file",
+                        "file": "cv_2022.pdf",
+                        "status": "confirmed",
+                        "quote": "Languages: Spanish, English, French",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+            self.assertEqual(cv.check(ws), [])
+
+            # Unconfirmed file fact fails gate like any other fact.
+            facts[0]["status"] = "confirmed"
+            facts[-1]["status"] = "unconfirmed"
+            _write_json(ws / "facts.json", facts)
+            self.assertTrue(any("F-501" in p and "unconfirmed" in p for p in cv.check(ws)))
+
+            # Missing 'file', empty 'entry', and 'file'/'entry' on 'cv'/'user' sources all fail.
+            facts[-1]["status"] = "confirmed"
+            facts.extend(
+                [
+                    {
+                        "id": "F-502",
+                        "text": "Missing file name",
+                        "source": "file",
+                        "status": "confirmed",
+                        "quote": "Some quote in another file",
+                    },
+                    {
+                        "id": "F-503",
+                        "text": "Empty entry id",
+                        "source": "file",
+                        "file": "ledger.md",
+                        "entry": "  ",
+                        "status": "confirmed",
+                        "quote": "Some quote in ledger",
+                    },
+                    {
+                        "id": "F-504",
+                        "text": "Full name is Elena Morales",
+                        "source": "cv",
+                        "file": "cv_2022.pdf",
+                        "status": "confirmed",
+                        "quote": "Elena Morales",
+                    },
+                    {
+                        "id": "F-505",
+                        "text": "Spoke at KubeCon",
+                        "source": "user",
+                        "entry": "talk-1",
+                        "status": "confirmed",
+                        "quote": "di una charla en KubeCon",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+            probs = cv.check(ws)
+            self.assertTrue(any("F-502" in p and "'file'" in p for p in probs), probs)
+            self.assertTrue(any("F-503" in p and "'entry'" in p for p in probs), probs)
+            self.assertTrue(any("F-504" in p and "'file'" in p for p in probs), probs)
+            self.assertTrue(any("F-505" in p and "'entry'" in p for p in probs), probs)
+
+    def test_diff_labels_file_source_separately_from_user_answers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-510",
+                    "text": "Migrated 40 microservices across EU regions",
+                    "source": "file",
+                    "file": "linkedin_<script>x()</script>.csv",
+                    "entry": "row-4",
+                    "status": "confirmed",
+                    "quote": "Migrated 40 services <script>q()</script>",
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].append(
+                {"text": "Migrated 40 microservices across EU regions.", "fact_ids": ["F-510"]}
+            )
+            _write_json(ws / "cv.json", cv_data)
+
+            changes = _make_passing_changes(ws)
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "FileOnlySection",
+                    "before": "",
+                    "after": "Migrated 40 microservices across EU regions.",
+                    "reason": "Recovered from LinkedIn export",
+                    "fact_ids": ["F-510"],
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+
+            # Spanish chat_language -> "De tus archivos" with file name & quote, never "Información nueva de tus respuestas" in that card.
+            self.assertEqual(cv.diff(ws), [])
+            doc_es = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            file_card = doc_es.split("<h2>FileOnlySection</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("De tus archivos", file_card)
+            self.assertIn("linkedin_&lt;script&gt;x()&lt;/script&gt;.csv", file_card)
+            self.assertIn("Migrated 40 services &lt;script&gt;q()&lt;/script&gt;", file_card)
+            self.assertNotIn("Información nueva de tus respuestas", file_card)
+            self.assertNotIn("<script", doc_es.lower())
+
+            # English chat_language -> "From your files", never "New information from your answers" in that card.
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+            self.assertEqual(cv.diff(ws), [])
+            doc_en = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            file_card_en = doc_en.split("<h2>FileOnlySection</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("From your files", file_card_en)
+            self.assertIn("linkedin_&lt;script&gt;x()&lt;/script&gt;.csv", file_card_en)
+            self.assertNotIn("New information from your answers", file_card_en)
+
+    def test_french_approximate_markers_and_one_page_cv_with_accents(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _write_json(
+                ws / "config.json",
+                {
+                    "paper": "A4",
+                    "cv_language": "fr",
+                    "chat_language": "en",
+                    "readback_quote": "Yes, everything in French is accurate.",
+                },
+            )
+            (ws / "original.md").write_text(
+                "Chloé Lefèvre\n"
+                "chloe.lefevre@example.com | Lyon, France\n"
+                "Architecte Plateforme — Élan Cloud (2021 - 2025)\n"
+                "Gestion d'une infrastructure critique.\n"
+                "Python, Kubernetes\n"
+                "Master Informatique, École Centrale\n",
+                encoding="utf-8",
+            )
+            _write_json(
+                ws / "facts.json",
+                [
+                    {
+                        "id": "F-001",
+                        "text": "Nom complet : Chloé Lefèvre",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Chloé Lefèvre",
+                    },
+                    {
+                        "id": "F-002",
+                        "text": "Contact : chloe.lefevre@example.com, Lyon, France",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "chloe.lefevre@example.com | Lyon, France",
+                        "topics": ["contact"],
+                    },
+                    {
+                        "id": "F-003",
+                        "text": "Cible Architecte Plateforme en France",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "I target Platform Architect roles in France",
+                        "topics": ["target_role", "target_market"],
+                    },
+                    {
+                        "id": "F-004",
+                        "text": "Architecte Plateforme chez Élan Cloud à Lyon de 2021 à 2025",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Architecte Plateforme — Élan Cloud (2021 - 2025)",
+                        "topics": ["role_identity"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-005",
+                        "text": "Réduit la latence d'environ 30% sur près de 1,2 M€ de budget avec autour de 12 ingénieurs",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "cut latency by about 30% on roughly 1.2M EUR with around 12 engineers",
+                        "approximate": True,
+                        "topics": ["role_results"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-006",
+                        "text": "Maîtrise Python, Kubernetes, Terraform",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Python, Kubernetes",
+                        "topics": ["current_tools"],
+                    },
+                    {
+                        "id": "F-007",
+                        "text": "Master Informatique, École Centrale",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Master Informatique, École Centrale",
+                        "topics": ["education"],
+                    },
+                    {
+                        "id": "F-008",
+                        "text": "Certification AWS Solutions Architect",
+                        "source": "file",
+                        "file": "linkedin_fr.json",
+                        "entry": "cert-1",
+                        "status": "confirmed",
+                        "quote": "AWS Solutions Architect",
+                    },
+                    {
+                        "id": "F-009",
+                        "text": "Publié « Déploiements zéro coupure » dans Revue Systèmes",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Published Déploiements zéro coupure in Revue Systèmes",
+                    },
+                    {
+                        "id": "F-010",
+                        "text": "Expérience antérieure : Ingénieure Systèmes chez Cœur Réseau (2018 – 2021)",
+                        "source": "file",
+                        "file": "ancien_cv.pdf",
+                        "status": "confirmed",
+                        "quote": "Ingénieure Systèmes — Cœur Réseau (2018 – 2021)",
+                    },
+                    {
+                        "id": "F-011",
+                        "text": "Français (natif), Anglais (courant)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Native French, fluent English",
+                    },
+                ],
+            )
+            _write_json(
+                ws / "gaps.json",
+                [
+                    {
+                        "id": "G-001",
+                        "topic": "employment_gaps",
+                        "question": "Any employment gaps?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "No employment gaps.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-002",
+                        "topic": "contradictions",
+                        "question": "Confirm timeline?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "Timeline confirmed.",
+                        "fact_ids": ["F-004"],
+                    },
+                ],
+            )
+
+            cv_data: dict[str, object] = {
+                "name": {"text": "Chloé Lefèvre", "fact_ids": ["F-001"]},
+                "contact": [
+                    {"text": "chloe.lefevre@example.com", "fact_ids": ["F-002"]},
+                    {"text": "Lyon, France", "fact_ids": ["F-002"]},
+                ],
+                "headline": {"text": "Architecte Plateforme", "fact_ids": ["F-004"]},
+                "summary": {
+                    "text": "Architecte plateforme pilotant environ 12 ingénieurs sur des systèmes critiques.",
+                    "fact_ids": ["F-004", "F-005"],
+                },
+                "impact": [
+                    {"text": "Latence réduite d'environ 30 % sur près de 1,2 M€ de budget.", "fact_ids": ["F-005"]}
+                ],
+                "experience": [
+                    {
+                        "role": "R-1",
+                        "title": {"text": "Architecte Plateforme", "fact_ids": ["F-004"]},
+                        "employer": {"text": "Élan Cloud", "fact_ids": ["F-004"]},
+                        "location": {"text": "Lyon, France", "fact_ids": ["F-002", "F-004"]},
+                        "dates": {"text": "2021 – 2025", "fact_ids": ["F-004"]},
+                        "bullets": [
+                            {
+                                "text": "Piloté autour de 12 ingénieurs et économisé Près de 1,2 M€ (environ 30 %).",
+                                "fact_ids": ["F-005"],
+                            }
+                        ],
+                    }
+                ],
+                "earlier_career": {
+                    "text": "Ingénieure Systèmes — Cœur Réseau (2018 – 2021)",
+                    "fact_ids": ["F-010"],
+                },
+                "skills": [{"text": "Python, Kubernetes, Terraform", "fact_ids": ["F-006"]}],
+                "education": [{"text": "Master Informatique, École Centrale", "fact_ids": ["F-007"]}],
+                "certifications": [{"text": "AWS Solutions Architect", "fact_ids": ["F-008"]}],
+                "publications": [{"text": "« Déploiements zéro coupure », Revue Systèmes", "fact_ids": ["F-009"]}],
+                "languages": [{"text": "Français (natif), Anglais (courant)", "fact_ids": ["F-011"]}],
+            }
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+            self.assertEqual(cv.render(ws), [])
+
+            out_pdf = ws / "chloe_lefevre_cv.pdf"
+            self.assertTrue(out_pdf.is_file())
+            reader = pypdf.PdfReader(str(out_pdf))
+            self.assertEqual(len(reader.pages), 1)
+            norm = " ".join((reader.pages[0].extract_text() or "").split())
+            expected_tokens = (
+                "Chloé Lefèvre",
+                "RÉSUMÉ",
+                "IMPACT CLÉ",
+                "EXPÉRIENCE",
+                "Élan Cloud",
+                "EXPÉRIENCE ANTÉRIEURE",
+                "Cœur Réseau",
+                "COMPÉTENCES",
+                "FORMATION",
+                "École Centrale",
+                "CERTIFICATIONS",
+                "PUBLICATIONS",
+                "LANGUES",
+            )
+            cursor = 0
+            for token in expected_tokens:
+                idx = norm.find(token, cursor)
+                self.assertNotEqual(idx, -1, (token, norm))
+                cursor = idx + len(token)
+
+            # Unaccented/uppercase 'pres de' passes; unmarked or distant marker fails.
+            cv_data["experience"][0]["bullets"] = [
+                {"text": "Piloté PRES DE 12 ingénieurs.", "fact_ids": ["F-005"]}
+            ]
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+
+            cv_data["experience"][0]["bullets"] = [
+                {"text": "Piloté 12 ingénieurs.", "fact_ids": ["F-005"]}
+            ]
+            _write_json(ws / "cv.json", cv_data)
+            probs = cv.check(ws)
+            self.assertTrue(any("12" in p and "approximate" in p for p in probs), probs)
+
+    def test_french_personal_data_refusals_and_valid_lookalikes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["cv_language"] = "fr"
+            _write_json(ws / "config.json", cfg)
+
+            # Refused French keys (accents and case insensitive).
+            cv_keys = _make_passing_cv(ws)
+            cv_keys["adresse"] = "12 rue des Lilas"
+            cv_keys["Allée"] = "15 allée des Pins"
+            cv_keys["date_de_naissance"] = "03/05/1980"
+            cv_keys["Née_le"] = "3 mai 1980"
+            cv_keys["situation_familiale"] = "Mariée"
+            cv_keys["ÉTAT_CIVIL"] = "Célibataire"
+            cv_keys["numéro_de_sécurité_sociale"] = "2 80 05"
+            cv_keys["NIR"] = "2 80 05"
+            cv_keys["Carte_nationale_d_identité"] = "123456"
+            cv_keys["cni"] = "123456"
+            _write_json(ws / "cv.json", cv_keys)
+            key_probs = cv.check(ws)
+            for key_name, category in (
+                ("adresse", "street address"),
+                ("Allée", "street address"),
+                ("date_de_naissance", "date of birth"),
+                ("Née_le", "date of birth"),
+                ("situation_familiale", "marital status"),
+                ("ÉTAT_CIVIL", "marital status"),
+                ("numéro_de_sécurité_sociale", "national id"),
+                ("NIR", "national id"),
+                ("Carte_nationale_d_identité", "national id"),
+                ("cni", "national id"),
+            ):
+                self.assertTrue(
+                    any(key_name in p and category in p.lower() for p in key_probs),
+                    (key_name, category, key_probs),
+                )
+
+            refused_items = [
+                ("bullet", "12 rue des Lilas, 75011 Paris", "street address"),
+                ("contact", "12 RUE DES LILAS, 75011 PARIS", "street address"),
+                ("location", "8 avenue Victor Hugo, Lyon", "street address"),
+                ("bullet", "4 bis impasse des Roses", "street address"),
+                ("bullet", "5 boulevard des Érables, Lille", "street address"),
+                ("bullet", "3 place de la Gare, Nantes", "street address"),
+                ("bullet", "7 chemin du Moulin, Toulouse", "street address"),
+                ("bullet", "15 allée des Pins, 69003 Lyon", "street address"),
+                ("bullet", "15 allee des Pins", "street address"),
+                ("bullet", "15 allee des pins, 69003 lyon", "street address"),
+                ("bullet", "10 quai des Brumes, Rouen", "street address"),
+                ("bullet", "20 cours Lafayette, 69003 Lyon", "street address"),
+                ("bullet", "Date de naissance : 3 mai 1980", "date of birth"),
+                ("summary", "DATE DE NAISSANCE : 3 MAI 1980", "date of birth"),
+                ("bullet", "Née le 3 mai 1980", "date of birth"),
+                ("bullet", "Nee le 1er aout 1980", "date of birth"),
+                ("bullet", "Né en 1980", "date of birth"),
+                ("bullet", "Ne en 1980", "date of birth"),
+                ("bullet", "Entreprise née en 2015", "date of birth"),
+                ("bullet", "Situation familiale : mariée", "marital status"),
+                ("bullet", "État civil : célibataire", "marital status"),
+                ("bullet", "Etat civil : celibataire", "marital status"),
+                ("contact", "Marié", "marital status"),
+                ("contact", "mariée", "marital status"),
+                ("contact", "Célibataire", "marital status"),
+                ("contact", "CELIBATAIRE", "marital status"),
+                ("bullet", "Numéro de sécurité sociale : 2 80 05", "national id"),
+                ("bullet", "Numero de securite sociale : 2 80 05", "national id"),
+                ("bullet", "NIR : 2 80 05 75 116 042", "national id"),
+                ("bullet", "Carte nationale d'identité : 123456789", "national id"),
+                ("bullet", "Carte nationale d'identite n° 123456789", "national id"),
+                ("bullet", "CNI : 123456789", "national id"),
+                ("contact", "Numéro de sécurité sociale", "national id"),
+                ("contact", "Carte nationale d'identité", "national id"),
+                ("contact", "NIR", "national id"),
+                ("contact", "CNI", "national id"),
+            ]
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            for target, text, expected in refused_items:
+                with self.subTest(target=target, text=text):
+                    facts = list(base_facts) + [
+                        {"id": "F-900", "text": text, "source": "user", "status": "confirmed", "quote": text}
+                    ]
+                    _write_json(ws / "facts.json", facts)
+                    cv_data = _make_passing_cv(ws)
+                    if target == "contact":
+                        cv_data["contact"].append({"text": text, "fact_ids": ["F-900"]})
+                    elif target == "location":
+                        cv_data["experience"][0]["location"] = {"text": text, "fact_ids": ["F-900"]}
+                    elif target == "summary":
+                        cv_data["summary"] = {"text": text, "fact_ids": ["F-900"]}
+                    else:
+                        cv_data["experience"][0]["bullets"].append({"text": text, "fact_ids": ["F-900"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    probs = cv.check(ws)
+                    self.assertTrue(any(expected in p.lower() for p in probs), (text, probs))
+
+            valid_bullets = [
+                "Refonte du site La Rue Gourmande",
+                "Mise en place de 3 équipes",
+                "Animé 3 cours de management",
+                "12 cours d'anglais donnés",
+                "1re place au concours national",
+                "2 places de marché lancées",
+                "Lancement de 1 place de marché",
+                "Gestion de 4 quais de chargement",
+                "Entrepôt de 6 allées",
+                "Mis en place 3 chemins critiques",
+                "Projet en cours, 12 personnes",
+                "Processus né en 2 semaines",
+                "Lancement sur 3 marchés",
+                "Modernisation du portail de la Sécurité sociale",
+                "Took 3 place finishes",
+                "Delivered migration in Omaha, NE 2021",
+            ]
+            facts = list(base_facts) + [
+                {"id": f"F-{910 + i}", "text": b, "source": "user", "status": "confirmed", "quote": b}
+                for i, b in enumerate(valid_bullets)
+            ] + [
+                {
+                    "id": "F-950",
+                    "text": "Email marie.moreau@example.com",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "marie.moreau@example.com",
+                }
+            ]
+            _write_json(ws / "facts.json", facts)
+            cv_ok = _make_passing_cv(ws)
+            cv_ok["contact"].append({"text": "marie.moreau@example.com", "fact_ids": ["F-950"]})
+            cv_ok["experience"][0]["bullets"].extend(
+                {"text": b, "fact_ids": [f"F-{910 + i}"]} for i, b in enumerate(valid_bullets)
+            )
+            _write_json(ws / "cv.json", cv_ok)
+            self.assertEqual(cv.check(ws), [])
+
+    def test_space_grouped_numbers_k_euro_and_milliards_across_languages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+
+            passing_pairs = [
+                ("Budget de 1 200 000 euros", "Budget de 1,2 million d'euros", False),
+                ("Budget de 1\u00a0200\u00a0000 €", "Budget de 1,2 M€", False),
+                ("Budget de 1\u202f200\u202f000 €", "Budget de 1.2M€", False),
+                ("Budget 1 200 000 EUR", "Budget 1,200,000 EUR", False),
+                ("Presupuesto de 1 200 000 EUR", "Presupuesto de 1.200.000 EUR", False),
+                ("Économie de 600 000 euros", "Économie de 600 k€", False),
+                ("Économie de 600\u202f000 €", "Économie de 600 K€", False),
+                ("Volume de 2 milliards d'euros", "Volume de 2 Md€", False),
+                ("Volume de 2,5 milliards d'euros", "Volume de 2,5 Mds€", False),
+                ("Volume de 2 500 000 000 €", "Volume de 2.5 mds€", False),
+                ("En 2019 100 personnes recrutées", "En 2019, 100 personnes recrutées", False),
+                ("environ 1 200 000 euros", "Budget d'environ 1,2 M€", True),
+                ("environ 600 000 euros", "Économie de pres de 600 k€", True),
+            ]
+            for fact_txt, item_txt, is_approx in passing_pairs:
+                with self.subTest(fact=fact_txt, item=item_txt):
+                    entry: dict[str, object] = {
+                        "id": "F-960",
+                        "text": fact_txt,
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": fact_txt,
+                    }
+                    if is_approx:
+                        entry["approximate"] = True
+                    _write_json(ws / "facts.json", list(base_facts) + [entry])
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-960"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(cv.check(ws), [])
+
+            failing_pairs = [
+                ("Budget de 9 millions d'euros", "Budget de 12 M€", False, "12 M"),
+                ("Budget 1 200 000 EUR", "Budget 200 000 EUR", False, "200 000"),
+                ("En 2019 100 personnes", "Recruté 19 100 personnes en 2019", False, "19 100"),
+                ("Volume de 2 Md€", "Volume de 2 M€", False, "2 M"),
+                ("environ 1 200 000 euros", "Budget de 1,2 M€", True, "approximate"),
+                ("environ 40 personnes et 3 équipes", "Environ 3 équipes de 40 personnes", True, "approximate"),
+            ]
+            for fact_txt, item_txt, is_approx, token in failing_pairs:
+                with self.subTest(fact=fact_txt, item=item_txt):
+                    entry = {
+                        "id": "F-961",
+                        "text": fact_txt,
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": fact_txt,
+                    }
+                    if is_approx:
+                        entry["approximate"] = True
+                    _write_json(ws / "facts.json", list(base_facts) + [entry])
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-961"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        probs = cv.check(ws)
+                    self.assertTrue(any(token in p for p in probs), (fact_txt, item_txt, probs))
 
 
 if __name__ == "__main__":
