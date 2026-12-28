@@ -967,6 +967,120 @@ class ApproximateNumberTests(unittest.TestCase):
             _write_json(ws / "cv.json", cv_data)
             self.assertEqual(cv.check(ws), [])
 
+    def test_approximate_bounded_numbers_accepted_and_mismatched_refused(self) -> None:
+        passing_cases = [
+            ("~3 minutes to <5 seconds", "Cut load time from ~3 minutes to <5 seconds", "en"),
+            ("~3 minutes to <5 seconds", "Cut it from about 3 minutes to under 5 seconds", "en"),
+            ("under 5 seconds", "Runs in about 5 seconds", "en"),
+            ("less than 5 seconds", "Runs in < 5 seconds", "en"),
+            ("fewer than 40 people", "Led under 40 people", "en"),
+            ("over $2M", "Saved over $2M", "en"),
+            ("más de 2 millones de euros", "Saved more than €2M", "en"),
+            ("<5%", "Error rate under 5%", "en"),
+            ("menos de 5 segundos", "Runs in under 5 seconds", "en"),
+            ("más de 40 personas", "Equipo de más de 40 personas", "es"),
+            ("mas de 40 personas", "Equipo de más de 40 personas", "es"),
+            ("plus de 40 personnes", "Équipe de plus de 40 personnes", "fr"),
+            ("moins de 5 secondes", "Temps sous contrôle en moins de 5 secondes", "fr"),
+            ("plus d'1 million d'euros", "Budget de plus de 1 M€", "fr"),
+        ]
+        failing_cases = [
+            ("about 5 seconds", "Runs in under 5 seconds", "en", "5"),
+            ("under 5 seconds", "Runs in over 5 seconds", "en", "5"),
+            ("more than 40 people", "Led fewer than 40 people", "en", "40"),
+            ("under 5 seconds", "Runs in 5 seconds", "en", "5"),
+            ("plus de 40 personnes", "Équipe de moins de 40 personnes", "fr", "40"),
+            ("más de 10 años, unas 40 personas", "Más de 10 años con 40 personas", "es", "40"),
+            ("over 10 years, about 40 people", "Over 40 people", "en", "40"),
+            ("no less than 40", "Less than 40 people", "en", "40"),
+            ("no menos de 40", "Menos de 40 personas", "es", "40"),
+            ("pas plus de 40 personnes", "Équipe de plus de 40 personnes", "fr", "40"),
+            ("about 40 people", "Handover 40 people", "en", "40"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            base_cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+
+            for fact_txt, item_txt, lang in passing_cases:
+                with self.subTest(kind="pass", fact=fact_txt, item=item_txt, lang=lang):
+                    cfg = dict(base_cfg, cv_language=lang)
+                    _write_json(ws / "config.json", cfg)
+                    _write_json(
+                        ws / "facts.json",
+                        base_facts
+                        + [
+                            {
+                                "id": "F-032",
+                                "text": fact_txt,
+                                "source": "user",
+                                "status": "confirmed",
+                                "quote": fact_txt,
+                                "approximate": True,
+                                "role": "R-1",
+                            }
+                        ],
+                    )
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-032"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(cv.check(ws), [])
+
+            for fact_txt, item_txt, lang, num_tok in failing_cases:
+                with self.subTest(kind="fail", fact=fact_txt, item=item_txt, lang=lang):
+                    cfg = dict(base_cfg, cv_language=lang)
+                    _write_json(ws / "config.json", cfg)
+                    _write_json(
+                        ws / "facts.json",
+                        base_facts
+                        + [
+                            {
+                                "id": "F-032",
+                                "text": fact_txt,
+                                "source": "user",
+                                "status": "confirmed",
+                                "quote": fact_txt,
+                                "approximate": True,
+                                "role": "R-1",
+                            }
+                        ],
+                    )
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-032"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        problems = cv.check(ws)
+                    self.assertTrue(
+                        any(num_tok in p and "approximate" in p for p in problems),
+                        (fact_txt, item_txt, problems),
+                    )
+
+            # Facts without approximate=true keep existing behavior even when bounded.
+            _write_json(ws / "config.json", base_cfg)
+            _write_json(
+                ws / "facts.json",
+                base_facts
+                + [
+                    {
+                        "id": "F-033",
+                        "text": "Cut latency to under 5 seconds for 40 users",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "under 5 seconds for 40 users",
+                        "role": "R-1",
+                    }
+                ],
+            )
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].append(
+                {"text": "Cut latency to 5 seconds for 40 users.", "fact_ids": ["F-033"]}
+            )
+            _write_json(ws / "cv.json", cv_data)
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(cv.check(ws), [])
+
 
 class PersonalDataRefusalTests(unittest.TestCase):
     def test_personal_data_keys_refused(self) -> None:
