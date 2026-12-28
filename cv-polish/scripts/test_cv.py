@@ -3944,6 +3944,136 @@ class SecondReviewFindingsTests(unittest.TestCase):
             self.assertEqual((ws / "user_original.pdf").read_bytes(), user_pdf)
             self.assertEqual((ws / "user_original.html").read_text(encoding="utf-8"), user_html)
 
+    def test_birth_french_ssn_french_streets_and_valid_lookalikes(self) -> None:
+        def chk(text: str, *, is_contact: bool = False) -> list[str]:
+            probs: list[str] = []
+            facts = {"F-1": {"id": "F-1", "text": text, "status": "confirmed", "source": "user", "quote": text}}
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": text, "fact_ids": ["F-1"]}, "cv.json (x)", facts, probs, is_contact=is_contact)
+            return probs
+
+        for ssn in ("SS 1 85 05 75 116 001 42", "185057511600142"):
+            with self.subTest(ssn=ssn):
+                self.assertTrue(any("national id" in p.lower() for p in chk(ssn)), ssn)
+
+        for birth in (
+            "Born in St. Louis, 1990",
+            "Born in Washington, D.C., 1990",
+            "Birth place: Leeds, 1990",
+            "Birth year: 1990",
+            "Year of birth 1990",
+            "YOB: 1990",
+            "Fecha nac: 03/05/1990",
+            "Año de nacimiento 1990",
+            "Madrid-born, 3 May 1990",
+        ):
+            with self.subTest(birth=birth):
+                self.assertTrue(any("date of birth" in p.lower() for p in chk(birth)), birth)
+
+        for street in (
+            "12 route de Lyon",
+            "Route de Genève 12",
+            "Rue de la Gare, 12",
+            "12 bld Voltaire",
+            "12 bd haussmann",
+            "Grand-Rue 4",
+            "12 faubourg Saint-Antoine",
+        ):
+            with self.subTest(street=street):
+                self.assertTrue(any("street address" in p.lower() for p in chk(street, is_contact=True)), street)
+
+        for valid_item in (
+            "Took over 5 services in 2021",
+            "Born in Kubernetes, migrated in 2021",
+            "Secu : 3 audits passés",
+            "Built route planning for 12 cities",
+            "Route de vente: 12 clients",
+            "Closed 12 Bd Deals",
+        ):
+            with self.subTest(valid=valid_item):
+                self.assertEqual(chk(valid_item), [], valid_item)
+
+        for valid_contact in ("+41 21 555 01 02", "Lyon, France", "Leeds, UK"):
+            with self.subTest(contact=valid_contact):
+                self.assertEqual(chk(valid_contact, is_contact=True), [], valid_contact)
+
+    def test_bounds_negated_anywhere_before_or_verb_particle_over_refused(self) -> None:
+        def chk_bound(item_txt: str, fact_txt: str) -> list[str]:
+            probs: list[str] = []
+            facts = {
+                "F-1": {
+                    "id": "F-1",
+                    "text": fact_txt,
+                    "status": "confirmed",
+                    "source": "user",
+                    "quote": fact_txt,
+                    "approximate": True,
+                }
+            }
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": item_txt, "fact_ids": ["F-1"]}, "cv.json (x)", facts, probs)
+            return probs
+
+        for item_txt, fact_txt in (
+            ("más de 5 clientes", "no hay más de 5 clientes"),
+            ("plus de 5 clients", "n'a jamais eu plus de 5 clients"),
+            ("plus de 5 clients", "rien de plus de 5 clients"),
+            ("more than 5 clients", "not much more than 5 clients"),
+            ("under 5 clients", "nowhere near under 5 clients"),
+            ("over 5 services", "took over 5 services"),
+            ("over 5 engineers", "handed over 5 engineers"),
+        ):
+            with self.subTest(item=item_txt, fact=fact_txt):
+                self.assertTrue(chk_bound(item_txt, fact_txt), (item_txt, fact_txt))
+
+        self.assertEqual(chk_bound("over 5 services", "managed over 5 services"), [])
+        self.assertEqual(chk_bound("under 5 ms", "kept latency under 5 ms"), [])
+
+    def test_uppercase_md_euro_scales_as_milliards_while_mds_stays_word(self) -> None:
+        def chk_num(item_txt: str, fact_txt: str) -> list[str]:
+            probs: list[str] = []
+            facts = {"F-1": {"id": "F-1", "text": fact_txt, "status": "confirmed", "source": "user", "quote": fact_txt}}
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": item_txt, "fact_ids": ["F-1"]}, "cv.json (x)", facts, probs)
+            return probs
+
+        self.assertTrue(chk_num("2 MD€ de budget", "Had 2 clients"))
+        self.assertEqual(chk_num("2 MD€ de budget", "2 milliards d'euros"), [])
+        self.assertEqual(chk_num("40 MDs", "40 medical doctors"), [])
+
+    def test_entry_whose_heading_moved_to_another_section_is_changed(self) -> None:
+        moved_with_body = {
+            "type": "changed",
+            "section": "Experience",
+            "before": "Experience\nEngineer at Acme",
+            "after": "Education\nEngineer at Acme",
+            "reason": "Moved entry section heading",
+            "fact_ids": ["F-1"],
+        }
+        self.assertEqual(cv._classify_change(moved_with_body), ("changed", True))
+        self.assertEqual(
+            cv._classify_change({"type": "changed", "section": "Education", "before": "Experience", "after": "Education"}),
+            ("changed", True),
+        )
+        self.assertEqual(
+            cv._classify_change(
+                {"type": "changed", "section": "Experience", "before": "Experience\nEngineer at Acme", "after": "EXPERIENCIA\nEngineer at Acme"}
+            ),
+            ("format_only", True),
+        )
+
+    def test_patterns_finish_under_one_second_on_5000_spaces(self) -> None:
+        import time
+
+        for prefix in ("12 cours", "12 rue", "rue", "calle Mayor", "born in", "ssn", "Marié et"):
+            text = prefix + (" " * 5000) + "x"
+            facts = {"F-1": {"id": "F-1", "text": text, "status": "confirmed", "source": "user", "quote": text}}
+            t0 = time.time()
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": text, "fact_ids": ["F-1"]}, "cv.json (x)", facts, [], is_contact=True)
+            elapsed = time.time() - t0
+            self.assertLess(elapsed, 1.0, (prefix, elapsed))
+
 
 if __name__ == "__main__":
     unittest.main()
