@@ -1691,6 +1691,16 @@ class RenderTests(unittest.TestCase):
         self.assertIn("<blockquote>“Uses SQL”</blockquote>", page)
         self.assertIn("<b>Uses SQL weekly:</b> “ok”", page)
 
+    def test_street_with_the_number_last_is_refused_in_contact(self) -> None:
+        for text, refused in (
+            ("Rue du Lac 5, Lausanne", True),
+            ("Avenue de la Paix 12, Genève", True),
+            ("Lausanne, Suisse", False),
+            ("+41 21 555 01 02", False),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(bool(cv._has_street_address(text)), refused)
+
     def test_french_patterns_leave_english_phrases_alone(self) -> None:
         for fact, item in (
             ("Managed 40 medical doctors", "Managed 40 MDs"),
@@ -2304,15 +2314,15 @@ class DiffTests(unittest.TestCase):
             doc_es = (ws / "mateo_rios_cv_changes.html").read_text(encoding="utf-8")
             # Zero em dashes anywhere in the page's own labels (CV content also has none).
             self.assertNotIn("\u2014", doc_es)
-            # 3 changed (DateChange, NumberChange, SignChange), 4 format only (ContactSep, BulletOnly, WrapOnly, HeadingInline),
+            # 4 changed (DateChange, NumberChange, SignChange, HeadingInline), 3 format only (ContactSep, BulletOnly, WrapOnly),
             # 1 added, 0 removed, 2 kept.
-            self.assertIn('<div class="stat"><b>3</b><span>Modificado</span></div>', doc_es)
-            self.assertIn('<div class="stat"><b>4</b><span>Solo formato</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>4</b><span>Modificado</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>3</b><span>Solo formato</span></div>', doc_es)
             self.assertIn('<div class="stat"><b>1</b><span>Añadido</span></div>', doc_es)
             self.assertIn('<div class="stat"><b>0</b><span>Eliminado</span></div>', doc_es)
             self.assertIn('<div class="stat"><b>2</b><span>Sin cambios</span></div>', doc_es)
 
-            for fmt_sec in ("ContactSep", "BulletOnly", "WrapOnly", "HeadingInline"):
+            for fmt_sec in ("ContactSep", "BulletOnly", "WrapOnly"):
                 card = doc_es.split(f"<h2>{fmt_sec}</h2>", 1)[1].split("</section>", 1)[0]
                 self.assertIn('<span class="badge">Solo formato</span>', card)
                 self.assertNotIn("<del>", card)
@@ -2322,11 +2332,13 @@ class DiffTests(unittest.TestCase):
                 ("DateChange", "<del>2024</del>", "<ins>2025</ins>"),
                 ("NumberChange", "<del>8</del>", "<ins>12</ins>"),
                 ("SignChange", "<del>-5%</del>", "<ins>+5%</ins>"),
+                ("HeadingInline", "<del>Skills</del>", ""),
             ):
                 card = doc_es.split(f"<h2>{chg_sec}</h2>", 1)[1].split("</section>", 1)[0]
                 self.assertIn('<span class="badge">Modificado</span>', card)
                 self.assertIn(del_tok, card)
-                self.assertIn(ins_tok, card)
+                if ins_tok:
+                    self.assertIn(ins_tok, card)
 
             # Verify English 'Format only' label and absence of em dashes in English too.
             cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
@@ -2335,8 +2347,8 @@ class DiffTests(unittest.TestCase):
             self.assertEqual(cv.diff(ws), [])
             doc_en = (ws / "mateo_rios_cv_changes.html").read_text(encoding="utf-8")
             self.assertNotIn("\u2014", doc_en)
-            self.assertIn('<div class="stat"><b>3</b><span>Changed</span></div>', doc_en)
-            self.assertIn('<div class="stat"><b>4</b><span>Format only</span></div>', doc_en)
+            self.assertIn('<div class="stat"><b>4</b><span>Changed</span></div>', doc_en)
+            self.assertIn('<div class="stat"><b>3</b><span>Format only</span></div>', doc_en)
 
     def test_diff_word_tokenization_splits_punctuation_and_keeps_special_tokens_whole(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -3682,6 +3694,210 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
                     with contextlib.redirect_stderr(io.StringIO()):
                         probs = cv.check(ws)
                     self.assertTrue(any(token in p for p in probs), (fact_txt, item_txt, probs))
+
+
+class ModuleReviewFindingsTests(unittest.TestCase):
+    def test_format_only_ignores_only_standalone_rendered_section_headings(self) -> None:
+        format_only_cases = [
+            ("Experience\n- Led 5 people", "Led 5 people"),
+            ("### EXPÉRIENCE\n• Led 5 people", "Led 5 people"),
+            ("EDUCACIÓN:\nB.S. Computer Science", "B.S. Computer Science"),
+            ("**Key Impact**\n- Cut latency 30%", "Cut latency 30%"),
+            ("• Led 5 people", "Led 5 people"),
+        ]
+        for before, after in format_only_cases:
+            with self.subTest(before=before):
+                disp, counted = cv._classify_change(
+                    {"type": "changed", "section": "Experience", "before": before, "after": after}
+                )
+                self.assertEqual((disp, counted), ("format_only", True))
+
+        changed_cases = [
+            ("Volunteer: Treasurer at Red Club", "Treasurer at Red Club", "<del>Volunteer</del>"),
+            ("Volunteer\nFirefighter", "Firefighter", "<del>Volunteer</del>"),
+            ("### Director of Sales\nLed 5 people", "Led 5 people", "<del>### Director of Sales</del>"),
+            ("# 1 seller in Spain\nLed 5 people", "Led 5 people", "<del># 1 seller in Spain</del>"),
+            ("Courses: Kubernetes", "Kubernetes", "<del>Courses</del>"),
+            ("Profile\nmanager", "manager", "<del>Profile</del>"),
+            ("Profile / manager", "manager", "<del>Profile</del>"),
+            ("Experience: Led 5 people", "Led 5 people", "<del>Experience</del>"),
+            ("Summary: Platform engineer", "Platform engineer", "<del>Summary</del>"),
+            ("- Skills\n- Python", "Python", "<del>Skills</del>"),
+        ]
+        for before, after, expected_del in changed_cases:
+            with self.subTest(before=before):
+                entry = {
+                    "type": "changed",
+                    "section": "Experience",
+                    "before": before,
+                    "after": after,
+                    "reason": "Removed words",
+                    "fact_ids": ["F-1"],
+                }
+                disp, counted = cv._classify_change(entry)
+                self.assertEqual((disp, counted), ("changed", True))
+                page = cv._build_diff_html("Claire Martin", "en", [entry], {})
+                self.assertIn('<span class="badge">Changed</span>', page)
+                self.assertIn(expected_del, page)
+
+        # Changing a non-rendered heading into an active heading is also 'changed', not hidden.
+        self.assertEqual(
+            cv._classify_change({"type": "changed", "section": "Experience", "before": "Volunteer", "after": "EXPERIENCE"}),
+            ("changed", True),
+        )
+
+    def test_french_magnitudes_scale_with_or_without_currency_and_mds_stays_word(self) -> None:
+        def chk(item_txt: str, fact_txt: str) -> list[str]:
+            probs: list[str] = []
+            facts = {"F-1": {"id": "F-1", "text": fact_txt, "status": "confirmed", "source": "user", "quote": fact_txt}}
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": item_txt, "fact_ids": ["F-1"]}, "cv.json (experience[0].bullets[0])", facts, probs)
+            return probs
+
+        base_fact = "Camille served 2 clients and 600 users"
+        for bad_item in (
+            "2 mille clients",
+            "600 mille users",
+            "600 milles users",
+            "2 milliers de clients",
+            "2 centaines de clients",
+            "2 mille milliards",
+            "2 Md de requêtes",
+            "2 Mds users",
+            "2 Mrd €",
+            "2 Mrds de lignes",
+            "2 md de requêtes",
+        ):
+            with self.subTest(refused=bad_item):
+                self.assertTrue(chk(bad_item, base_fact), bad_item)
+
+        self.assertTrue(chk("2 mille milliards d'octets", "2000 octets"))
+
+        for item_txt, fact_txt in (
+            ("2 mille clients", "2000 clients"),
+            ("600 mille utilisateurs", "600 000 utilisateurs"),
+            ("600 milles utilisateurs", "600 000 utilisateurs"),
+            ("2 milliers de clients", "2 000 clients"),
+            ("1 millier de serveurs", "1000 serveurs"),
+            ("2 centaines de clients", "200 clients"),
+            ("1 centaine d'agences", "100 agences"),
+            ("3 centaines de milliers de dossiers", "300 000 dossiers"),
+            ("2 mille milliards d'octets", "2 000 milliards d'octets"),
+            ("2 Md de requêtes", "2 000 000 000 requêtes"),
+            ("2 Mds users", "2 billions users"),
+            ("2 Mrd €", "2 milliards d'euros"),
+            ("2,5 Mrds de requêtes", "2 500 000 000 requêtes"),
+            ("2 Md€", "2 milliards d'euros"),
+            ("2 clients", base_fact),
+            ("40 MDs", "40 medical doctors"),
+            ("Paid 12 MDs €500 stipend", "Paid 12 medical directors €500 stipend"),
+            ("Partnered with 3 MD leads", "Partnered with 3 managing directors"),
+            ("Optimised 600 miles of fibre routes", "Optimised 600 miles of fibre routes"),
+            ("Cut per-call cost to 2 cents", "Cut per-call cost to 2 cents"),
+            ("Procesó 200 mil solicitudes diarias", "Procesó 200.000 solicitudes diarias"),
+        ):
+            with self.subTest(accepted=item_txt):
+                self.assertEqual(chk(item_txt, fact_txt), [])
+
+    def test_street_birth_secu_marital_refusals_and_cni_nir_tech_phrases_accepted(self) -> None:
+        def chk(text: str, *, is_contact: bool = False, is_location: bool = False) -> list[str]:
+            probs: list[str] = []
+            facts = {"F-1": {"id": "F-1", "text": text, "status": "confirmed", "source": "user", "quote": text}}
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item(
+                    {"text": text, "fact_ids": ["F-1"]},
+                    "cv.json (x.about)",
+                    facts,
+                    probs,
+                    is_contact=is_contact,
+                    is_location=is_location,
+                )
+            return probs
+
+        refused_anywhere = [
+            ("12 bd Voltaire", "street address"),
+            ("12, bd. Haussmann", "street address"),
+            ("12 BD VOLTAIRE", "street address"),
+            ("12, av. des Lilas 69003 Lyon", "street address"),
+            ("8 Av. Victor Hugo", "street address"),
+            ("15 av. des pins", "street address"),
+            ("Né à Lyon le 3 mai 1980", "date of birth"),
+            ("Née à Marseille, 12/04/1985", "date of birth"),
+            ("Né à Nantes en 1980", "date of birth"),
+            ("Né le : 03/05/1980", "date of birth"),
+            ("Née le: 1er juin 1982", "date of birth"),
+            ("Lieu et date de naissance : Lyon, 1980", "date of birth"),
+            ("Born in Leeds on 3 May 1980", "date of birth"),
+            ("Born in Dublin, May 3, 1980", "date of birth"),
+            ("Born on: 1980-05-03", "date of birth"),
+            ("Born: 03/05/1980", "date of birth"),
+            ("Born in Austin in 1984", "date of birth"),
+            ("Nacido en Madrid el 3 de mayo de 1980", "date of birth"),
+            ("Nacida en Sevilla, 03/05/1980", "date of birth"),
+            ("Nacido el : 03/05/1980", "date of birth"),
+            ("Lugar y fecha de nacimiento: Bilbao, 1980", "date of birth"),
+            ("N° de sécu : 1 85 05 78 006 084", "national id"),
+            ("N° de sécu 1 85 05 78 006 084", "national id"),
+            ("Numéro de sécu 2 80 05 75 116 042", "national id"),
+            ("Sécu : 1 85 05 78 006 084", "national id"),
+            ("N° SS : 185057800608436", "national id"),
+            ("N° SS 1 85 05 78 006 084", "national id"),
+            ("N° de SS : 185057800608436", "national id"),
+            ("CNI : 12345", "national id"),
+            ("CNI 120575100234", "national id"),
+            ("CNI X4RTBPFW4", "national id"),
+            ("NIR : 900", "national id"),
+            ("NIR 1 85 05 78 006 084", "national id"),
+            ("NIR 280052A116042", "national id"),
+            ("Marié, 2 enfants", "marital status"),
+            ("Mariée, deux enfants", "marital status"),
+            ("Marie, 2 enfants", "marital status"),
+            ("Marié sans enfant", "marital status"),
+            ("Célibataire, sans enfant", "marital status"),
+            ("Married, 2 children", "marital status"),
+            ("Married with two kids", "marital status"),
+            ("Single, no children", "marital status"),
+            ("Casado, 2 hijos", "marital status"),
+            ("Casada con dos hijos", "marital status"),
+        ]
+        for bad_txt, category in refused_anywhere:
+            with self.subTest(refused=bad_txt):
+                probs = chk(bad_txt)
+                self.assertTrue(any(category in p.lower() for p in probs), (bad_txt, probs))
+
+        for loc_addr in ("45 Park Av.", "120 Sunset Bd.", "Av. Reforma 222", "Bd. Los Próceres 40"):
+            with self.subTest(location=loc_addr):
+                probs = chk(loc_addr, is_location=True)
+                self.assertTrue(any("street address" in p.lower() for p in probs), (loc_addr, probs))
+
+        for contact_id in ("N° de sécu", "N° SS"):
+            with self.subTest(contact=contact_id):
+                probs = chk(contact_id, is_contact=True)
+                self.assertTrue(any("national id" in p.lower() for p in probs), (contact_id, probs))
+
+        accepted_sentences = [
+            "Upgraded CNI 1.0 plugins",
+            "Migrated cluster to CNI 0.4.0 bridge",
+            "Calibrated NIR 900 sensors",
+            "Measured NIR 1000-2500 nm reflectance",
+            "Projet né à Lyon en 2015",
+            "Initiative born in Leeds in 2018",
+            "Proyecto nacido en Madrid en 2019",
+            "Cloud-born platform launched in 2021",
+            "Married 2 datasets into one",
+            "Single, unified control plane for 6 teams",
+            "Separated, isolated staging clusters",
+            "Marie Moreau",
+            "Built SS 7 signalling",
+            "Resolved no SS regressions across 4 releases",
+            "Led 12 BD managers across EMEA",
+            "Migrated 4 BD PostgreSQL critiques",
+            "Installed 12 AV conference rooms",
+            "Integró 5 pasarelas de pago en España y México",
+        ]
+        for ok_txt in accepted_sentences:
+            with self.subTest(accepted=ok_txt):
+                self.assertEqual(chk(ok_txt), [], ok_txt)
 
 
 if __name__ == "__main__":

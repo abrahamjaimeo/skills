@@ -102,22 +102,43 @@ FR_MONTH_RE = (
     r"(?:jan(?:v(?:ier)?)?|f[eé]vr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|"
     r"ao[uû]t|sep(?:t(?:embre)?)?|oct(?:obre)?|nov(?:embre)?|d[eé]c(?:embre)?)"
 )
+EN_MONTH_RE = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|"
+    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+)
+ES_MONTH_RE = (
+    r"(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|"
+    r"jul(?:io)?|ago(?:sto)?|sep(?:t(?:iembre)?)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)"
+)
+NUMERIC_DATE_RE = r"(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|(?:19|20)\d{2}[/.-]\d{1,2}[/.-]\d{1,2})\b"
+EN_DATE_RE = rf"(?:{NUMERIC_DATE_RE}|\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?{EN_MONTH_RE}\b|{EN_MONTH_RE}\.?\s+\d{{1,2}}\b)"
+ES_DATE_RE = rf"(?:{NUMERIC_DATE_RE}|\d{{1,2}}\s+(?:de\s+)?{ES_MONTH_RE}\b|{ES_MONTH_RE}\s+(?:de\s+)?\d{{1,2}}\b)"
+FR_DATE_RE = rf"(?:{NUMERIC_DATE_RE}|\d{{1,2}}(?:er|e)?\s+{FR_MONTH_RE}\b)"
+FR_NE_RE = r"(?:n[eé](?:e|\(e\))|n[é])"
 
 DOB_TEXT_RE = re.compile(
-    r"\bdate\s+of\s+birth\b"
+    r"\b(?:(?:place|date)\s+and\s+)?date\s+of\s+birth\b"
+    r"|\bdate\s+and\s+place\s+of\s+birth\b"
     r"|\bbirth\s*date\b"
-    r"|\bfecha\s+de\s+nacimiento\b"
-    r"|\bdate\s+de\s+naissance\b"
-    r"|\b(?:birthday|nacimiento|naissance)\s*:"
+    r"|\b(?:lugar\s+y\s+)?fecha\s+de\s+nacimiento\b"
+    r"|\bfecha\s+y\s+lugar\s+de\s+nacimiento\b"
+    r"|\b(?:lieu\s+et\s+)?date\s+de\s+naissance\b"
+    r"|\bdate\s+et\s+lieu\s+de\s+naissance\b"
+    r"|\b(?:birthday|birth|nacimiento|naissance|ddn)\s*[:=]"
     r"|\bd\.?o\.?b\.?(?=\W|$)"
-    r"|\bborn\s*(?:[:]|(?:on|in)?\s*(?:(?:19|20)\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
-    r"|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|"
-    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b))"
-    r"|\bnacid[oa]\s*(?:[:]|(?:en|el)?\s*(?:(?:19|20)\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
-    r"|\d{1,2}\s+de\s+(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|"
-    r"jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)\b))"
-    rf"|\b(?:n[éÉ](?:e|\(e\))?|ne(?:e|\(e\)))\s*(?:[:]|(?:(?:en|le)\b)?\s*(?:(?:19|20)\d{{2}}\b|\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}\b|\d{{1,2}}(?:er)?\s+{FR_MONTH_RE}\b))"
-    rf"|\bne\s*(?:(?:en|le)\s+|:\s*)(?:(?:19|20)\d{{2}}\b|\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}\b|\d{{1,2}}(?:er)?\s+{FR_MONTH_RE}\b)",
+    r"|\bborn\s*(?:(?:on|in)\s*)?:\s*\S"
+    rf"|\bborn\s+(?:(?:on|in)\s+)?(?:{EN_DATE_RE}|(?:19|20)\d{{2}}\b)"
+    rf"|\bborn\s+(?:in|at)\s+[^.;:\n]{{1,45}}?(?:\bon\s*(?::\s*)?|,\s*|\(\s*){EN_DATE_RE}"
+    r"|(?:^|[,;|()\n\u2013\u2014]|\s[-/])\s*born\s+(?:in|at)\s+[A-ZÀ-ÖØ-Þ][^\n.;:()]{0,40}?(?:\bin\s+|,\s*|\(\s*)(?:19|20)\d{2}\b"
+    r"|\bnacid[oa@]\s*(?:(?:el|en)\s*)?:\s*\S"
+    rf"|\bnacid[oa@]\s+(?:(?:en|el)\s+)?(?:{ES_DATE_RE}|(?:19|20)\d{{2}}\b)"
+    rf"|\bnacid[oa@]\s+en\s+[^.;:\n]{{1,45}}?(?:\bel\s*(?::\s*)?|,\s*|\(\s*){ES_DATE_RE}"
+    r"|(?:^|[,;|()\n\u2013\u2014]|\s[-/])\s*nacid[oa@]\s+en\s+[A-ZÁÉÍÓÚÑÀ-ÖØ-Þ][^\n.;:()]{0,40}?(?:\ben\s+|,\s*|\(\s*)(?:19|20)\d{2}\b"
+    rf"|\b{FR_NE_RE}\s*(?:le\s*)?:\s*\S"
+    rf"|\b{FR_NE_RE}\s+(?:(?:en|le)\s+)?(?:{FR_DATE_RE}|(?:19|20)\d{{2}}\b)"
+    rf"|\b{FR_NE_RE}\s+[àa]\s+[^.;:\n]{{1,45}}?(?:\ble\s*(?::\s*)?|,\s*|\(\s*){FR_DATE_RE}"
+    rf"|(?:^|[,;|()\n\u2013\u2014]|\s[-/])\s*{FR_NE_RE}\s+[àa]\s+[A-ZÀ-ÖØ-ÞŒŸ][^\n.;:()]{{0,40}}?(?:\ben\s+|,\s*|\(\s*)(?:19|20)\d{{2}}\b"
+    rf"|\bne\s*(?:le\s*:\s*\S|:\s*(?:{FR_DATE_RE}|(?:19|20)\d{{2}}\b)|(?:en|le)\s+(?:{FR_DATE_RE}|(?:19|20)\d{{2}}\b)|a\s+[^.;:\n]{{1,45}}?\ble\s*(?::\s*)?{FR_DATE_RE})",
     re.IGNORECASE,
 )
 
@@ -126,6 +147,18 @@ MARITAL_TEXT_RE = re.compile(
     r"situation\s+familiale|statut\s+marital|situation\s+matrimoniale|statut\s+matrimonial)\b"
     r"|\b(?:married|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|"
     r"mari[eé](?:e|\(e\))?|c[eé]libataire|pacs[eé](?:e|\(e\))?|divorc[eé](?:e|\(e\))?|veuf|veuve|s[eé]par[eé](?:e|\(e\))?)\s*:",
+    re.IGNORECASE,
+)
+
+ITEM_MARITAL_RE = re.compile(
+    r"^\s*(?:"
+    r"(?:married|widowed|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|separad[oa]|"
+    r"mari(?:[é](?:e|\(e\))?|e(?:e|\(e\)))|c[eé]libataire|pacs[eé](?:e|\(e\))?|divorc[eé](?:e|\(e\))?|veuf|veuve|s[eé]par[eé](?:e|\(e\))?)"
+    r"(?:\s*(?:[.,;:!|/()\u2013\u2014].*|-\s.*)"
+    r"|\s+(?:(?:et|y|and)\s+[^;\n]{0,30}?\b|(?:avec|con|with|sans|sin|no)\s+)?(?:\d+\s+|un[ea]?\s+|deux\s+|trois\s+|quatre\s+|dos\s+|tres\s+|one\s+|two\s+|three\s+)?(?:enfants?|children|child|kids?|hij[oa]s?)\b.*)?"
+    r"|(?:single|divorced|separated)(?:\s*[.!]?|\s*(?:[,;:!|/()\u2013\u2014-]\s*|\s+(?:with|no)\s+)(?:\d+\s+|one\s+|two\s+|three\s+|no\s+)?(?:children|child|kids?)\b.*)"
+    r"|marie\s*(?:[,;:!|/()\u2013\u2014-]\s*|\s+(?:avec|sans)\s+)(?:\d+\s+|un[ea]?\s+|deux\s+|trois\s+|sans\s+)?enfants?\b.*"
+    r")\s*$",
     re.IGNORECASE,
 )
 
@@ -146,16 +179,22 @@ NATIONAL_ID_LABEL_RE = (
 )
 
 NATIONAL_ID_TEXT_RE = re.compile(
-    rf"\b{NATIONAL_ID_LABEL_RE}\s*[:=#]\s*\S"
+    rf"\b{NATIONAL_ID_LABEL_RE}\s*[:=]\s*\S"
+    rf"|\b(?!cni\b|nir\b){NATIONAL_ID_LABEL_RE}\s*#\s*\S"
+    r"|\bs[eé]cu\s*[:=]\s*\d"
+    r"|\bss\s*[:=]\s*(?:\d{3}-\d{2}-\d{4}|[12](?:[\s.-]?\d{2}){2}[\s.-]?(?:\d{2}|2[AB])[\s.-]?\d{3}|\d{9,})\b"
     rf"|\b{NATIONAL_ID_LABEL_RE}\s+"
-    r"(?:no(?:\.|\b)|n\.?[º°]\.?|n\.?o(?:\.|\b)|num(?:ber)?(?:\.|\b)|n[uú]m[eé]ro\b|n[uú]m(?:\.|\b)|id\b)"
+    r"(?:no(?:\.|\b)|n\.?\s*[º°]\.?|n\.?o(?:\.|\b)|num(?:ber)?(?:\.|\b)|n[uú]m[eé]ro\b|n[uú]m(?:\.|\b)|id\b)"
     r"\s*(?:[:=#]\s*\S|[-#]?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
-    r"|\b(?:n[uú]m[eé]ro|n\.?[º°]\.?|n\.?o\.?|num\.?)\s+(?:de\s+|d['\u2019])"
-    r"(?:pasaporte|passeport|seguridad\s+social|seguro\s+social|s[eé]curit[eé]\s+sociale|"
+    r"|\b(?:n\.?\s*[º°]\.?\s*|(?:n[uú]m[eé]ro|n[uú]m\.?|n\.?o\.|no(?=\s+(?:de\b|(?:s[eé]cu|ss|nir|cni|insee)\s*(?:[:=#]|\d{5}))))\s+)"
+    r"(?:de\s+|d['\u2019])?"
+    r"(?:pasaporte|passeport|seguridad\s+social|seguro\s+social|s[eé]curit[eé]\s+sociale|s[eé]cu|ss|"
     r"documento\s+(?:nacional\s+)?de\s+identidad|carte\s+(?:nationale\s+)?d['\u2019\s]identit[eé]|"
     r"pi[eè]ce\s+d['\u2019\s]identit[eé]|identidad|identit[eé]|c[eé]dula|dni|nie|nif|nss|nir|cni|insee|rfc|curp)\b"
     r"\s*(?:[:=#]\s*\S|[-#]?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
-    r"|\b(?:ssn|dni|curp|nie|nif|nss|nir|cni)\s+#?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+\b"
+    r"|\b(?:ssn|dni|curp|nie|nif|nss)\s+#?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+\b"
+    r"|\bnir\s+#?\s*(?:[12][\s.-]?\d{2}[\s.-]?(?:0[1-9]|1[0-2])[\s.-]?(?:\d{2}|2[AB])[\s.-]?\d{3}[\s.-]?\d{3}(?:[\s.-]?\d{2})?|(?:\d[\s.]?){10,}\d)\b"
+    r"|\bcni\s+#?\s*(?:(?:\d[ -]?){8,}\d|(?-i:(?=[A-Z0-9]*\d)[A-Z0-9]{9,12}))\b"
     r"|\brfc\s+#?\s*(?:[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{2,3}|\d{6,})\b"
     r"|\b(?:passport|pasaporte|passeport)\s+#?\s*(?=[A-Z0-9-]*\d)[A-Z0-9-]{5,}\b"
     r"|\b(?:national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social|s[eé]curit[eé]\s+sociale|"
@@ -166,7 +205,8 @@ NATIONAL_ID_TEXT_RE = re.compile(
 )
 
 CONTACT_NATIONAL_ID_RE = re.compile(
-    rf"^\s*(?:(?:(?:n[uú]m[eé]ro|n\.?[º°]\.?|n\.?o\.?|num\.?)\s+(?:de\s+|d['\u2019]))?{NATIONAL_ID_LABEL_RE}(?:\b.*)?|"
+    rf"^\s*(?:(?:(?:n\.?\s*[º°]\.?\s*|(?:n[uú]m[eé]ro|n\.?o\.?|n[uú]m\.?)\s+)(?:de\s+|d['\u2019])?)?(?:{NATIONAL_ID_LABEL_RE}|s[eé]cu)(?:\b.*)?|"
+    r"(?:n\.?\s*[º°]\.?\s*|(?:n[uú]m[eé]ro|n\.?o\.|n[uú]m\.?)\s+)(?:de\s+)?ss(?:\b.*)?|"
     r"\d{3}-\d{2}-\d{4}|"
     r"\d{8}[-\s]?[A-HJ-NP-TV-Z]|"
     r"[XYZ][-\s]?\d{7}[-\s]?[A-Z]|"
@@ -220,13 +260,13 @@ STREET_APT_RE = re.compile(
 STREET_EN_RE = re.compile(
     r"\b\d+[A-Za-z]?(?!st\b|nd\b|rd\b|th\b)\s+"
     r"(?:[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.'-]+\s+){1,4}"
-    r"(?:street|st\.?|avenue|ave\.?|road|rd\.?|boulevard|blvd\.?|lane|ln\.?|"
+    r"(?:street|st\.?|avenue|ave\.?|av\.?|road|rd\.?|boulevard|blvd\.?|bd\.?|lane|ln\.?|"
     r"drive|dr\.?|court|ct\.?|way|place|pl\.?|terrace|ter\.?|parkway|pkwy\.?|"
     r"circle|cir\.?|highway|hwy\.?)(?=\b|[\s.,;)]|$)",
     re.IGNORECASE,
 )
 STREET_ES_RE = re.compile(
-    r"(?:\b(?:calle|avenida|avda|av|bulevar|boulevard|blvd|paseo|plaza|carrera|camino|pasaje|carretera|calzada|calz|prolongaci[oó]n|prol|rambla|ronda|traves[ií]a)\.?(?=\s)|(?:^|\s)c/)"
+    r"(?:\b(?:calle|avenida|avda|av|bulevar|boulevard|blvd|bd|paseo|plaza|carrera|camino|pasaje|carretera|calzada|calz|prolongaci[oó]n|prol|rambla|ronda|traves[ií]a)\.?(?=\s)|(?:^|\s)c/)"
     r"\s*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.' -]{1,60}?(?:,?\s*(?:n\.?[º°o]?|n[uú]m\.?|#)?\s*\d+)\b",
     re.IGNORECASE,
 )
@@ -234,7 +274,8 @@ STREET_FR_RE = re.compile(
     r"\b\d+(?:\s*(?i:bis|ter))?\b,?[ \t\u00a0\u202f]+"
     r"(?:"
     r"(?i:rue|boulevard|impasse)\b[ \t\u00a0\u202f]+[A-Za-zÀ-ÖØ-öø-ÿŒœŸ0-9]"
-    r"|(?i:avenue|cours|place|quai|chemin|all[eé]e)\b"
+    r"|(?i:av|ave|bd|blvd|boul)\.[ \t\u00a0\u202f]+[A-Za-zÀ-ÖØ-öø-ÿŒœŸ0-9]"
+    r"|(?:(?i:avenue|cours|place|quai|chemin|all[eé]e|blvd|boul)|(?-i:[Aa]ve?|[Bb]d))\b"
     r"(?:"
     r"[ \t\u00a0\u202f]+(?:(?i:(?:de[ \t\u00a0\u202f]+la|de|du|des|la)[ \t\u00a0\u202f]+|(?:de[ \t\u00a0\u202f]+)?l['\u2019][ \t\u00a0\u202f]*|d['\u2019][ \t\u00a0\u202f]*))?[A-ZÀ-ÖØ-ÞŒŸ]"
     r"|(?:[ \t\u00a0\u202f]+[^.;\n]{0,50}?)?(?:,[ \t\u00a0\u202f]*|[ \t\u00a0\u202f]+)\d{5}\b"
@@ -297,11 +338,19 @@ NUMBER_RE = re.compile(
         | \d+
     )
     (?:
-        \s*(?P<attached_mult>mds?(?=\s*(?:€|eur))|[mM]{{2}}|[bB][nN]|[kKmMbB])(?:(?={CURRENCY_CODES_RE}\b)|(?![A-Za-z0-9_&]))
+        \s*(?P<attached_mult>(?-i:[Mm]ds?)|mrds?|[mM]{{2}}|[bB][nN]|[kKmMbB])(?:(?={CURRENCY_CODES_RE}\b)|(?![A-Za-z0-9_&]))
         | \s+(?P<word_mult>
             mil\s+millones
+            | (?:milles?|milliers?)\s+(?:de\s+)?milliards?
+            | (?:milles?|milliers?)\s+(?:de\s+)?millions?
+            | centaines?\s+de\s+milliards?
+            | centaines?\s+de\s+millions?
+            | centaines?\s+de\s+milliers?
             | millardos?
             | millones|mill[oó]n
+            | milles?
+            | milliers?
+            | centaines?
             | mil
             | trillions?
             | billions?
@@ -316,10 +365,16 @@ NUMBER_RE = re.compile(
 )
 
 MULTIPLIERS = {
+    "centaine": Decimal("100"),
+    "centaines": Decimal("100"),
     "k": Decimal("1000"),
     "thousand": Decimal("1000"),
     "thousands": Decimal("1000"),
     "mil": Decimal("1000"),
+    "mille": Decimal("1000"),
+    "milles": Decimal("1000"),
+    "millier": Decimal("1000"),
+    "milliers": Decimal("1000"),
     "m": Decimal("1000000"),
     "mm": Decimal("1000000"),
     "mn": Decimal("1000000"),
@@ -333,6 +388,8 @@ MULTIPLIERS = {
     "bn": Decimal("1000000000"),
     "md": Decimal("1000000000"),
     "mds": Decimal("1000000000"),
+    "mrd": Decimal("1000000000"),
+    "mrds": Decimal("1000000000"),
     "billion": Decimal("1000000000"),
     "billions": Decimal("1000000000"),
     "millardo": Decimal("1000000000"),
@@ -474,7 +531,13 @@ def _multiplier_values(attached_raw: str | None, word_raw: str | None) -> set[De
         return {MULTIPLIERS[attached_raw.casefold()]}
     if word_raw is not None:
         mult_key = " ".join(word_raw.casefold().split())
-        return {MULTIPLIERS[mult_key]}
+        if mult_key in MULTIPLIERS:
+            return {MULTIPLIERS[mult_key]}
+        prod = Decimal("1")
+        for part in mult_key.split():
+            if part != "de":
+                prod *= MULTIPLIERS[part]
+        return {prod}
     return {Decimal("1")}
 
 
@@ -904,9 +967,17 @@ def _strip_accents(text: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFD", text) if not unicodedata.combining(ch))
 
 
+# Swiss and Belgian order, number last; only used on contact and location lines.
+STREET_FR_NUMBER_LAST_RE = re.compile(
+    r"\b(?:rue|avenue|boulevard|impasse|chemin|quai|place|all[eé]e|cours)\s+[^,;|\n]{2,40}?\s+\d{1,4}(?:\s?(?:bis|ter|[a-d]))?\b",
+    re.IGNORECASE,
+)
+
+
 def _has_french_street_address(text: str) -> bool:
     scrubbed = EMAIL_OR_URL_RE.sub(" ", unicodedata.normalize("NFC", text))
-    return bool(STREET_FR_RE.search(scrubbed))
+    probe = scrubbed.title() if not any(ch.islower() for ch in scrubbed) else scrubbed
+    return bool(STREET_FR_RE.search(probe))
 
 
 def _has_street_address(text: str) -> bool:
@@ -915,7 +986,8 @@ def _has_street_address(text: str) -> bool:
         STREET_APT_RE.search(scrubbed)
         or STREET_EN_RE.search(scrubbed)
         or STREET_ES_RE.search(scrubbed)
-        or STREET_FR_RE.search(scrubbed)
+        or _has_french_street_address(text)
+        or STREET_FR_NUMBER_LAST_RE.search(scrubbed)
     )
 
 
@@ -947,11 +1019,14 @@ def _report_unexpected_cv_key(loc: str, key: str, problems: list[str], in_educat
 
 def _check_personal_data_text(text_str: str, loc: str, is_contact: bool, problems: list[str]) -> None:
     norm_text = unicodedata.normalize("NFC", text_str)
-    scrubbed_contact = EMAIL_OR_URL_RE.sub("", norm_text) if is_contact else ""
+    scrubbed_all = EMAIL_OR_URL_RE.sub("", norm_text)
+    scrubbed_contact = scrubbed_all if is_contact else ""
     if DOB_TEXT_RE.search(norm_text):
         _add(problems, loc, "date of birth in CV item is refused; remove personal birth data")
-    if MARITAL_TEXT_RE.search(norm_text) or (
-        is_contact and scrubbed_contact.strip() and CONTACT_MARITAL_RE.match(scrubbed_contact)
+    if (
+        MARITAL_TEXT_RE.search(norm_text)
+        or (scrubbed_all.strip() and ITEM_MARITAL_RE.match(scrubbed_all))
+        or (is_contact and scrubbed_contact.strip() and CONTACT_MARITAL_RE.match(scrubbed_contact))
     ):
         _add(problems, loc, "marital status in CV item is refused; remove personal marital status")
     if NATIONAL_ID_TEXT_RE.search(norm_text) or (
@@ -1833,14 +1908,21 @@ def _active_sections(cv_data: dict[str, object]) -> set[str]:
     }
 
 
+def _is_standalone_heading(line: str) -> bool:
+    s = line.strip()
+    return bool(s) and not BULLET_LINE_RE.match(s) and _heading_key(s) is not None
+
+
 def _is_dropped_heading_line(line: str, section: str = "") -> bool:
-    norm = _norm_heading_token(line)
+    s = line.strip()
+    if not s or BULLET_LINE_RE.match(s):
+        return False
+    norm = _norm_heading_token(s)
     if not norm:
         return False
     return (
         norm in HEADING_KEY_BY_NAME
         or norm in EXTRA_DROPPED_HEADINGS
-        or bool(re.match(r"^#{1,6}\s+\S", line))
         or (bool(section) and norm == _norm_heading_token(section))
     )
 
@@ -1853,12 +1935,12 @@ def _is_heading_entry(entry: dict[str, object]) -> bool:
     if ctype == "removed":
         return bool(b_lines) and all(_is_dropped_heading_line(ln, sec) for ln in b_lines)
     if ctype == "added":
-        return bool(a_lines) and all(_heading_key(ln) is not None for ln in a_lines)
+        return bool(a_lines) and all(_is_standalone_heading(ln) for ln in a_lines)
     return (
         bool(b_lines)
         and bool(a_lines)
-        and all(_is_dropped_heading_line(ln, sec) for ln in b_lines)
-        and all(_heading_key(ln) is not None for ln in a_lines)
+        and all(_is_standalone_heading(ln) for ln in b_lines)
+        and all(_is_standalone_heading(ln) for ln in a_lines)
     )
 
 
@@ -2017,13 +2099,9 @@ def _norm_format_tokens(text: str) -> list[str]:
     cleaned_lines: list[str] = []
     for raw in text.splitlines():
         ln = raw.strip()
-        if not ln or _heading_key(ln) is not None or _norm_heading_token(ln) in EXTRA_DROPPED_HEADINGS or re.match(r"^#{1,6}\s+\S", ln):
+        if not ln or _is_standalone_heading(ln):
             continue
         ln = BULLET_LINE_RE.sub("", ln).strip()
-        if ":" in ln:
-            head, rest = ln.split(":", 1)
-            if rest.strip() and (_heading_key(head) is not None or _norm_heading_token(head) in EXTRA_DROPPED_HEADINGS):
-                ln = rest.strip()
         if ln:
             cleaned_lines.append(ln)
     tokens, _ = _tokenize_words(" ".join(cleaned_lines))
