@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import difflib, html, io, json, math, os, re, sys, tempfile, unicodedata
+import contextlib, difflib, html, io, json, logging, math, os, re, sys, tempfile, unicodedata
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 import pypdf
@@ -12,9 +12,9 @@ from reportlab.platypus import Flowable, HRFlowable, Paragraph, SimpleDocTemplat
 from reportlab.platypus.doctemplate import LayoutError
 
 STARTER_CONFIG = {
-    "paper": "A4",
-    "cv_language": "en",
-    "chat_language": "es",
+    "paper": "",
+    "cv_language": "",
+    "chat_language": "",
     "readback_quote": "",
 }
 
@@ -45,7 +45,7 @@ GAP_KEYS = {"id", "topic", "role", "question", "severity", "status", "answer", "
 CV_SINGLE_ITEM_KEYS = ("name", "headline", "summary")
 CV_OPTIONAL_SINGLE_ITEM_KEYS = ("earlier_career",)
 CV_LIST_ITEM_KEYS = ("contact", "skills")
-CV_OPTIONAL_LIST_ITEM_KEYS = ("impact", "certifications", "languages")
+CV_OPTIONAL_LIST_ITEM_KEYS = ("impact", "certifications", "publications", "languages")
 CV_ALLOWED_KEYS = (
     set(CV_SINGLE_ITEM_KEYS)
     | set(CV_OPTIONAL_SINGLE_ITEM_KEYS)
@@ -53,7 +53,8 @@ CV_ALLOWED_KEYS = (
     | set(CV_OPTIONAL_LIST_ITEM_KEYS)
     | {"experience", "education"}
 )
-EXP_ALLOWED_KEYS = {"role", "title", "employer", "location", "dates", "bullets"}
+EXP_ALLOWED_KEYS = {"role", "title", "employer", "location", "dates", "about", "bullets"}
+BREAK_ALLOWED_KEYS = {"break", "dates"}
 ITEM_KEYS = {"text", "fact_ids"}
 
 PHOTO_KEY_WORDS = ("photo", "image", "img", "avatar", "picture", "headshot", "portrait", "thumbnail")
@@ -436,17 +437,23 @@ def _extract_contact_digits(text: str) -> list[tuple[str, str]]:
     return groups
 
 
-def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool) -> None:
+def _emit_quote_warn(fid: str, raw: str, warned: set[str]) -> None:
+    msg = " ".join(
+        f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
+    )
+    if msg not in warned:
+        warned.add(msg)
+        print(msg, file=sys.stderr)
+
+
+def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool, warned: set[str]) -> None:
     if is_contact:
         quote_digits = {digits for _, digits in _extract_contact_digits(quote)}
         warned_digits: set[str] = set()
         for raw, digits in _extract_contact_digits(text):
             if digits not in quote_digits and digits not in warned_digits:
                 warned_digits.add(digits)
-                msg = " ".join(
-                    f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
-                )
-                print(msg, file=sys.stderr)
+                _emit_quote_warn(fid, raw, warned)
         return
 
     quote_digits = {digits for _, digits in _extract_contact_digits(quote)}
@@ -463,10 +470,7 @@ def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool) -> Non
             spans.append(match.span())
             if digits not in quote_digits and digits not in warned_digits:
                 warned_digits.add(digits)
-                msg = " ".join(
-                    f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
-                )
-                print(msg, file=sys.stderr)
+                _emit_quote_warn(fid, raw, warned)
 
     if spans:
         chars = list(text)
@@ -477,15 +481,11 @@ def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool) -> Non
     else:
         remainder = text
 
-    warned_nums: set[frozenset[Decimal]] = set()
+    warned_vals: set[Decimal] = set()
     for raw, vals in _extract_numbers(remainder):
-        key = frozenset(vals)
-        if not (vals & quote_nums) and key not in warned_nums:
-            warned_nums.add(key)
-            msg = " ".join(
-                f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
-            )
-            print(msg, file=sys.stderr)
+        if not (vals & quote_nums) and not (vals & warned_vals):
+            warned_vals |= vals
+            _emit_quote_warn(fid, raw, warned)
 
 
 def _check_fact_entry(
@@ -493,6 +493,8 @@ def _check_fact_entry(
     index: int,
     seen_ids: set[str],
     norm_original: str | None,
+    unconfirmed_ids: list[str],
+    warned: set[str],
     problems: list[str],
 ) -> dict[str, object] | None:
     fallback_id = f"facts.json[{index}]"
@@ -525,7 +527,7 @@ def _check_fact_entry(
     if not isinstance(status, str) or status not in VALID_FACT_STATUSES:
         _add(problems, fid, "status must be 'unconfirmed', 'confirmed' or 'rejected'; set a valid status")
     elif status == "unconfirmed":
-        _add(problems, fid, "fact is still 'unconfirmed'; confirm it with the user or mark it 'rejected'")
+        unconfirmed_ids.append(fid)
 
     quote = entry.get("quote")
     if not _is_nonempty_str(quote):
@@ -555,7 +557,7 @@ def _check_fact_entry(
         _add(problems, fid, "'approximate' must be a boolean (true or false); fix or omit 'approximate'")
 
     if _is_nonempty_str(text) and _is_nonempty_str(quote):
-        _warn_fact_numbers(fid, str(text), str(quote), "contact" in valid_topics)
+        _warn_fact_numbers(fid, str(text), str(quote), "contact" in valid_topics, warned)
 
     return {
         "id": fid if _is_nonempty_str(raw_id) else None,
@@ -570,30 +572,32 @@ def _check_fact_entry(
 def _check_facts(
     ws: Path,
     original_text: str | None,
+    warned: set[str],
     problems: list[str],
-) -> tuple[list[dict[str, object]] | None, dict[str, dict[str, object]] | None]:
+) -> tuple[list[dict[str, object]] | None, dict[str, dict[str, object]] | None, list[str]]:
     ok, data = _read_json(ws / "facts.json", "facts.json", problems)
     if not ok:
-        return None, None
+        return None, None, []
     if not isinstance(data, list):
         _add(problems, "facts.json", "root value must be a JSON array; replace with [...]")
-        return None, None
+        return None, None, []
     if not data:
         _add(problems, "facts.json", "facts.json is empty; extract facts at intake before running check")
-        return [], {}
+        return [], {}, []
 
     norm_original = " ".join(original_text.split()) if original_text is not None else None
     seen_ids: set[str] = set()
+    unconfirmed_ids: list[str] = []
     parsed: list[dict[str, object]] = []
     by_id: dict[str, dict[str, object]] = {}
     for idx, entry in enumerate(data):
-        item = _check_fact_entry(entry, idx, seen_ids, norm_original, problems)
+        item = _check_fact_entry(entry, idx, seen_ids, norm_original, unconfirmed_ids, warned, problems)
         if item is not None:
             parsed.append(item)
             fid = item["id"]
             if isinstance(fid, str) and fid not in by_id:
                 by_id[fid] = item
-    return parsed, by_id
+    return parsed, by_id, unconfirmed_ids
 
 
 def _check_gap_entry(
@@ -700,8 +704,10 @@ def _check_gaps(
     parsed: list[dict[str, object]] = []
     education_declined = False
     for idx, entry in enumerate(data):
+        before_len = len(problems)
         item = _check_gap_entry(entry, idx, seen_ids, facts_by_id, problems)
         if item is not None:
+            item["had_problem"] = len(problems) > before_len
             parsed.append(item)
             if item["topic"] == "education" and item["status"] == "declined":
                 education_declined = True
@@ -755,6 +761,8 @@ def _check_topic_coverage(
     for topic, can_decline in ALWAYS_BLOCKING_TOPICS.items():
         if topic in PER_ROLE_TOPICS:
             continue
+        if any(g.get("topic") == topic and g.get("had_problem") for g in gaps):
+            continue
         if topic in GAP_ONLY_TOPICS:
             if not any(_gap_covers(g, topic, can_decline) for g in gaps):
                 action = "answered or declined" if can_decline else "answered"
@@ -777,6 +785,8 @@ def _check_topic_coverage(
 
     for role in _roles_needing_coverage(facts, gaps, cv_roles):
         for topic in PER_ROLE_TOPICS:
+            if any(g.get("topic") == topic and g.get("role") == role and g.get("had_problem") for g in gaps):
+                continue
             can_decline = ALWAYS_BLOCKING_TOPICS[topic]
             covered = any(_gap_covers(g, topic, can_decline, role) for g in gaps) or any(
                 _fact_covers(f, topic, role) for f in facts
@@ -1021,6 +1031,17 @@ def _check_cv_experience(
         if not isinstance(entry, dict):
             _add(problems, base_loc, "experience entry must be a JSON object; replace with {...}")
             continue
+        if "break" in entry:
+            tag = f"experience[{idx}]"
+            for key in entry:
+                if key not in BREAK_ALLOWED_KEYS:
+                    _report_unexpected_cv_key(f"cv.json ({tag}.{key})", str(key), problems)
+            _check_cv_item(entry["break"], f"cv.json ({tag}.break)", facts_by_id, problems)
+            if "dates" not in entry:
+                _add(problems, f"cv.json ({tag}.dates)", "missing required field 'dates'; add an item")
+            else:
+                _check_cv_item(entry["dates"], f"cv.json ({tag}.dates)", facts_by_id, problems)
+            continue
         role = entry.get("role")
         if not _is_nonempty_str(role):
             _add(problems, f"{base_loc}.role", "missing or empty 'role'; set a role id like 'R-1'")
@@ -1053,6 +1074,14 @@ def _check_cv_experience(
                 is_location=True,
             )
 
+        if "about" in entry:
+            _check_cv_item(
+                entry["about"],
+                f"cv.json ({role_tag}.about)",
+                facts_by_id,
+                problems,
+            )
+
         if "bullets" not in entry:
             _add(problems, f"cv.json ({role_tag}.bullets)", "missing required field 'bullets'; add a non-empty list of items")
         else:
@@ -1071,7 +1100,7 @@ def _peek_cv_roles(data: object) -> set[str]:
     exp = data.get("experience")
     if isinstance(exp, list):
         for entry in exp:
-            if isinstance(entry, dict) and _is_nonempty_str(entry.get("role")):
+            if isinstance(entry, dict) and "break" not in entry and _is_nonempty_str(entry.get("role")):
                 roles.add(str(entry["role"]))
     return roles
 
@@ -1160,7 +1189,8 @@ def check(ws: str | os.PathLike[str]) -> list[str]:
     original_text = _read_text(ws_path / "original.md", "original.md", problems)
     if original_text is not None and not original_text.strip():
         _add(problems, "original.md", "original.md is empty; paste the original CV text before running check")
-    facts, facts_by_id = _check_facts(ws_path, original_text, problems)
+    warned: set[str] = set()
+    facts, facts_by_id, unconfirmed_ids = _check_facts(ws_path, original_text, warned, problems)
     gaps, education_declined = _check_gaps(ws_path, facts_by_id, problems)
 
     cv_path = ws_path / "cv.json"
@@ -1175,6 +1205,16 @@ def check(ws: str | os.PathLike[str]) -> list[str]:
     if facts is not None and gaps is not None:
         _check_topic_coverage(facts, gaps, cv_roles, problems)
 
+    if len(unconfirmed_ids) == 1:
+        _add(problems, unconfirmed_ids[0], "fact is still 'unconfirmed'; confirm it with the user or mark it 'rejected'")
+    elif len(unconfirmed_ids) > 1:
+        shown = ", ".join(unconfirmed_ids[:3]) + (", ..." if len(unconfirmed_ids) > 3 else "")
+        _add(
+            problems,
+            "facts.json",
+            f"{len(unconfirmed_ids)} facts are still unconfirmed ({shown}); confirm them with the user or mark them 'rejected'",
+        )
+
     if has_cv:
         problems.extend(cv_problems)
         if cv_ok:
@@ -1184,6 +1224,13 @@ def check(ws: str | os.PathLike[str]) -> list[str]:
 
 
 FONT_STEPS = (10.5, 10.0, 9.5, 9.0)
+PDF_CREATOR = "cv-polish"
+HTML_GENERATOR_META = '<meta name="generator" content="cv-polish">'
+HTML_GENERATOR_RE = re.compile(
+    r"<meta\b[^>]*\b(?:name=[\"']generator[\"'][^>]*\bcontent=[\"']cv-polish[\"']"
+    r"|content=[\"']cv-polish[\"'][^>]*\bname=[\"']generator[\"'])[^>]*>",
+    re.IGNORECASE,
+)
 CHANGE_TYPES = ("changed", "added", "removed", "kept")
 CHANGE_KEYS = {"type", "section", "before", "after", "reason", "fact_ids"}
 SLUG_TRANSLATE = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"})
@@ -1199,9 +1246,9 @@ PREFERRED_TTF_NAMES = (
 DEPRIORITIZED_TTF_TOKENS = ("italic", "oblique", "bold", "webdings", "wingdings", "zapf", "symbol", "ornament", "braille")
 SECTION_HEADINGS = {
     "en": {"summary": "SUMMARY", "impact": "KEY IMPACT", "experience": "EXPERIENCE", "earlier_career": "EARLIER CAREER",
-           "skills": "SKILLS", "education": "EDUCATION", "certifications": "CERTIFICATIONS", "languages": "LANGUAGES"},
+           "skills": "SKILLS", "education": "EDUCATION", "certifications": "CERTIFICATIONS", "publications": "PUBLICATIONS", "languages": "LANGUAGES"},
     "es": {"summary": "RESUMEN", "impact": "IMPACTO CLAVE", "experience": "EXPERIENCIA", "earlier_career": "EXPERIENCIA ANTERIOR",
-           "skills": "HABILIDADES", "education": "EDUCACIÓN", "certifications": "CERTIFICACIONES", "languages": "IDIOMAS"},
+           "skills": "HABILIDADES", "education": "EDUCACIÓN", "certifications": "CERTIFICACIONES", "publications": "PUBLICACIONES", "languages": "IDIOMAS"},
 }
 DIFF_LABELS = {
     "en": {"title": "CV Changes", "subtitle": "Comparison of original CV vs. updated CV", "legend_intro": "Highlighting guide:",
@@ -1248,16 +1295,6 @@ def _name_slug(name_text: str) -> str:
     return "_".join(words) if words else "candidate"
 
 
-def _peek_slug(ws_path: Path) -> str | None:
-    try:
-        data = json.loads((ws_path / "cv.json").read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("name"), dict) and _is_nonempty_str(data["name"].get("text")):
-            return _name_slug(str(data["name"]["text"]))
-    except Exception:
-        pass
-    return None
-
-
 def _unlink_quiet(path: Path | None) -> None:
     if path is not None:
         try:
@@ -1266,19 +1303,60 @@ def _unlink_quiet(path: Path | None) -> None:
             pass
 
 
+def _is_own_pdf(path: Path) -> bool:
+    logger = logging.getLogger("pypdf")
+    prev_level = logger.level
+    logger.setLevel(logging.CRITICAL + 1)
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            meta = pypdf.PdfReader(str(path)).metadata
+        return bool(meta and getattr(meta, "creator", meta.get("/Creator")) == PDF_CREATOR)
+    except Exception:
+        return False
+    finally:
+        logger.setLevel(prev_level)
+
+
+def _is_own_html(path: Path) -> bool:
+    try:
+        with path.open("r", encoding="utf-8", errors="ignore") as fh:
+            head = re.split(r"</head\s*>|<body\b", fh.read(8192), maxsplit=1, flags=re.IGNORECASE)[0]
+        return bool(HTML_GENERATOR_RE.search(head))
+    except OSError:
+        return False
+
+
+def _cleanup_own_outputs(ws_path: Path, suffix: str) -> None:
+    if not ws_path.is_dir():
+        return
+    checker = _is_own_pdf if suffix == ".pdf" else _is_own_html
+    try:
+        entries = list(ws_path.iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        if not entry.is_symlink() and entry.is_file() and entry.name.lower().endswith(suffix) and checker(entry):
+            _unlink_quiet(entry)
+
+
 def _iter_cv_items(cv_data: dict[str, object]) -> list[str]:
     items = [str(cv_data["name"]["text"])] + [str(it["text"]) for it in cv_data["contact"]]  # type: ignore[index,attr-defined]
     items.extend([str(cv_data["headline"]["text"]), str(cv_data["summary"]["text"])])  # type: ignore[index]
     items.extend(str(it["text"]) for it in cv_data.get("impact", []))  # type: ignore[index,attr-defined]
     for role in cv_data["experience"]:  # type: ignore[attr-defined]
+        if "break" in role:  # type: ignore[operator]
+            items.extend([str(role["break"]["text"]), str(role["dates"]["text"])])  # type: ignore[index]
+            continue
         items.extend([str(role["title"]["text"]), str(role["employer"]["text"])])  # type: ignore[index]
         if "location" in role:  # type: ignore[operator]
             items.append(str(role["location"]["text"]))  # type: ignore[index]
         items.append(str(role["dates"]["text"]))  # type: ignore[index]
+        if "about" in role:  # type: ignore[operator]
+            items.append(str(role["about"]["text"]))  # type: ignore[index]
         items.extend(str(b["text"]) for b in role["bullets"])  # type: ignore[index]
     if "earlier_career" in cv_data:
         items.append(str(cv_data["earlier_career"]["text"]))  # type: ignore[index]
-    for key in ("skills", "education", "certifications", "languages"):
+    for key in ("skills", "education", "certifications", "publications", "languages"):
         items.extend(str(it["text"]) for it in cv_data.get(key, []))  # type: ignore[index,attr-defined]
     return items
 
@@ -1377,23 +1455,27 @@ class _BulletParagraph(Paragraph):
 
 
 class _RoleHeader(Flowable):
-    def __init__(self, title: str, employer: str, location: str | None, dates: str, reg_font: str, bold_font: str, size: float, leading: float, sb: float, sa: float) -> None:
+    def __init__(self, title: str, employer: str | None, location: str | None, dates: str, reg_font: str, bold_font: str, size: float, leading: float, sb: float, sa: float, keep_next: bool = True) -> None:
         super().__init__()
         self.title, self.employer, self.location, self.dates = title, employer, location, dates
         self.reg_font, self.bold_font, self.size, self.leading = reg_font, bold_font, size, leading
-        self.spaceBefore, self.spaceAfter, self.keepWithNext = sb, sa, True
+        self.spaceBefore, self.spaceAfter, self.keepWithNext = sb, sa, keep_next
         self._fallback: Paragraph | None = None
         self._avail_w = 0.0
 
+    def _heading(self) -> str:
+        return f"{self.title}, {self.employer}" if self.employer is not None else self.title
+
     def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
         self._avail_w = availWidth
+        heading = self._heading()
         loc_part = f", {self.location}" if self.location else ""
-        total_w = pdfmetrics.stringWidth(f"{self.title}, {self.employer}", self.bold_font, self.size) + pdfmetrics.stringWidth(loc_part, self.reg_font, self.size) + 14.0 + pdfmetrics.stringWidth(self.dates, self.reg_font, self.size)
+        total_w = pdfmetrics.stringWidth(heading, self.bold_font, self.size) + pdfmetrics.stringWidth(loc_part, self.reg_font, self.size) + 14.0 + pdfmetrics.stringWidth(self.dates, self.reg_font, self.size)
         if total_w <= availWidth:
             self._fallback = None
             return availWidth, self.leading
         loc_html = f", <font color='#475569'>{_esc(self.location)}</font>" if self.location else ""
-        markup = f"<b>{_esc(self.title)}, {_esc(self.employer)}</b>{loc_html}  ·  <font color='#475569'>{_esc(self.dates)}</font>"
+        markup = f"<b>{_esc(heading)}</b>{loc_html}  ·  <font color='#475569'>{_esc(self.dates)}</font>"
         self._fallback = Paragraph(markup, ParagraphStyle("RW", fontName=self.reg_font, fontSize=self.size, leading=self.leading, textColor=colors.HexColor("#111827")))
         return self._fallback.wrap(availWidth, availHeight)
 
@@ -1406,7 +1488,7 @@ class _RoleHeader(Flowable):
         c.saveState()
         c.setFillColor(colors.HexColor("#111827"))
         c.setFont(self.bold_font, self.size)
-        heading = f"{self.title}, {self.employer}"
+        heading = self._heading()
         c.drawString(0, y, heading)
         x = pdfmetrics.stringWidth(heading, self.bold_font, self.size)
         c.setFont(self.reg_font, self.size)
@@ -1426,6 +1508,7 @@ def _build_flowables(cv_data: dict[str, object], headings: dict[str, str], reg_f
     head_st = ParagraphStyle("Headline", fontName=bold_font, fontSize=round(base_size + 1.3, 2), leading=round((base_size + 1.3) * 1.22, 2), textColor=slate, spaceAfter=3.0 * s)
     sec_st = ParagraphStyle("Sec", fontName=bold_font, fontSize=base_size, leading=leading, textColor=slate, spaceBefore=7.5 * s, spaceAfter=1.5 * s, keepWithNext=True)
     body_st = ParagraphStyle("Body", fontName=reg_font, fontSize=base_size, leading=leading, textColor=ink, spaceAfter=2.2 * s)
+    about_st = ParagraphStyle("About", fontName=reg_font, fontSize=contact_sz, leading=round(contact_sz * 1.26, 2), textColor=muted, spaceAfter=2.0 * s, keepWithNext=True)
     bullet_st = ParagraphStyle("Bullet", fontName=reg_font, fontSize=base_size, leading=leading, textColor=ink, leftIndent=10.5, spaceAfter=2.0 * s)
 
     flow: list[Flowable] = [
@@ -1448,14 +1531,21 @@ def _build_flowables(cv_data: dict[str, object], headings: dict[str, str], reg_f
             flow.append(_BulletParagraph(_esc(it["text"]), bullet_st))  # type: ignore[index]
     _add_sec("experience")
     for idx, role in enumerate(cv_data["experience"]):  # type: ignore[arg-type]
+        sb = 0.5 * s if idx == 0 else 9.0 * s
+        if "break" in role:  # type: ignore[operator]
+            flow.append(_RoleHeader(str(role["break"]["text"]), None, None, str(role["dates"]["text"]), reg_font, bold_font, base_size, leading, sb, 2.0 * s, False))  # type: ignore[index]
+            continue
         loc_txt = str(role["location"]["text"]) if "location" in role else None  # type: ignore[index,operator]
-        flow.append(_RoleHeader(str(role["title"]["text"]), str(role["employer"]["text"]), loc_txt, str(role["dates"]["text"]), reg_font, bold_font, base_size, leading, 0.5 * s if idx == 0 else 9.0 * s, 2.0 * s))  # type: ignore[index]
+        has_about = "about" in role  # type: ignore[operator]
+        flow.append(_RoleHeader(str(role["title"]["text"]), str(role["employer"]["text"]), loc_txt, str(role["dates"]["text"]), reg_font, bold_font, base_size, leading, sb, (1.2 if has_about else 2.0) * s))  # type: ignore[index]
+        if has_about:
+            flow.append(Paragraph(_esc(role["about"]["text"]), about_st))  # type: ignore[index]
         for b in role["bullets"]:  # type: ignore[index]
             flow.append(_BulletParagraph(_esc(b["text"]), bullet_st))  # type: ignore[index]
     if "earlier_career" in cv_data:
         _add_sec("earlier_career")
         flow.append(Paragraph(_esc(cv_data["earlier_career"]["text"]), body_st))  # type: ignore[index]
-    for key in ("skills", "education", "certifications", "languages"):
+    for key in ("skills", "education", "certifications", "publications", "languages"):
         entries = cv_data.get(key)
         if isinstance(entries, list) and entries:
             _add_sec(key)
@@ -1477,7 +1567,7 @@ def _build_pdf_bytes(cv_data: dict[str, object], headings: dict[str, str], paper
     flow_build, _ = _build_flowables(cv_data, headings, reg_font, bold_font, base_size)
     buf = io.BytesIO()
     try:
-        SimpleDocTemplate(buf, pagesize=paper_size, leftMargin=lr, rightMargin=lr, topMargin=tb, bottomMargin=tb).build(flow_build)
+        SimpleDocTemplate(buf, pagesize=paper_size, leftMargin=lr, rightMargin=lr, topMargin=tb, bottomMargin=tb, creator=PDF_CREATOR).build(flow_build)
     except LayoutError:
         return None, 2, max(1, math.ceil(max(total_h - usable_h, leading) / leading))
     pdf_bytes = buf.getvalue()
@@ -1493,6 +1583,10 @@ def _verify_pdf(pdf_path: Path, expected_items: list[str], problems: list[str]) 
         return False
     if len(reader.pages) != 1:
         _add(problems, "render", f"verified PDF has {len(reader.pages)} pages instead of 1")
+        return False
+    meta = reader.metadata
+    if not (meta and getattr(meta, "creator", meta.get("/Creator")) == PDF_CREATOR):
+        _add(problems, "render", "verified PDF is missing cv-polish Creator metadata")
         return False
     page = reader.pages[0]
     img_count = len(getattr(page, "images", ()))
@@ -1519,13 +1613,11 @@ def _verify_pdf(pdf_path: Path, expected_items: list[str], problems: list[str]) 
 
 def render(ws: str | os.PathLike[str]) -> list[str]:
     ws_path = Path(ws)
-    slug = _peek_slug(ws_path)
-    out_pdf = (ws_path / f"{slug}_cv.pdf") if slug else None
     problems = check(ws_path)
     if ws_path.is_dir() and not os.path.lexists(ws_path / "cv.json"):
         _add(problems, "cv.json", "file is missing; write cv.json before running render")
     if problems:
-        _unlink_quiet(out_pdf)
+        _cleanup_own_outputs(ws_path, ".pdf")
         return problems
 
     cfg = json.loads((ws_path / "config.json").read_text(encoding="utf-8"))
@@ -1534,10 +1626,10 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
     headings = SECTION_HEADINGS[str(cfg["cv_language"])]
     paper_size = pagesizes.A4 if cfg["paper"] == "A4" else pagesizes.LETTER
     expected_items = _iter_cv_items(cv_data)
-    active_headings = [headings["summary"], headings["experience"]] + [headings[k] for k in ("impact", "earlier_career", "skills", "education", "certifications", "languages") if cv_data.get(k)]
+    active_headings = [headings["summary"], headings["experience"]] + [headings[k] for k in ("impact", "earlier_career", "skills", "education", "certifications", "publications", "languages") if cv_data.get(k)]
     font_pair = _select_fonts("\n".join(expected_items + active_headings) + " ·,", problems)
     if font_pair is None:
-        _unlink_quiet(out_pdf)
+        _cleanup_own_outputs(ws_path, ".pdf")
         return problems
 
     if font_pair[0] == "Helvetica" or font_pair[0] == font_pair[1]:
@@ -1552,7 +1644,7 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
         last_pages, last_lines = page_count, lines_to_cut
     if chosen_bytes is None:
         _add(problems, "cv.json", f"CV overflows one {cfg['paper']} page at the 9pt floor ({last_pages} pages); cut at least {last_lines} {'line' if last_lines == 1 else 'lines'} and record removals in changes.json")
-        _unlink_quiet(out_pdf)
+        _cleanup_own_outputs(ws_path, ".pdf")
         return problems
 
     tmp_path: Path | None = None
@@ -1562,13 +1654,13 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
             tf.write(chosen_bytes)
         if not _verify_pdf(tmp_path, expected_items, problems):
             _unlink_quiet(tmp_path)
-            _unlink_quiet(out_pdf)
+            _cleanup_own_outputs(ws_path, ".pdf")
             return problems
         os.replace(tmp_path, out_pdf)
     except OSError as exc:
         _add(problems, "render", f"cannot write PDF output ({exc}); check workspace permissions")
         _unlink_quiet(tmp_path)
-        _unlink_quiet(out_pdf)
+        _cleanup_own_outputs(ws_path, ".pdf")
         return problems
     return []
 
@@ -1713,6 +1805,7 @@ def _build_diff_html(name_text: str, chat_lang: str, entries: list[dict[str, obj
     stats_html = "".join(f'<div class="stat"><b>{counts[t]}</b><span>{_esc(L[t])}</span></div>' for t in CHANGE_TYPES)
     out = [
         f'<!DOCTYPE html>\n<html lang="{_esc(chat_lang)}"><head><meta charset="utf-8">',
+        HTML_GENERATOR_META,
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>{_esc(L['title'])} — {_esc(name_text)}</title><style>{DIFF_CSS}</style></head><body><main>",
         f"<h1>{_esc(L['title'])} — {_esc(name_text)}</h1><p class=\"sub\">{_esc(L['subtitle'])}</p><div class=\"stats\">{stats_html}</div>",
@@ -1764,13 +1857,11 @@ def _build_diff_html(name_text: str, chat_lang: str, entries: list[dict[str, obj
 
 def diff(ws: str | os.PathLike[str]) -> list[str]:
     ws_path = Path(ws)
-    slug = _peek_slug(ws_path)
-    out_html = (ws_path / f"{slug}_cv_changes.html") if slug else None
     problems = check(ws_path)
     if ws_path.is_dir() and not os.path.lexists(ws_path / "cv.json"):
         _add(problems, "cv.json", "file is missing; write cv.json before running diff")
     if problems:
-        _unlink_quiet(out_html)
+        _cleanup_own_outputs(ws_path, ".html")
         return problems
 
     cfg = json.loads((ws_path / "config.json").read_text(encoding="utf-8"))
@@ -1781,7 +1872,7 @@ def diff(ws: str | os.PathLike[str]) -> list[str]:
     out_html = ws_path / f"{_name_slug(name_text)}_cv_changes.html"
     entries = _validate_changes(ws_path, original_text, _iter_cv_items(cv_data), facts_map, problems)
     if entries is None or problems:
-        _unlink_quiet(out_html)
+        _cleanup_own_outputs(ws_path, ".html")
         return problems
 
     html_doc = _build_diff_html(name_text, str(cfg["chat_language"]), entries, facts_map)
@@ -1794,7 +1885,7 @@ def diff(ws: str | os.PathLike[str]) -> list[str]:
     except OSError as exc:
         _add(problems, "diff", f"cannot write HTML diff output ({exc}); check workspace permissions")
         _unlink_quiet(tmp_path)
-        _unlink_quiet(out_html)
+        _cleanup_own_outputs(ws_path, ".html")
         return problems
     return []
 

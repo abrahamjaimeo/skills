@@ -19,7 +19,7 @@ Outputs: `<first_last>_cv.pdf` and `<first_last>_cv_changes.html`. The name come
 {"paper": "A4", "cv_language": "en", "chat_language": "es", "readback_quote": ""}
 ```
 
-- `paper`: `A4` or `Letter`. `cv_language` and `chat_language`: `en` or `es`.
+- `paper`: `A4` or `Letter`. `cv_language` and `chat_language`: `en` or `es`. `init` writes all three empty, and the gate fails until each is set.
 - `readback_quote`: the user's own words confirming the facts you read back. Empty until they do, and the gate fails while it is empty.
 
 ## facts.json
@@ -59,7 +59,7 @@ Always-blocking topics. Each needs a closed gap, or a confirmed fact that lists 
 | `education` | Education | yes |
 | `current_tools` | Tools used today | yes |
 
-- A gap on one of these topics is always `blocking`.
+- A gap on one of these topics is always `blocking`. A topic whose gap entry already produced a problem line (still `open`, or wrongly `declined`) is not reported again as uncovered.
 - `employment_gaps` and `contradictions` always need a gap entry, never only a fact: when the audit finds none, ask the user to confirm the timeline.
 - `role_identity` and `role_results` are per role: they need a `role`, and every role in `facts.json`, `gaps.json` or `cv.json` must be covered. A role whose facts are all rejected is not shown and needs nothing.
 
@@ -71,13 +71,19 @@ An **item** is `{"text": "...", "fact_ids": ["F-001"]}`.
 {
   "name": item, "contact": [item], "headline": item, "summary": item,
   "impact": [item],
-  "experience": [{"role": "R-1", "title": item, "employer": item, "location": item, "dates": item, "bullets": [item]}],
+  "experience": [
+    {"role": "R-1", "title": item, "employer": item, "location": item, "dates": item, "about": item, "bullets": [item]},
+    {"break": item, "dates": item}
+  ],
   "earlier_career": item,
-  "skills": [item], "education": [item], "certifications": [item], "languages": [item]
+  "skills": [item], "education": [item], "certifications": [item], "publications": [item], "languages": [item]
 }
 ```
 
-- Optional: `impact`, `location`, `earlier_career`, `certifications`, `languages`. `education` may be left out only when its gap was declined. No other keys are accepted.
+- Optional: `impact`, `location`, `about`, `earlier_career`, `certifications`, `publications`, `languages`. `education` may be left out only when its gap was declined. No other keys are accepted.
+- `about` (what the employer does, why the person was hired) renders in one line under the role header, before the bullets.
+- An `experience` entry may instead be a career break `{"break": item, "dates": item}` and nothing else (no `role`, `title`, `employer` or `bullets`); it renders as one line with its dates, in the order given, counts as items for `changes.json`, and needs no role coverage.
+- `publications` follows the same rules as `certifications`, rendered after it (`Publications` / `Publicaciones`).
 - `skills`: one item per skill prints joined on wrapped lines. To group them, write up to 3 items as `Label: skill, skill`, each citing the facts of all its skills; each prints on its own line. Do not mix both forms. `languages` always print on one line.
 - Every item cites at least one fact, and every cited fact is `confirmed`.
 - Every number in an item appears in a fact it cites. `1,200,000`, `1.200.000`, `$1.2M` and `1.2 million` are the same number; so are `30%` and `30 %`.
