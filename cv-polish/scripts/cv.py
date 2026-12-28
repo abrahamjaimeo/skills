@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import difflib, html, io, json, math, os, re, sys, tempfile, unicodedata
+import contextlib, difflib, html, io, json, logging, math, os, re, sys, tempfile, unicodedata
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 import pypdf
@@ -12,15 +12,16 @@ from reportlab.platypus import Flowable, HRFlowable, Paragraph, SimpleDocTemplat
 from reportlab.platypus.doctemplate import LayoutError
 
 STARTER_CONFIG = {
-    "paper": "A4",
-    "cv_language": "en",
-    "chat_language": "es",
+    "paper": "",
+    "cv_language": "",
+    "chat_language": "",
     "readback_quote": "",
 }
 
 VALID_PAPERS = ("A4", "Letter")
-VALID_LANGUAGES = ("en", "es")
-VALID_FACT_SOURCES = ("cv", "user")
+VALID_CV_LANGUAGES = ("en", "es", "fr")
+VALID_CHAT_LANGUAGES = ("en", "es")
+VALID_FACT_SOURCES = ("cv", "user", "file")
 VALID_FACT_STATUSES = ("unconfirmed", "confirmed", "rejected")
 VALID_GAP_SEVERITIES = ("blocking", "optional")
 VALID_GAP_STATUSES = ("open", "answered", "declined")
@@ -40,12 +41,12 @@ GAP_ONLY_TOPICS = ("employment_gaps", "contradictions")
 PER_ROLE_TOPICS = ("role_identity", "role_results")
 
 CONFIG_KEYS = {"paper", "cv_language", "chat_language", "readback_quote"}
-FACT_KEYS = {"id", "text", "source", "status", "quote", "topics", "role", "approximate"}
+FACT_KEYS = {"id", "text", "source", "status", "quote", "topics", "role", "approximate", "file", "entry"}
 GAP_KEYS = {"id", "topic", "role", "question", "severity", "status", "answer", "fact_ids"}
 CV_SINGLE_ITEM_KEYS = ("name", "headline", "summary")
 CV_OPTIONAL_SINGLE_ITEM_KEYS = ("earlier_career",)
 CV_LIST_ITEM_KEYS = ("contact", "skills")
-CV_OPTIONAL_LIST_ITEM_KEYS = ("impact", "certifications", "languages")
+CV_OPTIONAL_LIST_ITEM_KEYS = ("impact", "certifications", "publications", "languages")
 CV_ALLOWED_KEYS = (
     set(CV_SINGLE_ITEM_KEYS)
     | set(CV_OPTIONAL_SINGLE_ITEM_KEYS)
@@ -53,16 +54,30 @@ CV_ALLOWED_KEYS = (
     | set(CV_OPTIONAL_LIST_ITEM_KEYS)
     | {"experience", "education"}
 )
-EXP_ALLOWED_KEYS = {"role", "title", "employer", "location", "dates", "bullets"}
+EXP_ALLOWED_KEYS = {"role", "title", "employer", "location", "dates", "about", "bullets"}
+BREAK_ALLOWED_KEYS = {"break", "dates"}
 ITEM_KEYS = {"text", "fact_ids"}
 
 PHOTO_KEY_WORDS = ("photo", "image", "img", "avatar", "picture", "headshot", "portrait", "thumbnail")
-ADDRESS_KEY_WORDS = ("address", "street", "postal", "mailing")
-YEAR_KEY_WORDS = ("year", "graduation", "dates")
-DOB_KEY_TOKENS = {"dob", "birth", "born", "birthday", "nacimiento"}
-DOB_KEY_PHRASES = ("date of birth", "birth date", "fecha de nacimiento")
-MARITAL_KEY_TOKENS = {"marital", "married", "casado", "casada", "soltero", "soltera"}
-MARITAL_KEY_PHRASES = ("marital status", "civil status", "estado civil")
+ADDRESS_KEY_WORDS = ("address", "adresse", "street", "postal", "mailing")
+ADDRESS_KEY_TOKENS = {"rue", "avenue", "boulevard", "place", "chemin", "impasse", "allee", "allée", "quai", "cours", "route", "faubourg", "bld", "domicile", "bis"}
+YEAR_KEY_WORDS = ("year", "graduation", "dates", "annee", "promotion")
+DOB_KEY_TOKENS = {"dob", "yob", "birth", "birthplace", "born", "birthday", "nacimiento", "naissance", "ddn", "ne", "nee", "né", "née"}
+DOB_KEY_PHRASES = (
+    "date of birth", "birth date", "year of birth", "birth year", "birth place", "place of birth",
+    "fecha de nacimiento", "fecha nac", "ano de nacimiento", "date de naissance", "annee de naissance",
+)
+MARITAL_KEY_TOKENS = {
+    "marital", "married", "casado", "casada", "soltero", "soltera",
+    "marie", "marié", "mariee", "mariée", "celibataire", "célibataire",
+    "pacse", "pacsé", "pacsee", "pacsée", "pacs",
+    "divorce", "divorcé", "divorcee", "divorcée", "veuf", "veuve",
+    "separe", "séparé", "separee", "séparée", "familiale", "matrimonial", "matrimoniale",
+}
+MARITAL_KEY_PHRASES = (
+    "marital status", "civil status", "estado civil", "etat civil", "état civil",
+    "situation familiale", "statut marital", "situation matrimoniale", "statut matrimonial",
+)
 NATIONAL_ID_KEY_TOKENS = {
     "ssn",
     "dni",
@@ -71,84 +86,207 @@ NATIONAL_ID_KEY_TOKENS = {
     "nie",
     "nif",
     "nss",
+    "nir",
+    "cni",
+    "insee",
     "passport",
     "pasaporte",
+    "passeport",
     "cedula",
     "cédula",
 }
-NATIONAL_ID_KEY_PHRASES = ("national id", "social security", "seguridad social", "documento identidad")
+NATIONAL_ID_KEY_PHRASES = (
+    "national id", "social security", "seguridad social", "securite sociale", "sécurité sociale",
+    "documento identidad", "carte nationale", "carte d identite", "carte identite",
+    "piece d identite", "piece identite",
+)
+
+FR_MONTH_RE = (
+    r"(?:jan(?:v(?:ier)?)?|f[eé]vr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|"
+    r"ao[uû]t|sep(?:t(?:embre)?)?|oct(?:obre)?|nov(?:embre)?|d[eé]c(?:embre)?)"
+)
+EN_MONTH_RE = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|"
+    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+)
+ES_MONTH_RE = (
+    r"(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|"
+    r"jul(?:io)?|ago(?:sto)?|sep(?:t(?:iembre)?)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)"
+)
+NUMERIC_DATE_RE = r"(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|(?:19|20)\d{2}[/.-]\d{1,2}[/.-]\d{1,2})\b"
+EN_DATE_RE = rf"(?:{NUMERIC_DATE_RE}|\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?{EN_MONTH_RE}\b|{EN_MONTH_RE}\.?\s+\d{{1,2}}\b)"
+ES_DATE_RE = rf"(?:{NUMERIC_DATE_RE}|\d{{1,2}}\s+(?:de\s+)?{ES_MONTH_RE}\b|{ES_MONTH_RE}\s+(?:de\s+)?\d{{1,2}}\b)"
+FR_DATE_RE = rf"(?:{NUMERIC_DATE_RE}|\d{{1,2}}(?:er|e)?\s+{FR_MONTH_RE}\b)"
+FR_NE_RE = r"(?:n[eé](?:e|\(e\))|n[é])"
+PLACE_WORD_RE = r"(?-i:[A-ZÁÉÍÓÚÑÀ-ÖØ-ÞŒŸ])[A-Za-zÁÉÍÓÚÜÑáéíóúüñÀ-ÖØ-öø-ÿŒœŸ.'-]*"
+PLACE_CONN_RE = r"(?:(?:de|del|la|las|los|el|en|sur|sous|les|du|des|of|upon)[ \t]+|(?:d|l)['\u2019][ \t]*)"
+CAP_PLACE_RE = (
+    rf"{PLACE_WORD_RE}(?:[ \t]+{PLACE_CONN_RE}?{PLACE_WORD_RE}){{0,4}}"
+    rf"(?:,\s*{PLACE_WORD_RE}(?:[ \t]+{PLACE_WORD_RE}){{0,2}})?"
+)
+PLACE_SPAN_RE = r"\S(?:(?:\.(?=[A-Za-z,\s])|[^.;:\n]){0,43}\S)?"
 
 DOB_TEXT_RE = re.compile(
-    r"\bdate\s+of\s+birth\b"
+    r"\b(?:(?:place|date)\s+and\s+)?date\s+of\s+birth\b"
+    r"|\bdate\s+and\s+place\s+of\s+birth\b"
     r"|\bbirth\s*date\b"
-    r"|\bfecha\s+de\s+nacimiento\b"
-    r"|\b(?:birthday|nacimiento)\s*:"
+    r"|\b(?:year\s+of\s+birth|birth\s+year|a[ñn]o\s+de\s+nacimiento|ann[eé]e\s+de\s+naissance)\b"
+    r"|\b(?:birth\s*place|place\s+of\s+birth|lugar\s+de\s+nacimiento|lieu\s+de\s+naissance)\s*[:=]"
+    r"|\b(?:lugar\s+y\s+)?fecha\s+de\s+nacimiento\b"
+    r"|\bfecha\s+y\s+lugar\s+de\s+nacimiento\b"
+    r"|\b(?:lieu\s+et\s+)?date\s+de\s+naissance\b"
+    r"|\bdate\s+et\s+lieu\s+de\s+naissance\b"
+    r"|\b(?:birthday|birth|nacimiento|naissance|ddn)\s*[:=]"
     r"|\bd\.?o\.?b\.?(?=\W|$)"
-    r"|\bborn\s*(?:[:]|(?:on|in)?\s*(?:(?:19|20)\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
-    r"|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|"
-    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b))"
-    r"|\bnacid[oa]\s*(?:[:]|(?:en|el)?\s*(?:(?:19|20)\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
-    r"|\d{1,2}\s+de\s+(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|"
-    r"jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)\b))",
+    r"|\by\.?o\.?b\.?(?:\s*[:=]\s*\S|\s+(?:19|20)\d{2}\b)"
+    rf"|\bf(?:echa|\.)\s*(?:de\s+)?nac(?:imiento)?\.?(?:\s*[:=]\s*\S|\s+{ES_DATE_RE}|\s+(?:19|20)\d{{2}}\b)"
+    rf"|\b[A-Za-zÁÉÍÓÚÜÑáéíóúüñÀ-ÖØ-öø-ÿŒœŸ'-]+-born(?:\s*[,(]\s*|\s+on\s+)(?:{EN_DATE_RE}|(?:19|20)\d{{2}}\b)"
+    r"|\bborn\s*(?:(?:on|in)\s*)?:\s*\S"
+    rf"|\bborn\s+(?:(?:on|in)\s+)?(?:{EN_DATE_RE}|(?:19|20)\d{{2}}\b)"
+    rf"|\bborn\s+(?:in|at)\s+{PLACE_SPAN_RE}(?:\s+on\s*(?::\s*)?|\s*,\s*|\s*\(\s*){EN_DATE_RE}"
+    rf"|(?:^|[,;|()\n\u2013\u2014]|\s[-/])\s*born\s+(?:in|at)\s+{CAP_PLACE_RE}(?:\s+\bin\s+|,\s*|\s*\(\s*)(?:19|20)\d{{2}}\b"
+    r"|\bnacid[oa@]\s*(?:(?:el|en)\s*)?:\s*\S"
+    rf"|\bnacid[oa@]\s+(?:(?:en|el)\s+)?(?:{ES_DATE_RE}|(?:19|20)\d{{2}}\b)"
+    rf"|\bnacid[oa@]\s+en\s+{PLACE_SPAN_RE}(?:\s+el\s*(?::\s*)?|\s*,\s*|\s*\(\s*){ES_DATE_RE}"
+    rf"|(?:^|[,;|()\n\u2013\u2014]|\s[-/])\s*nacid[oa@]\s+en\s+{CAP_PLACE_RE}(?:\s+\ben\s+|,\s*|\s*\(\s*)(?:19|20)\d{{2}}\b"
+    rf"|\b{FR_NE_RE}\s*(?:le\s*)?:\s*\S"
+    rf"|\b{FR_NE_RE}\s+(?:(?:en|le)\s+)?(?:{FR_DATE_RE}|(?:19|20)\d{{2}}\b)"
+    rf"|\b{FR_NE_RE}\s+[àa]\s+{PLACE_SPAN_RE}(?:\s+le\s*(?::\s*)?|\s*,\s*|\s*\(\s*){FR_DATE_RE}"
+    rf"|(?:^|[,;|()\n\u2013\u2014]|\s[-/])\s*{FR_NE_RE}\s+[àa]\s+{CAP_PLACE_RE}(?:\s+\ben\s+|,\s*|\s*\(\s*)(?:19|20)\d{{2}}\b"
+    rf"|\bne\s*(?:le\s*:\s*\S|:\s*(?:{FR_DATE_RE}|(?:19|20)\d{{2}}\b)|(?:en|le)\s+(?:{FR_DATE_RE}|(?:19|20)\d{{2}}\b)|a\s+{PLACE_SPAN_RE}\s+le\s*(?::\s*)?{FR_DATE_RE})",
     re.IGNORECASE,
 )
 
 MARITAL_TEXT_RE = re.compile(
-    r"\b(?:marital\s+status|civil\s+status|estado\s+civil)\b"
-    r"|\b(?:married|casad[oa]|solter[oa]|divorciad[oa]|viud[oa])\s*:",
+    r"\b(?:marital\s+status|civil\s+status|estado\s+civil|[eé]tat\s+civil|"
+    r"situation\s+familiale|statut\s+marital|situation\s+matrimoniale|statut\s+matrimonial)\b"
+    r"|\b(?:married|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|"
+    r"mari[eé](?:e|\(e\))?|c[eé]libataire|pacs[eé](?:e|\(e\))?|divorc[eé](?:e|\(e\))?|veuf|veuve|s[eé]par[eé](?:e|\(e\))?)\s*:",
+    re.IGNORECASE,
+)
+
+ITEM_MARITAL_RE = re.compile(
+    r"^\s*(?:"
+    r"(?:married|widowed|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|separad[oa]|"
+    r"mari(?:[é](?:e|\(e\))?|e(?:e|\(e\)))|c[eé]libataire|pacs[eé](?:e|\(e\))?|divorc[eé](?:e|\(e\))?|veuf|veuve|s[eé]par[eé](?:e|\(e\))?)"
+    r"(?:\s*(?:[.,;:!|/()\u2013\u2014].*|-\s.*)"
+    r"|\s+(?:(?:et|y|and)\s+\S[^;\n]{0,29}?\b|(?:avec|con|with|sans|sin|no)\s+)?(?:\d+\s+|un[ea]?\s+|deux\s+|trois\s+|quatre\s+|dos\s+|tres\s+|one\s+|two\s+|three\s+)?(?:enfants?|children|child|kids?|hij[oa]s?)\b.*)?"
+    r"|(?:single|divorced|separated)(?:\s*[.!]?|\s*(?:[,;:!|/()\u2013\u2014-]\s*|\s+(?:with|no)\s+)(?:\d+\s+|one\s+|two\s+|three\s+|no\s+)?(?:children|child|kids?)\b.*)"
+    r"|marie\s*(?:[,;:!|/()\u2013\u2014-]\s*|\s+(?:avec|sans)\s+)(?:\d+\s+|un[ea]?\s+|deux\s+|trois\s+|sans\s+)?enfants?\b.*"
+    r")\s*$",
     re.IGNORECASE,
 )
 
 CONTACT_MARITAL_RE = re.compile(
-    r"^\s*(?:married|single|divorced|widowed|separated|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|separad[oa])"
-    r"(?:\s*[.,;:!|/-].*)?\s*$",
+    r"^\s*(?:married|single|divorced|widowed|separated|casad[oa]|solter[oa]|divorciad[oa]|viud[oa]|separad[oa]|"
+    r"mari[eé](?:e|\(e\))?|c[eé]libataire|pacs[eé](?:e|\(e\))?|divorc[eé](?:e|\(e\))?|veuf|veuve|s[eé]par[eé](?:e|\(e\))?)"
+    r"(?:\s*[.,;:!|/].*|\s+-.*)?\s*$",
     re.IGNORECASE,
 )
 
 NATIONAL_ID_LABEL_RE = (
-    r"(?:ssn|dni|curp|rfc|nie|nif|nss"
-    r"|national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social"
+    r"(?:ssn|dni|curp|rfc|nie|nif|nss|nir|cni"
+    r"|national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social|s[eé]curit[eé]\s+sociale"
     r"|c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?"
     r"|documento\s+(?:nacional\s+)?de\s+identidad"
-    r"|passport|pasaporte)"
+    r"|carte\s+(?:nationale\s+)?d['\u2019\s]identit[eé]|pi[eè]ce\s+d['\u2019\s]identit[eé]"
+    r"|passport|pasaporte|passeport)"
+)
+
+FR_NIR_RE = (
+    r"[12](?:"
+    r"[ \t\u00a0\u202f]+\d{2}[ \t\u00a0\u202f]+(?:0[1-9]|1[0-2]|20)[ \t\u00a0\u202f]+(?:(?:\d{2}|2[AB])[ \t\u00a0\u202f]+\d{3}|9[78]\d[ \t\u00a0\u202f]+\d{2})[ \t\u00a0\u202f]+\d{3}(?:[ \t\u00a0\u202f]+\d{2})?"
+    r"|[.-]\d{2}[.-](?:0[1-9]|1[0-2]|20)[.-](?:(?:\d{2}|2[AB])[.-]\d{3}|9[78]\d[.-]\d{2})[.-]\d{3}(?:[.-]\d{2})?"
+    r"|\d{2}(?:0[1-9]|1[0-2]|20)(?:\d{2}|2[AB])\d{6}(?:\d{2})?"
+    r")"
 )
 
 NATIONAL_ID_TEXT_RE = re.compile(
-    rf"\b{NATIONAL_ID_LABEL_RE}\s*[:=#]\s*\S"
+    rf"\b{NATIONAL_ID_LABEL_RE}\s*[:=]\s*\S"
+    rf"|\b(?!cni\b|nir\b){NATIONAL_ID_LABEL_RE}\s*#\s*\S"
+    rf"|(?<![+\dA-Za-z-]){FR_NIR_RE}\b"
+    r"|\b(?:s[eé]cu|ss)\s*(?:[:=#]\s*|\s+)(?:\d{3}-\d{2}-\d{4}|[12](?:[\s.-]+\d{2}){2,}\b|\d{9,})\b"
     rf"|\b{NATIONAL_ID_LABEL_RE}\s+"
-    r"(?:no(?:\.|\b)|n\.?[º°o](?:\.|\b)|num(?:ber)?(?:\.|\b)|n[uú]m(?:ero)?(?:\.|\b)|id\b)"
-    r"\s*(?:[:=#]\s*\S|[-#]?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
-    r"|\b(?:n[uú]mero|n\.?[oº°]\.?|num\.?)\s+de\s+"
-    r"(?:pasaporte|seguridad\s+social|seguro\s+social|documento\s+de\s+identidad|"
-    r"identidad|c[eé]dula|dni|nie|nif|nss|rfc|curp)\b"
-    r"\s*(?:[:=#]\s*\S|[-#]?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
-    r"|\b(?:ssn|dni|curp|nie|nif|nss)\s+#?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+\b"
-    r"|\brfc\s+#?\s*(?:[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{2,3}|\d{6,})\b"
-    r"|\b(?:passport|pasaporte)\s+#?\s*(?=[A-Z0-9-]*\d)[A-Z0-9-]{5,}\b"
-    r"|\b(?:national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social|"
-    r"c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?|documento\s+(?:nacional\s+)?de\s+identidad)"
-    r"\s+#?\s*(?!(?:19|20)\d{2}\b\s+[A-Za-z])(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]{2,}\b",
+    r"(?:no(?:\.|\b)|n\.?\s*[º°]\.?|n\.?o(?:\.|\b)|num(?:ber)?(?:\.|\b)|n[uú]m[eé]ro\b|n[uú]m(?:\.|\b)|id\b)"
+    r"\s*(?:[:=#]\s*\S|(?:-\s*)?(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
+    r"|\b(?:n\.?\s*[º°]\.?\s*|(?:n[uú]m[eé]ro|n[uú]m\.?|n\.?o\.|no(?=\s+(?:de\b|(?:s[eé]cu|ss|nir|cni|insee)\s*(?:[:=#]|\d{5}))))\s+)"
+    r"(?:de\s+|d['\u2019])?"
+    r"(?:pasaporte|passeport|seguridad\s+social|seguro\s+social|s[eé]curit[eé]\s+sociale|s[eé]cu|ss|"
+    r"documento\s+(?:nacional\s+)?de\s+identidad|carte\s+(?:nationale\s+)?d['\u2019\s]identit[eé]|"
+    r"pi[eè]ce\s+d['\u2019\s]identit[eé]|identidad|identit[eé]|c[eé]dula|dni|nie|nif|nss|nir|cni|insee|rfc|curp)\b"
+    r"\s*(?:[:=#]\s*\S|(?:-\s*)?(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
+    r"|\b(?:ssn|dni|curp|nie|nif|nss)\s+(?:#\s*)?(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+\b"
+    r"|\bnir\s+(?:#\s*)?(?:[12][\s.-]?\d{2}[\s.-]?(?:0[1-9]|1[0-2])[\s.-]?(?:\d{2}|2[AB])[\s.-]?\d{3}[\s.-]?\d{3}(?:[\s.-]?\d{2})?|(?:\d[\s.]?){10,}\d)\b"
+    r"|\bcni\s+(?:#\s*)?(?:(?:\d[ -]?){8,}\d|(?-i:(?=[A-Z0-9]*\d)[A-Z0-9]{9,12}))\b"
+    r"|\brfc\s+(?:#\s*)?(?:[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{2,3}|\d{6,})\b"
+    r"|\b(?:passport|pasaporte|passeport)\s+(?:#\s*)?(?=[A-Z0-9-]*\d)[A-Z0-9-]{5,}\b"
+    r"|\b(?:national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social|s[eé]curit[eé]\s+sociale|"
+    r"c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?|documento\s+(?:nacional\s+)?de\s+identidad|"
+    r"carte\s+(?:nationale\s+)?d['\u2019\s]identit[eé]|pi[eè]ce\s+d['\u2019\s]identit[eé])"
+    r"\s+(?:#\s*)?(?:[12]\s+\d{2}\s+\d{2}\b|(?!(?:19|20)\d{2}\b\s+[A-Za-z])(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]{2,}\b)",
     re.IGNORECASE,
 )
 
 CONTACT_NATIONAL_ID_RE = re.compile(
-    rf"^\s*(?:{NATIONAL_ID_LABEL_RE}(?:\b.*)?|"
+    rf"^\s*(?:(?:(?:n\.?\s*[º°]\.?\s*|(?:n[uú]m[eé]ro|n\.?o\.?|n[uú]m\.?)\s+)(?:de\s+|d['\u2019])?)?(?:{NATIONAL_ID_LABEL_RE}|s[eé]cu)(?:\b.*)?|"
+    r"(?:n\.?\s*[º°]\.?\s*|(?:n[uú]m[eé]ro|n\.?o\.|n[uú]m\.?)\s+)(?:de\s+)?ss(?:\b.*)?|"
     r"\d{3}-\d{2}-\d{4}|"
     r"\d{8}[-\s]?[A-HJ-NP-TV-Z]|"
     r"[XYZ][-\s]?\d{7}[-\s]?[A-Z]|"
     r"[A-ZÑ&]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d|"
-    r"[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})\s*$",
+    r"[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}|"
+    r"[12][\s.-]?\d{2}[\s.-]?(?:0[1-9]|1[0-2])[\s.-]?(?:\d{2}|2[AB])[\s.-]?\d{3}[\s.-]?\d{3}(?:[\s.-]?\d{2})?)\s*$",
     re.IGNORECASE,
 )
 
 APPROX_MARKER_PREFIX_RE = re.compile(
     r"(?:"
-    r"(?:^|(?<!\w))~"
-    r"|\b(?:about|around|approximately|aproximadamente|cerca\s+de|alrededor\s+de|unos|unas)\b"
-    r"|\b(?:approx|aprox)(?:\.|(?=\s))"
+    r"(?:^|(?<!\w))~(?:\s+(?:a|un)\b)?"
+    r"|\b(?:about|around|approximately|aproximadamente|cerca\s+de|alrededor\s+de|unos|unas|environ|pr[eè]s\s+de|autour\s+de)\b(?:\s+(?:a|un)\b)?"
+    r"|\b(?:pr[eè]s|autour)\s+d['\u2019](?:un\b)?"
+    r"|\b(?:approx|aprox)(?:\.|(?=\s))(?:\s+(?:a|un)\b)?"
     r")"
-    r"(?:\s+(?:a|un)\b)?"
     r"\s*$",
+    re.IGNORECASE,
+)
+
+BOUND_MARKER_PREFIX_RE = re.compile(
+    r"(?:"
+    r"(?P<lt>(?<![-=<>!])<|\b(?:under|less\s+than|fewer\s+than|menos\s+(?:de(?:\s+un)?|del))\b|\bmoins\s+(?:de(?:\s+un)?\b|d['\u2019](?:un\b)?))"
+    r"|(?P<gt>(?<![-=<>!])>|\b(?:over|more\s+than|m[aá]s\s+(?:de(?:\s+un)?|del))\b|\bplus\s+(?:de(?:\s+un)?\b|d['\u2019](?:un\b)?))"
+    r")\s*$",
+    re.IGNORECASE,
+)
+
+BOUND_CLAUSE_SPLIT_RE = re.compile(r"[.;:!?,()\n\u2013\u2014]")
+BOUND_NEGATION_RE = re.compile(
+    r"\b(?:no|not|never|nothing|nowhere|nobody|none|neither|nor|without|hardly|barely|scarcely|\w+n['\u2019]t"
+    r"|pas|non|ne|jamais|rien|aucune?|gu[eè]re|sans"
+    r"|ni|nunca|jam[aá]s|nada|nadie|ning[uú]n[oa]?|tampoco|sin|apenas)\b"
+    r"|\bn['\u2019](?=[a-zà-öø-ÿœ])",
+    re.IGNORECASE,
+)
+OVER_PARTICLE_VERB_RE = re.compile(
+    r"\b(?:"
+    r"take|takes|took|taken|taking"
+    r"|hand|hands|handed|handing"
+    r"|turn|turns|turned|turning"
+    r"|carry|carries|carried|carrying"
+    r"|roll|rolls|rolled|rolling"
+    r"|cut|cuts|cutting"
+    r"|fail|fails|failed|failing"
+    r"|switch|switches|switched|switching"
+    r"|port|ports|ported|porting"
+    r"|copy|copies|copied|copying"
+    r"|bring|brings|brought|bringing"
+    r"|send|sends|sent|sending"
+    r"|pass|passes|passed|passing"
+    r"|win|wins|won|winning"
+    r"|hold|holds|held|holding"
+    r"|look|looks|looked|looking"
+    r"|watch|watches|watched|watching"
+    r"|preside|presides|presided|presiding"
+    r")\s*$",
     re.IGNORECASE,
 )
 
@@ -161,32 +299,45 @@ PHOTO_TEXT_RE = re.compile(
 )
 
 EMAIL_OR_URL_RE = re.compile(
-    r"\S+@\S+|https?://\S+|\b(?:www\.|linkedin\.com/|github\.com/)\S+",
+    r"[^\s@]+@\S+|https?://\S+|\b(?:www\.|linkedin\.com/|github\.com/)\S+",
     re.IGNORECASE,
 )
 
 STREET_APT_RE = re.compile(
-    r"\b(?:p\.?\s*o\.?\s*box|apt\.?|apartment|suite|ste\.?|unit)(?:\s+#?\s*|#\s*)[A-Za-z0-9-]+\b",
+    r"\b(?:p\.?\s*o\.?\s*box|apt\.?|apartment|suite|ste\.?|unit)(?:\s+(?:#\s*)?|#\s*)[A-Za-z0-9-]+\b",
     re.IGNORECASE,
 )
 STREET_EN_RE = re.compile(
     r"\b\d+[A-Za-z]?(?!st\b|nd\b|rd\b|th\b)\s+"
     r"(?:[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.'-]+\s+){1,4}"
-    r"(?:street|st\.?|avenue|ave\.?|road|rd\.?|boulevard|blvd\.?|lane|ln\.?|"
+    r"(?:street|st\.?|avenue|ave\.?|av\.?|road|rd\.?|boulevard|blvd\.?|bd\.?|lane|ln\.?|"
     r"drive|dr\.?|court|ct\.?|way|place|pl\.?|terrace|ter\.?|parkway|pkwy\.?|"
     r"circle|cir\.?|highway|hwy\.?)(?=\b|[\s.,;)]|$)",
     re.IGNORECASE,
 )
 STREET_ES_RE = re.compile(
-    r"(?:\b(?:calle|avenida|avda|av|bulevar|boulevard|blvd|paseo|plaza|carrera|camino|pasaje|carretera|calzada|calz|prolongaci[oó]n|prol|rambla|ronda|traves[ií]a)\.?(?=\s)|(?:^|\s)c/)"
-    r"\s*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.' -]{1,60}?(?:,?\s*(?:n\.?[º°o]?|n[uú]m\.?|#)?\s*\d+)\b",
+    r"(?:\b(?:calle|avenida|avda|av|bulevar|boulevard|blvd|bd|paseo|plaza|carrera|camino|pasaje|carretera|calzada|calz|prolongaci[oó]n|prol|rambla|ronda|traves[ií]a)\.?(?=\s)|(?:^|\s)c/)"
+    r"\s*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.'-](?:[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.' -]{0,58}[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.'-])?(?:,?\s*(?:(?:n\.?[º°o]?|n[uú]m\.?|#)\s*)?\d+)\b",
     re.IGNORECASE,
+)
+STREET_FR_RE = re.compile(
+    r"\b\d+(?:\s*(?i:bis|ter))?\b,?[ \t\u00a0\u202f]+"
+    r"(?:"
+    r"(?i:rue|boulevard|impasse|faubourg|bld)\b\.?[ \t\u00a0\u202f]+[A-Za-zÀ-ÖØ-öø-ÿŒœŸ0-9]"
+    r"|(?i:grand(?:e)?(?:[-\s]|['\u2019])rue)\b"
+    r"|(?i:av|ave|bd|bld|blvd|boul)\.[ \t\u00a0\u202f]+[A-Za-zÀ-ÖØ-öø-ÿŒœŸ0-9]"
+    r"|(?:(?i:avenue|cours|place|quai|chemin|all[eé]e|route|blvd|boul)|(?-i:[Aa]ve?|bd))\b"
+    r"(?:"
+    r"[ \t\u00a0\u202f]+(?:(?i:(?:de[ \t\u00a0\u202f]+la|de|du|des|la)[ \t\u00a0\u202f]+|(?:de[ \t\u00a0\u202f]+)?l['\u2019][ \t\u00a0\u202f]*|d['\u2019][ \t\u00a0\u202f]*))?[A-ZÀ-ÖØ-ÞŒŸ]"
+    r"|(?:[ \t\u00a0\u202f]+\S(?:[^.;\n]{0,48}\S)?)?(?:,[ \t\u00a0\u202f]*|[ \t\u00a0\u202f]+)\d{5}\b"
+    r")"
+    r")"
 )
 
 EDU_YEAR_RE = re.compile(
     r"(?<!\d)(?:19|20)\d{2}(?!\d)"
     r"|(?<!\w)['\u2018\u2019]\d{2}\b"
-    r"|\b(?:class(?:\s+of)?|graduated(?:\s+in)?|promoci[oó]n(?:\s+del?)?|generaci[oó]n(?:\s+del?)?)\s+['\u2018\u2019]?\d{2}\b",
+    r"|\b(?:class(?:\s+of)?|graduated(?:\s+in)?|promoci[oó]n(?:\s+del?)?|promo(?:tion)?(?:\s+de)?|generaci[oó]n(?:\s+del?)?)\s+['\u2018\u2019]?\d{2}\b",
     re.IGNORECASE,
 )
 
@@ -228,7 +379,8 @@ NUMBER_RE = re.compile(
     )
     (?<!\d)
     (?P<num>
-        \d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?(?!\d)
+        [1-9]\d{{0,2}}(?:[\x20\u00a0\u202f]\d{{3}})+(?:[.,]\d+)?(?!(?:[.,]\d|\d))
+        | \d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?(?!\d)
         | \d{{1,3}}(?:\.\d{{3}}){{2,}}(?:,\d+)?(?!\d)
         | \d{{1,3}}\.\d{{3}},\d+(?!\d)
         | \d{{1,3}}\.\d{{3}}(?!(?:\.\d|\d))
@@ -237,14 +389,23 @@ NUMBER_RE = re.compile(
         | \d+
     )
     (?:
-        \s*(?P<attached_mult>[mM]{{2}}|[bB][nN]|[kKmMbB])(?:(?={CURRENCY_CODES_RE}\b)|(?![A-Za-z0-9_&]))
+        \s*(?P<attached_mult>(?-i:MDS?)(?=\s*(?:[$€£¥](?!\s*\d)|{CURRENCY_CODES_RE}\b))|(?-i:[Mm]ds?)|mrds?|[mM]{{2}}|[bB][nN]|[kKmMbB])(?:(?={CURRENCY_CODES_RE}\b)|(?![A-Za-z0-9_&]))
         | \s+(?P<word_mult>
             mil\s+millones
+            | (?:milles?|milliers?)\s+(?:de\s+)?milliards?
+            | (?:milles?|milliers?)\s+(?:de\s+)?millions?
+            | centaines?\s+de\s+milliards?
+            | centaines?\s+de\s+millions?
+            | centaines?\s+de\s+milliers?
             | millardos?
             | millones|mill[oó]n
+            | milles?
+            | milliers?
+            | centaines?
             | mil
             | trillions?
             | billions?
+            | milliards?
             | millions?|mln|mn
             | thousands?
         )\b
@@ -255,10 +416,16 @@ NUMBER_RE = re.compile(
 )
 
 MULTIPLIERS = {
+    "centaine": Decimal("100"),
+    "centaines": Decimal("100"),
     "k": Decimal("1000"),
     "thousand": Decimal("1000"),
     "thousands": Decimal("1000"),
     "mil": Decimal("1000"),
+    "mille": Decimal("1000"),
+    "milles": Decimal("1000"),
+    "millier": Decimal("1000"),
+    "milliers": Decimal("1000"),
     "m": Decimal("1000000"),
     "mm": Decimal("1000000"),
     "mn": Decimal("1000000"),
@@ -270,10 +437,16 @@ MULTIPLIERS = {
     "millones": Decimal("1000000"),
     "b": Decimal("1000000000"),
     "bn": Decimal("1000000000"),
+    "md": Decimal("1000000000"),
+    "mds": Decimal("1000000000"),
+    "mrd": Decimal("1000000000"),
+    "mrds": Decimal("1000000000"),
     "billion": Decimal("1000000000"),
     "billions": Decimal("1000000000"),
     "millardo": Decimal("1000000000"),
     "millardos": Decimal("1000000000"),
+    "milliard": Decimal("1000000000"),
+    "milliards": Decimal("1000000000"),
     "mil millones": Decimal("1000000000"),
     "trillion": Decimal("1000000000000"),
     "trillions": Decimal("1000000000000"),
@@ -349,10 +522,12 @@ def _check_config(ws: Path, problems: list[str]) -> None:
     paper = data.get("paper")
     if not isinstance(paper, str) or paper not in VALID_PAPERS:
         _add(problems, "config.json (paper)", "paper must be 'A4' or 'Letter'; set a valid paper size")
-    for lang_key in ("cv_language", "chat_language"):
-        val = data.get(lang_key)
-        if not isinstance(val, str) or val not in VALID_LANGUAGES:
-            _add(problems, f"config.json ({lang_key})", f"{lang_key} must be 'en' or 'es'; set a valid language")
+    cv_lang = data.get("cv_language")
+    if not isinstance(cv_lang, str) or cv_lang not in VALID_CV_LANGUAGES:
+        _add(problems, "config.json (cv_language)", "cv_language must be 'en', 'es' or 'fr'; set a valid language")
+    chat_lang = data.get("chat_language")
+    if not isinstance(chat_lang, str) or chat_lang not in VALID_CHAT_LANGUAGES:
+        _add(problems, "config.json (chat_language)", "chat_language must be 'en' or 'es'; set a valid language")
     quote = data.get("readback_quote")
     if not isinstance(quote, str):
         _add(problems, "config.json (readback_quote)", "readback_quote must be a string; record the user's confirmation words")
@@ -368,7 +543,10 @@ def _preprocess_number_text(text: str) -> str:
 def _parse_decimals(num_str: str) -> set[Decimal]:
     out: set[Decimal] = set()
     try:
-        if "," in num_str and "." in num_str:
+        if any(sep in num_str for sep in (" ", "\u00a0", "\u202f")):
+            cleaned = num_str.replace(" ", "").replace("\u00a0", "").replace("\u202f", "").replace(",", ".")
+            out.add(Decimal(cleaned))
+        elif "," in num_str and "." in num_str:
             if num_str.rfind(",") > num_str.rfind("."):
                 cleaned = num_str.replace(".", "").replace(",", ".")
             else:
@@ -404,7 +582,13 @@ def _multiplier_values(attached_raw: str | None, word_raw: str | None) -> set[De
         return {MULTIPLIERS[attached_raw.casefold()]}
     if word_raw is not None:
         mult_key = " ".join(word_raw.casefold().split())
-        return {MULTIPLIERS[mult_key]}
+        if mult_key in MULTIPLIERS:
+            return {MULTIPLIERS[mult_key]}
+        prod = Decimal("1")
+        for part in mult_key.split():
+            if part != "de":
+                prod *= MULTIPLIERS[part]
+        return {prod}
     return {Decimal("1")}
 
 
@@ -436,17 +620,23 @@ def _extract_contact_digits(text: str) -> list[tuple[str, str]]:
     return groups
 
 
-def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool) -> None:
+def _emit_quote_warn(fid: str, raw: str, warned: set[str]) -> None:
+    msg = " ".join(
+        f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
+    )
+    if msg not in warned:
+        warned.add(msg)
+        print(msg, file=sys.stderr)
+
+
+def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool, warned: set[str]) -> None:
     if is_contact:
         quote_digits = {digits for _, digits in _extract_contact_digits(quote)}
         warned_digits: set[str] = set()
         for raw, digits in _extract_contact_digits(text):
             if digits not in quote_digits and digits not in warned_digits:
                 warned_digits.add(digits)
-                msg = " ".join(
-                    f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
-                )
-                print(msg, file=sys.stderr)
+                _emit_quote_warn(fid, raw, warned)
         return
 
     quote_digits = {digits for _, digits in _extract_contact_digits(quote)}
@@ -463,10 +653,7 @@ def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool) -> Non
             spans.append(match.span())
             if digits not in quote_digits and digits not in warned_digits:
                 warned_digits.add(digits)
-                msg = " ".join(
-                    f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
-                )
-                print(msg, file=sys.stderr)
+                _emit_quote_warn(fid, raw, warned)
 
     if spans:
         chars = list(text)
@@ -477,15 +664,11 @@ def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool) -> Non
     else:
         remainder = text
 
-    warned_nums: set[frozenset[Decimal]] = set()
+    warned_vals: set[Decimal] = set()
     for raw, vals in _extract_numbers(remainder):
-        key = frozenset(vals)
-        if not (vals & quote_nums) and key not in warned_nums:
-            warned_nums.add(key)
-            msg = " ".join(
-                f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
-            )
-            print(msg, file=sys.stderr)
+        if not (vals & quote_nums) and not (vals & warned_vals):
+            warned_vals |= vals
+            _emit_quote_warn(fid, raw, warned)
 
 
 def _check_fact_entry(
@@ -493,6 +676,8 @@ def _check_fact_entry(
     index: int,
     seen_ids: set[str],
     norm_original: str | None,
+    unconfirmed_ids: list[str],
+    warned: set[str],
     problems: list[str],
 ) -> dict[str, object] | None:
     fallback_id = f"facts.json[{index}]"
@@ -519,17 +704,28 @@ def _check_fact_entry(
 
     source = entry.get("source")
     if not isinstance(source, str) or source not in VALID_FACT_SOURCES:
-        _add(problems, fid, "source must be 'cv' or 'user'; set a valid source")
+        _add(problems, fid, "source must be 'cv', 'user' or 'file'; set a valid source")
+
+    if source == "file":
+        if not _is_nonempty_str(entry.get("file")):
+            _add(problems, fid, "source 'file' requires a non-empty 'file' name; set 'file'")
+        file_entry = entry.get("entry")
+        if file_entry is not None and not _is_nonempty_str(file_entry):
+            _add(problems, fid, "'entry' must be a non-empty string id; fix or omit 'entry'")
+    else:
+        for key in ("file", "entry"):
+            if key in entry:
+                _add(problems, fid, f"'{key}' is only allowed when source is 'file'; remove '{key}'")
 
     status = entry.get("status")
     if not isinstance(status, str) or status not in VALID_FACT_STATUSES:
         _add(problems, fid, "status must be 'unconfirmed', 'confirmed' or 'rejected'; set a valid status")
     elif status == "unconfirmed":
-        _add(problems, fid, "fact is still 'unconfirmed'; confirm it with the user or mark it 'rejected'")
+        unconfirmed_ids.append(fid)
 
     quote = entry.get("quote")
     if not _is_nonempty_str(quote):
-        _add(problems, fid, "quote is missing or empty; include the exact quote from original.md or the user")
+        _add(problems, fid, "quote is missing or empty; include the exact quote from original.md, the source file or the user")
     elif source == "cv" and norm_original is not None:
         norm_quote = " ".join(str(quote).split())
         if norm_quote not in norm_original:
@@ -555,7 +751,7 @@ def _check_fact_entry(
         _add(problems, fid, "'approximate' must be a boolean (true or false); fix or omit 'approximate'")
 
     if _is_nonempty_str(text) and _is_nonempty_str(quote):
-        _warn_fact_numbers(fid, str(text), str(quote), "contact" in valid_topics)
+        _warn_fact_numbers(fid, str(text), str(quote), "contact" in valid_topics, warned)
 
     return {
         "id": fid if _is_nonempty_str(raw_id) else None,
@@ -570,30 +766,32 @@ def _check_fact_entry(
 def _check_facts(
     ws: Path,
     original_text: str | None,
+    warned: set[str],
     problems: list[str],
-) -> tuple[list[dict[str, object]] | None, dict[str, dict[str, object]] | None]:
+) -> tuple[list[dict[str, object]] | None, dict[str, dict[str, object]] | None, list[str]]:
     ok, data = _read_json(ws / "facts.json", "facts.json", problems)
     if not ok:
-        return None, None
+        return None, None, []
     if not isinstance(data, list):
         _add(problems, "facts.json", "root value must be a JSON array; replace with [...]")
-        return None, None
+        return None, None, []
     if not data:
         _add(problems, "facts.json", "facts.json is empty; extract facts at intake before running check")
-        return [], {}
+        return [], {}, []
 
     norm_original = " ".join(original_text.split()) if original_text is not None else None
     seen_ids: set[str] = set()
+    unconfirmed_ids: list[str] = []
     parsed: list[dict[str, object]] = []
     by_id: dict[str, dict[str, object]] = {}
     for idx, entry in enumerate(data):
-        item = _check_fact_entry(entry, idx, seen_ids, norm_original, problems)
+        item = _check_fact_entry(entry, idx, seen_ids, norm_original, unconfirmed_ids, warned, problems)
         if item is not None:
             parsed.append(item)
             fid = item["id"]
             if isinstance(fid, str) and fid not in by_id:
                 by_id[fid] = item
-    return parsed, by_id
+    return parsed, by_id, unconfirmed_ids
 
 
 def _check_gap_entry(
@@ -700,8 +898,10 @@ def _check_gaps(
     parsed: list[dict[str, object]] = []
     education_declined = False
     for idx, entry in enumerate(data):
+        before_len = len(problems)
         item = _check_gap_entry(entry, idx, seen_ids, facts_by_id, problems)
         if item is not None:
+            item["had_problem"] = len(problems) > before_len
             parsed.append(item)
             if item["topic"] == "education" and item["status"] == "declined":
                 education_declined = True
@@ -755,6 +955,8 @@ def _check_topic_coverage(
     for topic, can_decline in ALWAYS_BLOCKING_TOPICS.items():
         if topic in PER_ROLE_TOPICS:
             continue
+        if any(g.get("topic") == topic and g.get("had_problem") for g in gaps):
+            continue
         if topic in GAP_ONLY_TOPICS:
             if not any(_gap_covers(g, topic, can_decline) for g in gaps):
                 action = "answered or declined" if can_decline else "answered"
@@ -777,6 +979,8 @@ def _check_topic_coverage(
 
     for role in _roles_needing_coverage(facts, gaps, cv_roles):
         for topic in PER_ROLE_TOPICS:
+            if any(g.get("topic") == topic and g.get("role") == role and g.get("had_problem") for g in gaps):
+                continue
             can_decline = ALWAYS_BLOCKING_TOPICS[topic]
             covered = any(_gap_covers(g, topic, can_decline, role) for g in gaps) or any(
                 _fact_covers(f, topic, role) for f in facts
@@ -810,27 +1014,56 @@ def _contains_verbatim(needle: str, haystack: str) -> bool:
         start = idx + 1
 
 
+def _strip_accents(text: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFD", text) if not unicodedata.combining(ch))
+
+
+# French/Swiss/Belgian contact and location street patterns (case-insensitive and number-last forms).
+STREET_FR_CONTACT_RE = re.compile(
+    r"\b\d+(?:\s*(?:bis|ter))?\b,?[ \t\u00a0\u202f]+"
+    r"(?:(?:rue|avenue|av\.?|ave\.?|boulevard|bd\.?|bld\.?|blvd\.?|boul\.?|impasse|chemin|quai|place|all[eé]e|cours|route|faubourg)\b[ \t\u00a0\u202f]+[A-Za-zÀ-ÖØ-öø-ÿŒœŸ0-9]"
+    r"|grand(?:e)?(?:[-\s]|['\u2019])rue\b)",
+    re.IGNORECASE,
+)
+STREET_FR_NUMBER_LAST_RE = re.compile(
+    r"\b(?:(?:rue|avenue|av\.?|ave\.?|boulevard|bd\.?|bld\.?|blvd\.?|boul\.?|impasse|chemin|quai|place|all[eé]e|cours|route|faubourg)\s+[^\s,:;|()\n](?:[^,:;|()\n]{0,38}[^\s,:;|()\n])?"
+    r"|grand(?:e)?(?:[-\s]|['\u2019])rue)"
+    r"(?:,\s*|\s+)\d{1,4}(?:\s*(?:bis|ter|[a-d]))?\b",
+    re.IGNORECASE,
+)
+
+
+def _has_french_street_address(text: str) -> bool:
+    scrubbed = EMAIL_OR_URL_RE.sub(" ", unicodedata.normalize("NFC", text))
+    probe = re.sub(r"\bBd\b", "bd", scrubbed.title()) if not any(ch.islower() for ch in scrubbed) else scrubbed
+    return bool(STREET_FR_RE.search(probe))
+
+
 def _has_street_address(text: str) -> bool:
-    scrubbed = EMAIL_OR_URL_RE.sub(" ", text)
+    scrubbed = EMAIL_OR_URL_RE.sub(" ", unicodedata.normalize("NFC", text))
     return bool(
         STREET_APT_RE.search(scrubbed)
         or STREET_EN_RE.search(scrubbed)
         or STREET_ES_RE.search(scrubbed)
+        or _has_french_street_address(text)
+        or STREET_FR_CONTACT_RE.search(scrubbed)
+        or STREET_FR_NUMBER_LAST_RE.search(scrubbed)
     )
 
 
 def _key_tokens(key: str) -> tuple[str, set[str]]:
-    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", key)
-    normalized = " ".join(re.split(r"[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+", spaced.casefold())).strip()
+    plain = _strip_accents(key)
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", plain)
+    normalized = " ".join(re.split(r"[^0-9a-z]+", spaced.casefold())).strip()
     return normalized, set(normalized.split())
 
 
 def _report_unexpected_cv_key(loc: str, key: str, problems: list[str], in_education: bool = False) -> None:
-    low = key.casefold()
+    low = _strip_accents(key).casefold()
     norm, tokens = _key_tokens(key)
     if any(word in low for word in PHOTO_KEY_WORDS):
         _add(problems, loc, f"photo or image field '{key}' is refused; remove '{key}'")
-    elif any(word in low for word in ADDRESS_KEY_WORDS):
+    elif any(word in low for word in ADDRESS_KEY_WORDS) or (tokens & ADDRESS_KEY_TOKENS):
         _add(problems, loc, f"street address field '{key}' is refused; remove '{key}'")
     elif in_education and any(word in low for word in YEAR_KEY_WORDS):
         _add(problems, loc, f"year field '{key}' in education is refused; remove '{key}'")
@@ -845,15 +1078,34 @@ def _report_unexpected_cv_key(loc: str, key: str, problems: list[str], in_educat
 
 
 def _check_personal_data_text(text_str: str, loc: str, is_contact: bool, problems: list[str]) -> None:
-    if DOB_TEXT_RE.search(text_str):
+    norm_text = unicodedata.normalize("NFC", text_str)
+    scrubbed_all = EMAIL_OR_URL_RE.sub("", norm_text)
+    scrubbed_contact = scrubbed_all if is_contact else ""
+    if DOB_TEXT_RE.search(norm_text):
         _add(problems, loc, "date of birth in CV item is refused; remove personal birth data")
-    if MARITAL_TEXT_RE.search(text_str) or (is_contact and CONTACT_MARITAL_RE.match(text_str)):
+    if (
+        MARITAL_TEXT_RE.search(norm_text)
+        or (scrubbed_all.strip() and ITEM_MARITAL_RE.match(scrubbed_all))
+        or (is_contact and scrubbed_contact.strip() and CONTACT_MARITAL_RE.match(scrubbed_contact))
+    ):
         _add(problems, loc, "marital status in CV item is refused; remove personal marital status")
-    scrubbed_contact = EMAIL_OR_URL_RE.sub("", text_str) if is_contact else ""
-    if NATIONAL_ID_TEXT_RE.search(text_str) or (
+    if NATIONAL_ID_TEXT_RE.search(norm_text) or (
         is_contact and scrubbed_contact.strip() and CONTACT_NATIONAL_ID_RE.match(scrubbed_contact)
     ):
         _add(problems, loc, "national ID in CV item is refused; remove personal identification numbers")
+
+
+def _bound_marker_direction(prefix: str) -> str | None:
+    match = BOUND_MARKER_PREFIX_RE.search(prefix)
+    if match is None:
+        return None
+    before = prefix[: match.start()]
+    clause = BOUND_CLAUSE_SPLIT_RE.split(before)[-1]
+    if BOUND_NEGATION_RE.search(clause):
+        return None
+    if match.group(0).strip().casefold() == "over" and OVER_PARTICLE_VERB_RE.search(clause):
+        return None
+    return "lt" if match.group("lt") is not None else "gt"
 
 
 def _check_cv_item(
@@ -885,7 +1137,7 @@ def _check_cv_item(
     if text_str is not None:
         if PHOTO_TEXT_RE.search(text_str):
             _add(problems, loc, "photo or image in CV item is refused; remove image references")
-        if (is_contact or is_location) and _has_street_address(text_str):
+        if ((is_contact or is_location) and _has_street_address(text_str)) or _has_french_street_address(text_str):
             _add(problems, loc, "street address is refused; keep only city/region/country, phone, email or links")
         if is_education:
             year_match = EDU_YEAR_RE.search(text_str)
@@ -911,6 +1163,8 @@ def _check_cv_item(
     cited_texts: list[str] = []
     exact_nums: set[Decimal] = set()
     approx_nums: set[Decimal] = set()
+    lt_nums: set[Decimal] = set()
+    gt_nums: set[Decimal] = set()
     for fid in fact_ids:
         fact = facts_by_id.get(fid)
         if fact is None:
@@ -923,13 +1177,17 @@ def _check_cv_item(
         ftext = fact.get("text")
         if isinstance(ftext, str):
             cited_texts.append(ftext)
-            fnums: set[Decimal] = set()
-            for _, vals in _extract_numbers(ftext):
-                fnums |= vals
-            if fact.get("approximate"):
-                approx_nums |= fnums
-            else:
-                exact_nums |= fnums
+            is_approx = bool(fact.get("approximate"))
+            for fmatch, _, vals in _iter_numbers(ftext):
+                if is_approx:
+                    approx_nums |= vals
+                    bdir = _bound_marker_direction(unicodedata.normalize("NFC", ftext[: fmatch.start()]))
+                    if bdir == "lt":
+                        lt_nums |= vals
+                    elif bdir == "gt":
+                        gt_nums |= vals
+                else:
+                    exact_nums |= vals
 
     if text_str is None or not cited_texts:
         return
@@ -967,14 +1225,25 @@ def _check_cv_item(
                         f"number '{raw}' does not appear in cited facts {fact_ids}; cite the fact holding '{raw}' or remove the unverified number",
                     )
             elif not (vals & exact_nums):
-                prefix = text_str[: match.start()]
-                if not APPROX_MARKER_PREFIX_RE.search(prefix) and key not in seen_unmarked_approx:
+                prefix = unicodedata.normalize("NFC", text_str[: match.start()])
+                bound_dir = _bound_marker_direction(prefix)
+                bound_ok = (bound_dir == "lt" and bool(vals & lt_nums)) or (
+                    bound_dir == "gt" and bool(vals & gt_nums)
+                )
+                if not APPROX_MARKER_PREFIX_RE.search(prefix) and not bound_ok and key not in seen_unmarked_approx:
                     seen_unmarked_approx.add(key)
-                    _add(
-                        problems,
-                        loc,
-                        f"number '{raw}' comes from an approximate fact {fact_ids} and needs an approximation marker right before it",
-                    )
+                    if bound_dir is not None:
+                        _add(
+                            problems,
+                            loc,
+                            f"number '{raw}' comes from an approximate fact {fact_ids} without a matching bound; use an approximation marker or match the fact's bound",
+                        )
+                    else:
+                        _add(
+                            problems,
+                            loc,
+                            f"number '{raw}' comes from an approximate fact {fact_ids} and needs an approximation marker right before it",
+                        )
 
 
 def _check_cv_item_list(
@@ -1021,6 +1290,17 @@ def _check_cv_experience(
         if not isinstance(entry, dict):
             _add(problems, base_loc, "experience entry must be a JSON object; replace with {...}")
             continue
+        if "break" in entry:
+            tag = f"experience[{idx}]"
+            for key in entry:
+                if key not in BREAK_ALLOWED_KEYS:
+                    _report_unexpected_cv_key(f"cv.json ({tag}.{key})", str(key), problems)
+            _check_cv_item(entry["break"], f"cv.json ({tag}.break)", facts_by_id, problems)
+            if "dates" not in entry:
+                _add(problems, f"cv.json ({tag}.dates)", "missing required field 'dates'; add an item")
+            else:
+                _check_cv_item(entry["dates"], f"cv.json ({tag}.dates)", facts_by_id, problems)
+            continue
         role = entry.get("role")
         if not _is_nonempty_str(role):
             _add(problems, f"{base_loc}.role", "missing or empty 'role'; set a role id like 'R-1'")
@@ -1053,6 +1333,14 @@ def _check_cv_experience(
                 is_location=True,
             )
 
+        if "about" in entry:
+            _check_cv_item(
+                entry["about"],
+                f"cv.json ({role_tag}.about)",
+                facts_by_id,
+                problems,
+            )
+
         if "bullets" not in entry:
             _add(problems, f"cv.json ({role_tag}.bullets)", "missing required field 'bullets'; add a non-empty list of items")
         else:
@@ -1071,7 +1359,7 @@ def _peek_cv_roles(data: object) -> set[str]:
     exp = data.get("experience")
     if isinstance(exp, list):
         for entry in exp:
-            if isinstance(entry, dict) and _is_nonempty_str(entry.get("role")):
+            if isinstance(entry, dict) and "break" not in entry and _is_nonempty_str(entry.get("role")):
                 roles.add(str(entry["role"]))
     return roles
 
@@ -1160,7 +1448,8 @@ def check(ws: str | os.PathLike[str]) -> list[str]:
     original_text = _read_text(ws_path / "original.md", "original.md", problems)
     if original_text is not None and not original_text.strip():
         _add(problems, "original.md", "original.md is empty; paste the original CV text before running check")
-    facts, facts_by_id = _check_facts(ws_path, original_text, problems)
+    warned: set[str] = set()
+    facts, facts_by_id, unconfirmed_ids = _check_facts(ws_path, original_text, warned, problems)
     gaps, education_declined = _check_gaps(ws_path, facts_by_id, problems)
 
     cv_path = ws_path / "cv.json"
@@ -1175,6 +1464,16 @@ def check(ws: str | os.PathLike[str]) -> list[str]:
     if facts is not None and gaps is not None:
         _check_topic_coverage(facts, gaps, cv_roles, problems)
 
+    if len(unconfirmed_ids) == 1:
+        _add(problems, unconfirmed_ids[0], "fact is still 'unconfirmed'; confirm it with the user or mark it 'rejected'")
+    elif len(unconfirmed_ids) > 1:
+        shown = ", ".join(unconfirmed_ids[:3]) + (", ..." if len(unconfirmed_ids) > 3 else "")
+        _add(
+            problems,
+            "facts.json",
+            f"{len(unconfirmed_ids)} facts are still unconfirmed ({shown}); confirm them with the user or mark them 'rejected'",
+        )
+
     if has_cv:
         problems.extend(cv_problems)
         if cv_ok:
@@ -1184,7 +1483,15 @@ def check(ws: str | os.PathLike[str]) -> list[str]:
 
 
 FONT_STEPS = (10.5, 10.0, 9.5, 9.0)
+PDF_CREATOR = "cv-polish"
+HTML_GENERATOR_META = '<meta name="generator" content="cv-polish">'
+HTML_GENERATOR_RE = re.compile(
+    r"<meta\b[^>]*\b(?:name=[\"']generator[\"'][^>]*\bcontent=[\"']cv-polish[\"']"
+    r"|content=[\"']cv-polish[\"'][^>]*\bname=[\"']generator[\"'])[^>]*>",
+    re.IGNORECASE,
+)
 CHANGE_TYPES = ("changed", "added", "removed", "kept")
+STAT_TYPES = ("changed", "format_only", "added", "removed", "kept")
 CHANGE_KEYS = {"type", "section", "before", "after", "reason", "fact_ids"}
 SLUG_TRANSLATE = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"})
 TTF_SEARCH_DIRS = (
@@ -1199,21 +1506,25 @@ PREFERRED_TTF_NAMES = (
 DEPRIORITIZED_TTF_TOKENS = ("italic", "oblique", "bold", "webdings", "wingdings", "zapf", "symbol", "ornament", "braille")
 SECTION_HEADINGS = {
     "en": {"summary": "SUMMARY", "impact": "KEY IMPACT", "experience": "EXPERIENCE", "earlier_career": "EARLIER CAREER",
-           "skills": "SKILLS", "education": "EDUCATION", "certifications": "CERTIFICATIONS", "languages": "LANGUAGES"},
+           "skills": "SKILLS", "education": "EDUCATION", "certifications": "CERTIFICATIONS", "publications": "PUBLICATIONS", "languages": "LANGUAGES"},
     "es": {"summary": "RESUMEN", "impact": "IMPACTO CLAVE", "experience": "EXPERIENCIA", "earlier_career": "EXPERIENCIA ANTERIOR",
-           "skills": "HABILIDADES", "education": "EDUCACIÓN", "certifications": "CERTIFICACIONES", "languages": "IDIOMAS"},
+           "skills": "HABILIDADES", "education": "EDUCACIÓN", "certifications": "CERTIFICACIONES", "publications": "PUBLICACIONES", "languages": "IDIOMAS"},
+    "fr": {"summary": "RÉSUMÉ", "impact": "IMPACT CLÉ", "experience": "EXPÉRIENCE", "earlier_career": "EXPÉRIENCE ANTÉRIEURE",
+           "skills": "COMPÉTENCES", "education": "FORMATION", "certifications": "CERTIFICATIONS", "publications": "PUBLICATIONS", "languages": "LANGUES"},
 }
 DIFF_LABELS = {
     "en": {"title": "CV Changes", "subtitle": "Comparison of original CV vs. updated CV", "legend_intro": "Highlighting guide:",
            "legend_del": "Removed words (strikethrough)", "legend_ins": "Added words (underlined)", "changed": "Changed",
-           "added": "Added", "removed": "Removed", "kept": "Kept", "before": "Before (original — removed highlighted)",
-           "after": "After (updated — added highlighted)", "empty_before": "Not in original CV", "reason": "Reason",
-           "user_source": "New information from your answers", "removed_heading": "Removed from Original CV"},
+           "format_only": "Format only", "added": "Added", "removed": "Removed", "kept": "Kept",
+           "before": "Before (original, removed highlighted)", "after": "After (updated, added highlighted)",
+           "empty_before": "Not in original CV", "reason": "Reason",
+           "user_source": "New information from your answers", "file_source": "From your files", "removed_heading": "Removed from Original CV"},
     "es": {"title": "Cambios del CV", "subtitle": "Comparación entre el CV original y el CV actualizado", "legend_intro": "Guía de resaltado:",
            "legend_del": "Palabras eliminadas (tachado)", "legend_ins": "Palabras añadidas (subrayado)", "changed": "Modificado",
-           "added": "Añadido", "removed": "Eliminado", "kept": "Sin cambios", "before": "Antes (original — eliminado resaltado)",
-           "after": "Después (actualizado — añadido resaltado)", "empty_before": "No figuraba en el CV original", "reason": "Motivo",
-           "user_source": "Información nueva de tus respuestas", "removed_heading": "Eliminado del CV original"},
+           "format_only": "Solo formato", "added": "Añadido", "removed": "Eliminado", "kept": "Sin cambios",
+           "before": "Antes (original, eliminado resaltado)", "after": "Después (actualizado, añadido resaltado)",
+           "empty_before": "No figuraba en el CV original", "reason": "Motivo",
+           "user_source": "Información nueva de tus respuestas", "file_source": "De tus archivos", "removed_heading": "Eliminado del CV original"},
 }
 DIFF_CSS = (
     ":root{color-scheme:light dark;--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#475569;--line:#cbd5e1;"
@@ -1222,7 +1533,7 @@ DIFF_CSS = (
     "--del-bg:#450a0a;--del-fg:#fecaca;--del-bd:#f87171;--ins-bg:#052e16;--ins-fg:#bbf7d0;--ins-bd:#4ade80;--q-bg:#172554;--q-bd:#60a5fa;--badge-bg:#1e293b}}"
     '*{box-sizing:border-box}body{margin:0;padding:16px 12px 32px;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}'
     "main{max-width:860px;margin:0 auto}h1{font-size:1.35rem;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}"
-    ".stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px}@media(min-width:560px){.stats{grid-template-columns:repeat(4,1fr)}}"
+    ".stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px}@media(min-width:560px){.stats{grid-template-columns:repeat(5,1fr)}}"
     ".stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.stat b{display:block;font-size:1.3rem}.stat span{color:var(--muted);font-size:.85rem}"
     ".legend{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 18px;font-size:.88rem}"
     "section{margin:0 0 22px}h2{font-size:1.08rem;margin:0 0 10px;padding-bottom:4px;border-bottom:2px solid var(--line)}"
@@ -1248,16 +1559,6 @@ def _name_slug(name_text: str) -> str:
     return "_".join(words) if words else "candidate"
 
 
-def _peek_slug(ws_path: Path) -> str | None:
-    try:
-        data = json.loads((ws_path / "cv.json").read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("name"), dict) and _is_nonempty_str(data["name"].get("text")):
-            return _name_slug(str(data["name"]["text"]))
-    except Exception:
-        pass
-    return None
-
-
 def _unlink_quiet(path: Path | None) -> None:
     if path is not None:
         try:
@@ -1266,19 +1567,64 @@ def _unlink_quiet(path: Path | None) -> None:
             pass
 
 
+def _is_own_pdf(path: Path) -> bool:
+    logger = logging.getLogger("pypdf")
+    prev_level = logger.level
+    logger.setLevel(logging.CRITICAL + 1)
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            meta = pypdf.PdfReader(str(path)).metadata
+        return bool(meta and getattr(meta, "creator", meta.get("/Creator")) == PDF_CREATOR)
+    except Exception:
+        return False
+    finally:
+        logger.setLevel(prev_level)
+
+
+def _is_own_html(path: Path) -> bool:
+    try:
+        with path.open("r", encoding="utf-8", errors="ignore") as fh:
+            head = re.split(r"</head\s*>|<body\b", fh.read(8192), maxsplit=1, flags=re.IGNORECASE)[0]
+        return bool(HTML_GENERATOR_RE.search(head))
+    except OSError:
+        return False
+
+
+def _is_marked_output(path: Path, checker: object) -> bool:
+    return not path.is_symlink() and path.is_file() and bool(checker(path))  # type: ignore[operator]
+
+
+def _cleanup_own_outputs(ws_path: Path, suffix: str) -> None:
+    if not ws_path.is_dir():
+        return
+    checker = _is_own_pdf if suffix.endswith(".pdf") else _is_own_html
+    try:
+        entries = list(ws_path.iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        if entry.name.lower().endswith(suffix) and _is_marked_output(entry, checker):
+            _unlink_quiet(entry)
+
+
 def _iter_cv_items(cv_data: dict[str, object]) -> list[str]:
     items = [str(cv_data["name"]["text"])] + [str(it["text"]) for it in cv_data["contact"]]  # type: ignore[index,attr-defined]
     items.extend([str(cv_data["headline"]["text"]), str(cv_data["summary"]["text"])])  # type: ignore[index]
     items.extend(str(it["text"]) for it in cv_data.get("impact", []))  # type: ignore[index,attr-defined]
     for role in cv_data["experience"]:  # type: ignore[attr-defined]
+        if "break" in role:  # type: ignore[operator]
+            items.extend([str(role["break"]["text"]), str(role["dates"]["text"])])  # type: ignore[index]
+            continue
         items.extend([str(role["title"]["text"]), str(role["employer"]["text"])])  # type: ignore[index]
         if "location" in role:  # type: ignore[operator]
             items.append(str(role["location"]["text"]))  # type: ignore[index]
         items.append(str(role["dates"]["text"]))  # type: ignore[index]
+        if "about" in role:  # type: ignore[operator]
+            items.append(str(role["about"]["text"]))  # type: ignore[index]
         items.extend(str(b["text"]) for b in role["bullets"])  # type: ignore[index]
     if "earlier_career" in cv_data:
         items.append(str(cv_data["earlier_career"]["text"]))  # type: ignore[index]
-    for key in ("skills", "education", "certifications", "languages"):
+    for key in ("skills", "education", "certifications", "publications", "languages"):
         items.extend(str(it["text"]) for it in cv_data.get(key, []))  # type: ignore[index,attr-defined]
     return items
 
@@ -1377,23 +1723,27 @@ class _BulletParagraph(Paragraph):
 
 
 class _RoleHeader(Flowable):
-    def __init__(self, title: str, employer: str, location: str | None, dates: str, reg_font: str, bold_font: str, size: float, leading: float, sb: float, sa: float) -> None:
+    def __init__(self, title: str, employer: str | None, location: str | None, dates: str, reg_font: str, bold_font: str, size: float, leading: float, sb: float, sa: float, keep_next: bool = True) -> None:
         super().__init__()
         self.title, self.employer, self.location, self.dates = title, employer, location, dates
         self.reg_font, self.bold_font, self.size, self.leading = reg_font, bold_font, size, leading
-        self.spaceBefore, self.spaceAfter, self.keepWithNext = sb, sa, True
+        self.spaceBefore, self.spaceAfter, self.keepWithNext = sb, sa, keep_next
         self._fallback: Paragraph | None = None
         self._avail_w = 0.0
 
+    def _heading(self) -> str:
+        return f"{self.title}, {self.employer}" if self.employer is not None else self.title
+
     def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
         self._avail_w = availWidth
+        heading = self._heading()
         loc_part = f", {self.location}" if self.location else ""
-        total_w = pdfmetrics.stringWidth(f"{self.title}, {self.employer}", self.bold_font, self.size) + pdfmetrics.stringWidth(loc_part, self.reg_font, self.size) + 14.0 + pdfmetrics.stringWidth(self.dates, self.reg_font, self.size)
+        total_w = pdfmetrics.stringWidth(heading, self.bold_font, self.size) + pdfmetrics.stringWidth(loc_part, self.reg_font, self.size) + 14.0 + pdfmetrics.stringWidth(self.dates, self.reg_font, self.size)
         if total_w <= availWidth:
             self._fallback = None
             return availWidth, self.leading
         loc_html = f", <font color='#475569'>{_esc(self.location)}</font>" if self.location else ""
-        markup = f"<b>{_esc(self.title)}, {_esc(self.employer)}</b>{loc_html}  ·  <font color='#475569'>{_esc(self.dates)}</font>"
+        markup = f"<b>{_esc(heading)}</b>{loc_html}  ·  <font color='#475569'>{_esc(self.dates)}</font>"
         self._fallback = Paragraph(markup, ParagraphStyle("RW", fontName=self.reg_font, fontSize=self.size, leading=self.leading, textColor=colors.HexColor("#111827")))
         return self._fallback.wrap(availWidth, availHeight)
 
@@ -1406,7 +1756,7 @@ class _RoleHeader(Flowable):
         c.saveState()
         c.setFillColor(colors.HexColor("#111827"))
         c.setFont(self.bold_font, self.size)
-        heading = f"{self.title}, {self.employer}"
+        heading = self._heading()
         c.drawString(0, y, heading)
         x = pdfmetrics.stringWidth(heading, self.bold_font, self.size)
         c.setFont(self.reg_font, self.size)
@@ -1426,6 +1776,7 @@ def _build_flowables(cv_data: dict[str, object], headings: dict[str, str], reg_f
     head_st = ParagraphStyle("Headline", fontName=bold_font, fontSize=round(base_size + 1.3, 2), leading=round((base_size + 1.3) * 1.22, 2), textColor=slate, spaceAfter=3.0 * s)
     sec_st = ParagraphStyle("Sec", fontName=bold_font, fontSize=base_size, leading=leading, textColor=slate, spaceBefore=7.5 * s, spaceAfter=1.5 * s, keepWithNext=True)
     body_st = ParagraphStyle("Body", fontName=reg_font, fontSize=base_size, leading=leading, textColor=ink, spaceAfter=2.2 * s)
+    about_st = ParagraphStyle("About", fontName=reg_font, fontSize=contact_sz, leading=round(contact_sz * 1.26, 2), textColor=muted, spaceAfter=2.0 * s, keepWithNext=True)
     bullet_st = ParagraphStyle("Bullet", fontName=reg_font, fontSize=base_size, leading=leading, textColor=ink, leftIndent=10.5, spaceAfter=2.0 * s)
 
     flow: list[Flowable] = [
@@ -1448,14 +1799,21 @@ def _build_flowables(cv_data: dict[str, object], headings: dict[str, str], reg_f
             flow.append(_BulletParagraph(_esc(it["text"]), bullet_st))  # type: ignore[index]
     _add_sec("experience")
     for idx, role in enumerate(cv_data["experience"]):  # type: ignore[arg-type]
+        sb = 0.5 * s if idx == 0 else 9.0 * s
+        if "break" in role:  # type: ignore[operator]
+            flow.append(_RoleHeader(str(role["break"]["text"]), None, None, str(role["dates"]["text"]), reg_font, bold_font, base_size, leading, sb, 2.0 * s, False))  # type: ignore[index]
+            continue
         loc_txt = str(role["location"]["text"]) if "location" in role else None  # type: ignore[index,operator]
-        flow.append(_RoleHeader(str(role["title"]["text"]), str(role["employer"]["text"]), loc_txt, str(role["dates"]["text"]), reg_font, bold_font, base_size, leading, 0.5 * s if idx == 0 else 9.0 * s, 2.0 * s))  # type: ignore[index]
+        has_about = "about" in role  # type: ignore[operator]
+        flow.append(_RoleHeader(str(role["title"]["text"]), str(role["employer"]["text"]), loc_txt, str(role["dates"]["text"]), reg_font, bold_font, base_size, leading, sb, (1.2 if has_about else 2.0) * s))  # type: ignore[index]
+        if has_about:
+            flow.append(Paragraph(_esc(role["about"]["text"]), about_st))  # type: ignore[index]
         for b in role["bullets"]:  # type: ignore[index]
             flow.append(_BulletParagraph(_esc(b["text"]), bullet_st))  # type: ignore[index]
     if "earlier_career" in cv_data:
         _add_sec("earlier_career")
         flow.append(Paragraph(_esc(cv_data["earlier_career"]["text"]), body_st))  # type: ignore[index]
-    for key in ("skills", "education", "certifications", "languages"):
+    for key in ("skills", "education", "certifications", "publications", "languages"):
         entries = cv_data.get(key)
         if isinstance(entries, list) and entries:
             _add_sec(key)
@@ -1477,7 +1835,7 @@ def _build_pdf_bytes(cv_data: dict[str, object], headings: dict[str, str], paper
     flow_build, _ = _build_flowables(cv_data, headings, reg_font, bold_font, base_size)
     buf = io.BytesIO()
     try:
-        SimpleDocTemplate(buf, pagesize=paper_size, leftMargin=lr, rightMargin=lr, topMargin=tb, bottomMargin=tb).build(flow_build)
+        SimpleDocTemplate(buf, pagesize=paper_size, leftMargin=lr, rightMargin=lr, topMargin=tb, bottomMargin=tb, creator=PDF_CREATOR).build(flow_build)
     except LayoutError:
         return None, 2, max(1, math.ceil(max(total_h - usable_h, leading) / leading))
     pdf_bytes = buf.getvalue()
@@ -1493,6 +1851,10 @@ def _verify_pdf(pdf_path: Path, expected_items: list[str], problems: list[str]) 
         return False
     if len(reader.pages) != 1:
         _add(problems, "render", f"verified PDF has {len(reader.pages)} pages instead of 1")
+        return False
+    meta = reader.metadata
+    if not (meta and getattr(meta, "creator", meta.get("/Creator")) == PDF_CREATOR):
+        _add(problems, "render", "verified PDF is missing cv-polish Creator metadata")
         return False
     page = reader.pages[0]
     img_count = len(getattr(page, "images", ()))
@@ -1519,25 +1881,26 @@ def _verify_pdf(pdf_path: Path, expected_items: list[str], problems: list[str]) 
 
 def render(ws: str | os.PathLike[str]) -> list[str]:
     ws_path = Path(ws)
-    slug = _peek_slug(ws_path)
-    out_pdf = (ws_path / f"{slug}_cv.pdf") if slug else None
     problems = check(ws_path)
     if ws_path.is_dir() and not os.path.lexists(ws_path / "cv.json"):
         _add(problems, "cv.json", "file is missing; write cv.json before running render")
     if problems:
-        _unlink_quiet(out_pdf)
+        _cleanup_own_outputs(ws_path, "_cv.pdf")
         return problems
 
     cfg = json.loads((ws_path / "config.json").read_text(encoding="utf-8"))
     cv_data = json.loads((ws_path / "cv.json").read_text(encoding="utf-8"))
     out_pdf = ws_path / f"{_name_slug(str(cv_data['name']['text']))}_cv.pdf"
+    if os.path.lexists(out_pdf) and not _is_marked_output(out_pdf, _is_own_pdf):
+        _add(problems, out_pdf.name, f"'{out_pdf.name}' exists without the cv-polish marker; move or rename it before running render")
+        return problems
     headings = SECTION_HEADINGS[str(cfg["cv_language"])]
     paper_size = pagesizes.A4 if cfg["paper"] == "A4" else pagesizes.LETTER
     expected_items = _iter_cv_items(cv_data)
-    active_headings = [headings["summary"], headings["experience"]] + [headings[k] for k in ("impact", "earlier_career", "skills", "education", "certifications", "languages") if cv_data.get(k)]
+    active_headings = [headings["summary"], headings["experience"]] + [headings[k] for k in ("impact", "earlier_career", "skills", "education", "certifications", "publications", "languages") if cv_data.get(k)]
     font_pair = _select_fonts("\n".join(expected_items + active_headings) + " ·,", problems)
     if font_pair is None:
-        _unlink_quiet(out_pdf)
+        _cleanup_own_outputs(ws_path, "_cv.pdf")
         return problems
 
     if font_pair[0] == "Helvetica" or font_pair[0] == font_pair[1]:
@@ -1552,7 +1915,7 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
         last_pages, last_lines = page_count, lines_to_cut
     if chosen_bytes is None:
         _add(problems, "cv.json", f"CV overflows one {cfg['paper']} page at the 9pt floor ({last_pages} pages); cut at least {last_lines} {'line' if last_lines == 1 else 'lines'} and record removals in changes.json")
-        _unlink_quiet(out_pdf)
+        _cleanup_own_outputs(ws_path, "_cv.pdf")
         return problems
 
     tmp_path: Path | None = None
@@ -1562,13 +1925,13 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
             tf.write(chosen_bytes)
         if not _verify_pdf(tmp_path, expected_items, problems):
             _unlink_quiet(tmp_path)
-            _unlink_quiet(out_pdf)
+            _cleanup_own_outputs(ws_path, "_cv.pdf")
             return problems
         os.replace(tmp_path, out_pdf)
     except OSError as exc:
         _add(problems, "render", f"cannot write PDF output ({exc}); check workspace permissions")
         _unlink_quiet(tmp_path)
-        _unlink_quiet(out_pdf)
+        _cleanup_own_outputs(ws_path, "_cv.pdf")
         return problems
     return []
 
@@ -1577,7 +1940,92 @@ def _nonblank_lines(text: str) -> list[str]:
     return [ln.strip() for ln in text.splitlines() if ln.strip()]
 
 
-def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], facts_map: dict[str, dict[str, object]], problems: list[str]) -> list[dict[str, object]] | None:
+def _norm_heading_token(text: str) -> str:
+    cleaned = re.sub(r"^[\s#*_\-–—]+|[\s:*_\-–—]+$", "", text)
+    return " ".join(_strip_accents(cleaned).casefold().split())
+
+
+HEADING_KEY_BY_NAME = {
+    _norm_heading_token(h): k for lang_map in SECTION_HEADINGS.values() for k, h in lang_map.items()
+}
+EXTRA_DROPPED_HEADINGS = frozenset({
+    "projects", "proyectos", "projets", "objective", "career objective", "objetivo",
+    "references", "referencias", "hobbies", "interests", "intereses", "centres d'interet",
+    "awards", "honors", "volunteering", "volunteer", "courses", "cursos",
+    "work experience", "professional experience", "experiencia laboral", "experiencia profesional",
+    "experience professionnelle", "technical skills", "core competencies", "professional summary",
+    "profile", "perfil", "profil", "additional information", "informacion adicional",
+})
+BULLET_LINE_RE = re.compile(r"^(?:[•◦▪▫‣⁃·→»]+\s*|[-*+–—]\s+)+")
+WORD_TOKEN_RE = re.compile(
+    r"(?:[hH][tT][tT][pP][sS]?://|[wW][wW][wW]\.)[^\s<>()\"']*[^\s<>()\"'.,;:!?\]\}]"
+    r"|\b[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.(?:com|org|net|io|dev|app|ai|edu|gov|co|me|es|fr|uk|eu|de|ca|au|ch|nl|it|pt|br|mx|ar|cl|pe|info|biz|tech|cloud|site|xyz)/[^\s<>()\"']*[^\s<>()\"'.,;:!?\]\}]"
+    r"|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+    r"|(?<![0-9A-Za-z])[+\u2212~-][$€£¥]?\d+(?:[.,/]\d+)*[A-Za-z]*(?:%|[$€£¥])?"
+    r"|[$€£¥]?\d+(?:[.,/]\d+)*[A-Za-z]*(?:%|[$€£¥])?"
+    r"|(?<!\w)\.[A-Za-z]\w*(?:\+\+\w*|#)?"
+    r"|[^\W\d]\w*(?:[.'\u2019-]\w+)*(?:\+\+\w*|#)?"
+    r"|\S"
+)
+PUNCT_TOKEN_RE = re.compile(r"^[,.;:|·•◦▪▫‣⁃—–\-()\[\]{}\"'«»“”‘’!?/]+$")
+
+
+def _heading_key(line: str) -> str | None:
+    return HEADING_KEY_BY_NAME.get(_norm_heading_token(line))
+
+
+def _active_sections(cv_data: dict[str, object]) -> set[str]:
+    return {"summary", "experience"} | {
+        k for k in ("impact", "earlier_career", "skills", "education", "certifications", "publications", "languages")
+        if cv_data.get(k)
+    }
+
+
+def _is_standalone_heading(line: str) -> bool:
+    s = line.strip()
+    return bool(s) and not BULLET_LINE_RE.match(s) and _heading_key(s) is not None
+
+
+def _is_dropped_heading_line(line: str, section: str = "") -> bool:
+    s = line.strip()
+    if not s or BULLET_LINE_RE.match(s):
+        return False
+    norm = _norm_heading_token(s)
+    if not norm:
+        return False
+    return (
+        norm in HEADING_KEY_BY_NAME
+        or norm in EXTRA_DROPPED_HEADINGS
+        or (bool(section) and norm == _norm_heading_token(section))
+    )
+
+
+def _is_heading_entry(entry: dict[str, object]) -> bool:
+    ctype = str(entry.get("type", ""))
+    b_lines = _nonblank_lines(str(entry.get("before", "")))
+    a_lines = _nonblank_lines(str(entry.get("after", "")))
+    sec = str(entry.get("section", ""))
+    if ctype == "removed":
+        return bool(b_lines) and all(_is_dropped_heading_line(ln, sec) for ln in b_lines)
+    if ctype == "added":
+        return bool(a_lines) and all(_is_standalone_heading(ln) for ln in a_lines)
+    return (
+        bool(b_lines)
+        and bool(a_lines)
+        and all(_is_standalone_heading(ln) for ln in b_lines)
+        and all(_is_standalone_heading(ln) for ln in a_lines)
+        and [_heading_key(ln) for ln in b_lines] == [_heading_key(ln) for ln in a_lines]
+    )
+
+
+def _validate_changes(
+    ws_path: Path,
+    original_text: str,
+    cv_items: list[str],
+    facts_map: dict[str, dict[str, object]],
+    problems: list[str],
+    active_sections: set[str] | None = None,
+) -> list[dict[str, object]] | None:
     ok, data = _read_json(ws_path / "changes.json", "changes.json", problems)
     if not ok or not isinstance(data, list) or not data:
         if ok and not isinstance(data, list):
@@ -1586,6 +2034,7 @@ def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], fa
             _add(problems, "changes.json", "changes.json is empty; explain every original line and CV item")
         return None
 
+    active_secs = active_sections or set()
     orig_lines, cv_lines = _nonblank_lines(original_text), [ln for item in cv_items for ln in _nonblank_lines(item)]
     orig_set, cv_set, covered_before, covered_after = set(orig_lines), set(cv_lines), set(), set()
     valid_entries: list[dict[str, object]] = []
@@ -1623,8 +2072,13 @@ def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], fa
                 _add(problems, loc, "'removed' entry must have an empty 'after'")
             if isinstance(before, str) and not b_lines:
                 _add(problems, loc, "'removed' entry requires non-empty 'before'")
-        elif ctype_str == "kept" and isinstance(before, str) and isinstance(after, str) and (not b_lines or b_lines != a_lines):
-            _add(problems, loc, "'kept' entry requires non-empty identical 'before' and 'after'")
+        elif ctype_str == "kept" and isinstance(before, str) and isinstance(after, str):
+            kept_ok = len(b_lines) == len(a_lines) > 0 and all(
+                bl == al or ((hk := _heading_key(bl)) is not None and hk == _heading_key(al) and hk in active_secs)
+                for bl, al in zip(b_lines, a_lines)
+            )
+            if not kept_ok:
+                _add(problems, loc, "'kept' entry requires non-empty identical 'before' and 'after'")
         elif ctype_str == "changed":
             if isinstance(before, str) and not b_lines:
                 _add(problems, loc, "'changed' entry requires non-empty 'before'")
@@ -1637,10 +2091,10 @@ def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], fa
             else:
                 covered_before.add(bl)
         for al in a_lines:
-            if al not in cv_set:
-                _add(problems, loc, f"after line '{al}' does not exist in cv.json")
-            else:
+            if al in cv_set:
                 covered_after.add(al)
+            elif _heading_key(al) not in active_secs:
+                _add(problems, loc, f"after line '{al}' does not exist in cv.json")
 
         reason = entry.get("reason")
         if ctype_str in ("changed", "added", "removed") and not _is_nonempty_str(reason):
@@ -1671,8 +2125,13 @@ def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], fa
 
 
 def _tokenize_words(text: str) -> tuple[list[str], list[str]]:
-    matches = list(re.finditer(r"\S+", text))
-    seps = [("<br>" if "\n" in text[m.end() : matches[i + 1].start()] else " ") if i + 1 < len(matches) else "" for i, m in enumerate(matches)]
+    matches = list(WORD_TOKEN_RE.finditer(text))
+    seps = [
+        ("" if m.end() == matches[i + 1].start() else ("<br>" if "\n" in text[m.end() : matches[i + 1].start()] else " "))
+        if i + 1 < len(matches)
+        else ""
+        for i, m in enumerate(matches)
+    ]
     return [m.group(0) for m in matches], seps
 
 
@@ -1681,6 +2140,17 @@ def _join_span(words: list[str], seps: list[str], start: int, end: int, tag: str
         return ""
     inner = "".join(_esc(words[i]) + (seps[i] if i + 1 < end else "") for i in range(start, end))
     return (f"<{tag}>{inner}</{tag}>{seps[end - 1]}") if tag else (inner + seps[end - 1])
+
+
+def _emit_diff_span(words: list[str], seps: list[str], start: int, end: int, tag: str) -> str:
+    lo, hi = start, end
+    while lo < hi and PUNCT_TOKEN_RE.match(words[lo]):
+        lo += 1
+    while hi > lo and PUNCT_TOKEN_RE.match(words[hi - 1]):
+        hi -= 1
+    if lo >= hi:
+        return _join_span(words, seps, start, end, None)
+    return _join_span(words, seps, start, lo, None) + _join_span(words, seps, lo, hi, tag) + _join_span(words, seps, hi, end, None)
 
 
 def _word_diff_html(before_text: str, after_text: str) -> tuple[str, str]:
@@ -1693,58 +2163,159 @@ def _word_diff_html(before_text: str, after_text: str) -> tuple[str, str]:
             a_parts.append(_join_span(a_words, a_seps, j1, j2, None))
         else:
             if i1 < i2:
-                b_parts.append(_join_span(b_words, b_seps, i1, i2, "del"))
+                b_parts.append(_emit_diff_span(b_words, b_seps, i1, i2, "del"))
             if j1 < j2:
-                a_parts.append(_join_span(a_words, a_seps, j1, j2, "ins"))
+                a_parts.append(_emit_diff_span(a_words, a_seps, j1, j2, "ins"))
     return "".join(b_parts), "".join(a_parts)
 
 
-def _build_diff_html(name_text: str, chat_lang: str, entries: list[dict[str, object]], facts_map: dict[str, dict[str, object]]) -> str:
+def _norm_format_tokens(text: str) -> list[str]:
+    cleaned_lines: list[str] = []
+    for raw in text.splitlines():
+        ln = raw.strip()
+        if not ln or _is_standalone_heading(ln):
+            continue
+        ln = BULLET_LINE_RE.sub("", ln).strip()
+        if ln:
+            cleaned_lines.append(ln)
+    tokens, _ = _tokenize_words(" ".join(cleaned_lines))
+    out: list[str] = []
+    for tok in tokens:
+        if PUNCT_TOKEN_RE.match(tok):
+            continue
+        if tok == "%" and out and out[-1][-1].isdigit():
+            out[-1] = out[-1] + "%"
+        else:
+            out.append(tok)
+    return out
+
+
+def _standalone_heading_keys(text: str) -> list[str]:
+    out: list[str] = []
+    for raw in text.splitlines():
+        s = raw.strip()
+        if s and not BULLET_LINE_RE.match(s):
+            hk = _heading_key(s)
+            if hk is not None:
+                out.append(hk)
+    return out
+
+
+def _classify_change(entry: dict[str, object]) -> tuple[str, bool]:
+    ctype = str(entry["type"])
+    if _is_heading_entry(entry):
+        return ("format_only" if ctype == "changed" else ctype), False
+    if ctype == "changed":
+        before_str, after_str = str(entry["before"]), str(entry["after"])
+        b_hks, a_hks = _standalone_heading_keys(before_str), _standalone_heading_keys(after_str)
+        if not (b_hks and a_hks and b_hks != a_hks) and _norm_format_tokens(before_str) == _norm_format_tokens(after_str):
+            return "format_only", True
+    return ctype, True
+
+
+def _plain_html(text: str) -> str:
+    words, seps = _tokenize_words(text)
+    return _join_span(words, seps, 0, len(words), None)
+
+
+def _build_diff_html(
+    name_text: str,
+    chat_lang: str,
+    entries: list[dict[str, object]],
+    facts_map: dict[str, dict[str, object]],
+    gaps: list[dict[str, object]] | None = None,
+) -> str:
     L = DIFF_LABELS[chat_lang]
-    counts = {t: sum(1 for e in entries if e["type"] == t) for t in CHANGE_TYPES}
-    sections: dict[str, list[dict[str, object]]] = {}
-    removed_entries: list[dict[str, object]] = []
+    counts = {t: 0 for t in STAT_TYPES}
+    classified: list[tuple[dict[str, object], str]] = []
     for entry in entries:
+        disp_type, counted = _classify_change(entry)
+        if counted:
+            counts[disp_type] += 1
+        classified.append((entry, disp_type))
+
+    gaps_by_fact: dict[str, list[dict[str, object]]] = {}
+    for g in gaps or []:
+        if isinstance(g, dict) and _is_nonempty_str(g.get("question")) and isinstance(g.get("fact_ids"), list):
+            for gfid in g["fact_ids"]:
+                gaps_by_fact.setdefault(str(gfid), []).append(g)
+
+    sections: dict[str, list[tuple[dict[str, object], str]]] = {}
+    removed_entries: list[dict[str, object]] = []
+    for entry, disp_type in classified:
         if entry["type"] == "removed":
             removed_entries.append(entry)
         else:
-            sections.setdefault(str(entry["section"]).strip(), []).append(entry)
+            sections.setdefault(str(entry["section"]).strip(), []).append((entry, disp_type))
 
-    stats_html = "".join(f'<div class="stat"><b>{counts[t]}</b><span>{_esc(L[t])}</span></div>' for t in CHANGE_TYPES)
+    stats_html = "".join(f'<div class="stat"><b>{counts[t]}</b><span>{_esc(L[t])}</span></div>' for t in STAT_TYPES)
     out = [
         f'<!DOCTYPE html>\n<html lang="{_esc(chat_lang)}"><head><meta charset="utf-8">',
+        HTML_GENERATOR_META,
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        f"<title>{_esc(L['title'])} — {_esc(name_text)}</title><style>{DIFF_CSS}</style></head><body><main>",
-        f"<h1>{_esc(L['title'])} — {_esc(name_text)}</h1><p class=\"sub\">{_esc(L['subtitle'])}</p><div class=\"stats\">{stats_html}</div>",
+        f"<title>{_esc(L['title'])}: {_esc(name_text)}</title><style>{DIFF_CSS}</style></head><body><main>",
+        f"<h1>{_esc(L['title'])}: {_esc(name_text)}</h1><p class=\"sub\">{_esc(L['subtitle'])}</p><div class=\"stats\">{stats_html}</div>",
         f'<div class="legend"><b>{_esc(L["legend_intro"])}</b> <del>{_esc(L["legend_del"])}</del> · <ins>{_esc(L["legend_ins"])}</ins></div>',
     ]
     for sec_name, sec_entries in sections.items():
         out.append(f"<section><h2>{_esc(sec_name)}</h2>")
-        for e in sec_entries:
-            ctype, before_str, after_str = str(e["type"]), str(e["before"]), str(e["after"])
-            if ctype == "changed":
+        for e, disp_type in sec_entries:
+            before_str, after_str = str(e["before"]), str(e["after"])
+            if disp_type == "changed":
                 b_html, a_html = _word_diff_html(before_str, after_str)
-            elif ctype == "added":
+            elif disp_type == "added":
                 b_html = f'<span class="empty">{_esc(L["empty_before"])}</span>'
                 a_w, a_s = _tokenize_words(after_str)
                 a_html = _join_span(a_w, a_s, 0, len(a_w), "ins")
             else:
-                k_w, k_s = _tokenize_words(after_str)
-                b_html = a_html = _join_span(k_w, k_s, 0, len(k_w), None)
+                b_html, a_html = _plain_html(before_str), _plain_html(after_str)
             out.append(
-                f'<article class="entry"><div class="ehdr"><span class="badge">{_esc(L[ctype])}</span></div>'
+                f'<article class="entry"><div class="ehdr"><span class="badge">{_esc(L[disp_type])}</span></div>'
                 f'<div class="pair"><div class="pane"><span class="plbl">{_esc(L["before"])}</span><div>{b_html}</div></div>'
                 f'<div class="pane"><span class="plbl">{_esc(L["after"])}</span><div>{a_html}</div></div></div>'
             )
             if _is_nonempty_str(e.get("reason")):
                 out.append(f'<p class="meta"><b>{_esc(L["reason"])}:</b> {_esc(e["reason"])}</p>')
-            quotes: list[str] = []
+            user_quotes: list[tuple[str, str]] = []
+            file_quotes: list[tuple[str, str]] = []
             for fid in e.get("fact_ids") or []:  # type: ignore[union-attr]
                 f = facts_map.get(str(fid))
-                if f and f.get("source") == "user" and _is_nonempty_str(f.get("quote")) and str(f["quote"]) not in quotes:
-                    quotes.append(str(f["quote"]))
-            if quotes:
-                out.append(f'<div class="meta"><b>{_esc(L["user_source"])}:</b>' + "".join(f"<blockquote>“{_esc(q)}”</blockquote>" for q in quotes) + "</div>")
+                if not f or not _is_nonempty_str(f.get("quote")):
+                    continue
+                q = str(f["quote"])
+                if f.get("source") == "user":
+                    cands = gaps_by_fact.get(str(fid), [])
+                    mgap = next(
+                        (g for g in cands if str(g.get("answer") or "").strip() == q.strip()),
+                        next((g for g in cands if g.get("status") in ("answered", "declined")), cands[0] if cands else None),
+                    )
+                    ctx = str(mgap["question"]).strip() if mgap is not None else str(f.get("text") or e.get("after") or fid).strip()
+                    pair = (ctx, q)
+                    if pair not in user_quotes:
+                        user_quotes.append(pair)
+                elif f.get("source") == "file":
+                    pair = (str(f.get("file") or ""), q)
+                    if pair not in file_quotes:
+                        file_quotes.append(pair)
+            if user_quotes:
+                out.append(
+                    f'<div class="meta"><b>{_esc(L["user_source"])}:</b>'
+                    + "".join(
+                        (f'<blockquote><b>{_esc(ctx)}{"" if ctx.endswith(("?", ":")) else ":"}</b> “{_esc(q)}”</blockquote>'
+                         if ctx.casefold() != q.strip().casefold() else f"<blockquote>“{_esc(q)}”</blockquote>")
+                        for ctx, q in user_quotes
+                    )
+                    + "</div>"
+                )
+            if file_quotes:
+                out.append(
+                    f'<div class="meta"><b>{_esc(L["file_source"])}:</b>'
+                    + "".join(
+                        f'<blockquote><b>{_esc(fn)}:</b> “{_esc(q)}”</blockquote>' if fn else f'<blockquote>“{_esc(q)}”</blockquote>'
+                        for fn, q in file_quotes
+                    )
+                    + "</div>"
+                )
             out.append("</article>")
         out.append("</section>")
 
@@ -1764,27 +2335,29 @@ def _build_diff_html(name_text: str, chat_lang: str, entries: list[dict[str, obj
 
 def diff(ws: str | os.PathLike[str]) -> list[str]:
     ws_path = Path(ws)
-    slug = _peek_slug(ws_path)
-    out_html = (ws_path / f"{slug}_cv_changes.html") if slug else None
     problems = check(ws_path)
     if ws_path.is_dir() and not os.path.lexists(ws_path / "cv.json"):
         _add(problems, "cv.json", "file is missing; write cv.json before running diff")
     if problems:
-        _unlink_quiet(out_html)
+        _cleanup_own_outputs(ws_path, "_cv_changes.html")
         return problems
 
     cfg = json.loads((ws_path / "config.json").read_text(encoding="utf-8"))
     original_text = (ws_path / "original.md").read_text(encoding="utf-8")
     cv_data = json.loads((ws_path / "cv.json").read_text(encoding="utf-8"))
     facts_map = {str(f["id"]): f for f in json.loads((ws_path / "facts.json").read_text(encoding="utf-8")) if isinstance(f, dict) and "id" in f}
+    gaps_data = [g for g in json.loads((ws_path / "gaps.json").read_text(encoding="utf-8")) if isinstance(g, dict)]
     name_text = str(cv_data["name"]["text"])
     out_html = ws_path / f"{_name_slug(name_text)}_cv_changes.html"
-    entries = _validate_changes(ws_path, original_text, _iter_cv_items(cv_data), facts_map, problems)
+    entries = _validate_changes(ws_path, original_text, _iter_cv_items(cv_data), facts_map, problems, _active_sections(cv_data))
     if entries is None or problems:
-        _unlink_quiet(out_html)
+        _cleanup_own_outputs(ws_path, "_cv_changes.html")
+        return problems
+    if os.path.lexists(out_html) and not _is_marked_output(out_html, _is_own_html):
+        _add(problems, out_html.name, f"'{out_html.name}' exists without the cv-polish marker; move or rename it before running diff")
         return problems
 
-    html_doc = _build_diff_html(name_text, str(cfg["chat_language"]), entries, facts_map)
+    html_doc = _build_diff_html(name_text, str(cfg["chat_language"]), entries, facts_map, gaps_data)
     tmp_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(dir=ws_path, prefix=".tmp_diff_", suffix=".html", delete=False, mode="w", encoding="utf-8") as tf:
@@ -1794,7 +2367,7 @@ def diff(ws: str | os.PathLike[str]) -> list[str]:
     except OSError as exc:
         _add(problems, "diff", f"cannot write HTML diff output ({exc}); check workspace permissions")
         _unlink_quiet(tmp_path)
-        _unlink_quiet(out_html)
+        _cleanup_own_outputs(ws_path, "_cv_changes.html")
         return problems
     return []
 

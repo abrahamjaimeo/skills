@@ -198,17 +198,48 @@ class InitTests(unittest.TestCase):
             cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
             self.assertEqual(
                 cfg,
-                {"paper": "A4", "cv_language": "en", "chat_language": "es", "readback_quote": ""},
+                {"paper": "", "cv_language": "", "chat_language": "", "readback_quote": ""},
             )
             self.assertEqual((ws / "original.md").read_text(encoding="utf-8"), "")
             self.assertEqual(json.loads((ws / "facts.json").read_text(encoding="utf-8")), [])
             self.assertEqual(json.loads((ws / "gaps.json").read_text(encoding="utf-8")), [])
 
-            # Starter workspace must fail the gate.
+            # Starter workspace must fail the gate on each empty config setting as well as empty intake files.
             problems = cv.check(ws)
-            self.assertTrue(any("readback_quote" in p for p in problems))
+            for key in ("paper", "cv_language", "chat_language", "readback_quote"):
+                self.assertTrue(any(key in p for p in problems), f"missing problem for {key}: {problems}")
             self.assertTrue(any("facts.json" in p for p in problems))
             self.assertTrue(any("gaps.json" in p for p in problems))
+
+    def test_init_empty_settings_block_gate_until_each_is_set(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "gate_cfg"
+            cv.init(ws)
+            starter_cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            _make_passing_gate(ws)
+            starter_cfg["readback_quote"] = "Confirmado."
+            _write_json(ws / "config.json", starter_cfg)
+
+            p0 = cv.check(ws)
+            self.assertEqual(len(p0), 3, p0)
+            for key in ("paper", "cv_language", "chat_language"):
+                self.assertTrue(any(key in p for p in p0), p0)
+
+            starter_cfg["paper"] = "A4"
+            _write_json(ws / "config.json", starter_cfg)
+            p1 = cv.check(ws)
+            self.assertEqual(len(p1), 2, p1)
+            self.assertFalse(any("paper" in p for p in p1), p1)
+
+            starter_cfg["cv_language"] = "en"
+            _write_json(ws / "config.json", starter_cfg)
+            p2 = cv.check(ws)
+            self.assertEqual(len(p2), 1, p2)
+            self.assertTrue(any("chat_language" in p for p in p2), p2)
+
+            starter_cfg["chat_language"] = "es"
+            _write_json(ws / "config.json", starter_cfg)
+            self.assertEqual(cv.check(ws), [])
 
     def test_init_never_overwrites_existing_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -299,8 +330,8 @@ class ConfigFailureTests(unittest.TestCase):
                 ws / "config.json",
                 {
                     "paper": "B5",
-                    "cv_language": "fr",
-                    "chat_language": "pt",
+                    "cv_language": "de",
+                    "chat_language": "fr",
                     "readback_quote": "   ",
                     "extra": True,
                 },
@@ -312,6 +343,17 @@ class ConfigFailureTests(unittest.TestCase):
             self.assertTrue(any("chat_language" in p for p in problems))
             self.assertTrue(any("readback_quote" in p for p in problems))
             self.assertTrue(any("extra" in p for p in problems))
+
+            _write_json(
+                ws / "config.json",
+                {
+                    "paper": "A4",
+                    "cv_language": "fr",
+                    "chat_language": "es",
+                    "readback_quote": "Sí, confirmado.",
+                },
+            )
+            self.assertEqual(cv.check(ws), [])
 
 
 class FactsFailureAndWarningTests(unittest.TestCase):
@@ -925,6 +967,120 @@ class ApproximateNumberTests(unittest.TestCase):
             _write_json(ws / "cv.json", cv_data)
             self.assertEqual(cv.check(ws), [])
 
+    def test_approximate_bounded_numbers_accepted_and_mismatched_refused(self) -> None:
+        passing_cases = [
+            ("~3 minutes to <5 seconds", "Cut load time from ~3 minutes to <5 seconds", "en"),
+            ("~3 minutes to <5 seconds", "Cut it from about 3 minutes to under 5 seconds", "en"),
+            ("under 5 seconds", "Runs in about 5 seconds", "en"),
+            ("less than 5 seconds", "Runs in < 5 seconds", "en"),
+            ("fewer than 40 people", "Led under 40 people", "en"),
+            ("over $2M", "Saved over $2M", "en"),
+            ("más de 2 millones de euros", "Saved more than €2M", "en"),
+            ("<5%", "Error rate under 5%", "en"),
+            ("menos de 5 segundos", "Runs in under 5 seconds", "en"),
+            ("más de 40 personas", "Equipo de más de 40 personas", "es"),
+            ("mas de 40 personas", "Equipo de más de 40 personas", "es"),
+            ("plus de 40 personnes", "Équipe de plus de 40 personnes", "fr"),
+            ("moins de 5 secondes", "Temps sous contrôle en moins de 5 secondes", "fr"),
+            ("plus d'1 million d'euros", "Budget de plus de 1 M€", "fr"),
+        ]
+        failing_cases = [
+            ("about 5 seconds", "Runs in under 5 seconds", "en", "5"),
+            ("under 5 seconds", "Runs in over 5 seconds", "en", "5"),
+            ("more than 40 people", "Led fewer than 40 people", "en", "40"),
+            ("under 5 seconds", "Runs in 5 seconds", "en", "5"),
+            ("plus de 40 personnes", "Équipe de moins de 40 personnes", "fr", "40"),
+            ("más de 10 años, unas 40 personas", "Más de 10 años con 40 personas", "es", "40"),
+            ("over 10 years, about 40 people", "Over 40 people", "en", "40"),
+            ("no less than 40", "Less than 40 people", "en", "40"),
+            ("no menos de 40", "Menos de 40 personas", "es", "40"),
+            ("pas plus de 40 personnes", "Équipe de plus de 40 personnes", "fr", "40"),
+            ("about 40 people", "Handover 40 people", "en", "40"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            base_cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+
+            for fact_txt, item_txt, lang in passing_cases:
+                with self.subTest(kind="pass", fact=fact_txt, item=item_txt, lang=lang):
+                    cfg = dict(base_cfg, cv_language=lang)
+                    _write_json(ws / "config.json", cfg)
+                    _write_json(
+                        ws / "facts.json",
+                        base_facts
+                        + [
+                            {
+                                "id": "F-032",
+                                "text": fact_txt,
+                                "source": "user",
+                                "status": "confirmed",
+                                "quote": fact_txt,
+                                "approximate": True,
+                                "role": "R-1",
+                            }
+                        ],
+                    )
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-032"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(cv.check(ws), [])
+
+            for fact_txt, item_txt, lang, num_tok in failing_cases:
+                with self.subTest(kind="fail", fact=fact_txt, item=item_txt, lang=lang):
+                    cfg = dict(base_cfg, cv_language=lang)
+                    _write_json(ws / "config.json", cfg)
+                    _write_json(
+                        ws / "facts.json",
+                        base_facts
+                        + [
+                            {
+                                "id": "F-032",
+                                "text": fact_txt,
+                                "source": "user",
+                                "status": "confirmed",
+                                "quote": fact_txt,
+                                "approximate": True,
+                                "role": "R-1",
+                            }
+                        ],
+                    )
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-032"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        problems = cv.check(ws)
+                    self.assertTrue(
+                        any(num_tok in p and "approximate" in p for p in problems),
+                        (fact_txt, item_txt, problems),
+                    )
+
+            # Facts without approximate=true keep existing behavior even when bounded.
+            _write_json(ws / "config.json", base_cfg)
+            _write_json(
+                ws / "facts.json",
+                base_facts
+                + [
+                    {
+                        "id": "F-033",
+                        "text": "Cut latency to under 5 seconds for 40 users",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "under 5 seconds for 40 users",
+                        "role": "R-1",
+                    }
+                ],
+            )
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].append(
+                {"text": "Cut latency to 5 seconds for 40 users.", "fact_ids": ["F-033"]}
+            )
+            _write_json(ws / "cv.json", cv_data)
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(cv.check(ws), [])
+
 
 class PersonalDataRefusalTests(unittest.TestCase):
     def test_personal_data_keys_refused(self) -> None:
@@ -1525,6 +1681,56 @@ class RenderTests(unittest.TestCase):
                 self.assertEqual(cv._bold_sibling(Path(tmp) / "Tahoma.ttf", needed), Path(tmp) / "Tahomabd.ttf")
                 self.assertIsNone(cv._bold_sibling(Path(tmp) / "Arial.ttf", needed))
 
+    def test_diff_does_not_repeat_an_answer_that_is_the_fact_text(self) -> None:
+        entry = {"type": "added", "section": "Skills", "before": "", "after": "SQL", "reason": "r", "fact_ids": ["F-1", "F-2"]}
+        facts = {
+            "F-1": {"id": "F-1", "text": "Uses SQL", "source": "user", "quote": "Uses SQL"},
+            "F-2": {"id": "F-2", "text": "Uses SQL weekly", "source": "user", "quote": "ok"},
+        }
+        page = cv._build_diff_html("Elena Morales", "en", [entry], facts)
+        self.assertIn("<blockquote>“Uses SQL”</blockquote>", page)
+        self.assertIn("<b>Uses SQL weekly:</b> “ok”", page)
+
+    def test_street_with_the_number_last_is_refused_in_contact(self) -> None:
+        for text, refused in (
+            ("Rue du Lac 5, Lausanne", True),
+            ("Avenue de la Paix 12, Genève", True),
+            ("Lausanne, Suisse", False),
+            ("+41 21 555 01 02", False),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(bool(cv._has_street_address(text)), refused)
+
+    def test_french_patterns_leave_english_phrases_alone(self) -> None:
+        for fact, item in (
+            ("Managed 40 medical doctors", "Managed 40 MDs"),
+            ("Opened 3 avenue stores", "Opened 3 avenue stores"),
+        ):
+            with self.subTest(item=item), tempfile.TemporaryDirectory() as tmp:
+                ws = Path(tmp)
+                _make_passing_gate(ws)
+                _make_passing_cv(ws)
+                facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+                facts.append({"id": "F-900", "text": fact, "source": "user", "status": "confirmed", "quote": fact})
+                _write_json(ws / "facts.json", facts)
+                data = json.loads((ws / "cv.json").read_text(encoding="utf-8"))
+                data["experience"][0]["bullets"].append({"text": item, "fact_ids": ["F-900"]})
+                _write_json(ws / "cv.json", data)
+                self.assertEqual(cv.check(ws), [])
+
+    def test_failed_render_keeps_a_copy_the_user_renamed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
+            made = ws / "elena_morales_cv.pdf"
+            (ws / "final.pdf").write_bytes(made.read_bytes())
+            (ws / "cv.json").write_text("{", encoding="utf-8")
+            self.assertTrue(cv.render(ws))
+            self.assertFalse(made.exists())
+            self.assertTrue((ws / "final.pdf").is_file())
+
     def test_warns_when_no_embeddable_bold_font_exists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
@@ -1543,8 +1749,9 @@ class RenderTests(unittest.TestCase):
             ws = Path(tmp)
             _make_passing_gate(ws)
             cv_data = _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
             stale_pdf = ws / "elena_morales_cv.pdf"
-            stale_pdf.write_bytes(b"%PDF-1.4 stale\n")
+            self.assertTrue(stale_pdf.is_file())
 
             cv_data["experience"][0]["bullets"] = [
                 {
@@ -1631,11 +1838,11 @@ class RenderTests(unittest.TestCase):
             )
             _write_json(ws / "facts.json", facts)
             cv_data = _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
+            stale_pdf = ws / "elena_morales_cv.pdf"
+            self.assertTrue(stale_pdf.is_file())
             cv_data["summary"] = {"text": "Launched rocket \U0001F680 platform", "fact_ids": ["F-026"]}
             _write_json(ws / "cv.json", cv_data)
-
-            stale_pdf = ws / "elena_morales_cv.pdf"
-            stale_pdf.write_bytes(b"%PDF-1.4 old\n")
 
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
@@ -1684,10 +1891,11 @@ class RenderTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("cv.json", err.getvalue())
 
-            # Now write cv.json + an older PDF, then break check (empty readback_quote).
+            # Now write cv.json + render an older PDF, then break check (empty readback_quote).
             _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
             stale_pdf = ws / "elena_morales_cv.pdf"
-            stale_pdf.write_bytes(b"%PDF-1.4 old\n")
+            self.assertTrue(stale_pdf.is_file())
             cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
             cfg["readback_quote"] = ""
             _write_json(ws / "config.json", cfg)
@@ -1882,10 +2090,11 @@ class DiffTests(unittest.TestCase):
             # cv.json missing
             self.assertEqual(cv.main(["diff", str(ws)]), 1)
 
-            # cv.json present, stale HTML present, check fails
+            # cv.json present, stale HTML rendered by cv.py present, check fails
             _make_passing_cv(ws)
+            self.assertEqual(cv.diff(ws), [])
             stale_html = ws / "elena_morales_cv_changes.html"
-            stale_html.write_text("<html>stale</html>", encoding="utf-8")
+            self.assertTrue(stale_html.is_file())
             cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
             cfg["readback_quote"] = "  "
             _write_json(ws / "config.json", cfg)
@@ -1896,6 +2105,1974 @@ class DiffTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("readback_quote", err.getvalue())
             self.assertFalse(stale_html.exists())
+
+    def test_diff_format_only_vs_real_changes_and_no_em_dashes_in_page_labels(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _write_json(
+                ws / "config.json",
+                {"paper": "A4", "cv_language": "en", "chat_language": "es", "readback_quote": "Todo confirmado."},
+            )
+            (ws / "original.md").write_text(
+                "Mateo Ríos\n"
+                "mateo.rios@example.com | Bilbao, Spain\n"
+                "Platform Lead / Vela Systems (2021 - 2024)\n"
+                "- Deployed internal mesh across 4 clusters\n"
+                "Maintained platform uptime of 99.9% across\n"
+                "   regional clusters\n"
+                "Automated backups for 8 services\n"
+                "Latency delta -5%\n"
+                "Skills: Python, Go\n"
+                "B.S. Informatics, Universidad de Deusto\n",
+                encoding="utf-8",
+            )
+            _write_json(
+                ws / "facts.json",
+                [
+                    {"id": "F-01", "text": "Name is Mateo Ríos", "source": "cv", "status": "confirmed", "quote": "Mateo Ríos"},
+                    {
+                        "id": "F-02",
+                        "text": "Contact: mateo.rios@example.com, Bilbao, Spain",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "mateo.rios@example.com | Bilbao, Spain",
+                        "topics": ["contact"],
+                    },
+                    {
+                        "id": "F-03",
+                        "text": "Target: Principal Platform Engineer in Europe (English)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Principal Platform Engineer en Europa en inglés",
+                        "topics": ["target_role", "target_market"],
+                    },
+                    {
+                        "id": "F-04",
+                        "text": "Platform Lead at Vela Systems in Bilbao, Spain from 2021 to 2025",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Platform Lead en Vela Systems de 2021 a 2025",
+                        "topics": ["role_identity"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-05",
+                        "text": "Deployed internal mesh across 4 clusters; maintained platform uptime of 99.9% across regional clusters; automated backups for 12 services; latency delta +5%",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "4 clusters, 99,9% uptime, 12 servicios con backup y +5% delta",
+                        "topics": ["role_results"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-06",
+                        "text": "Uses Python and Go",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Skills: Python, Go",
+                        "topics": ["current_tools"],
+                    },
+                    {
+                        "id": "F-07",
+                        "text": "B.S. Informatics, Universidad de Deusto",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "B.S. Informatics, Universidad de Deusto",
+                        "topics": ["education"],
+                    },
+                ],
+            )
+            _write_json(
+                ws / "gaps.json",
+                [
+                    {
+                        "id": "G-01",
+                        "topic": "employment_gaps",
+                        "question": "Any employment gaps of 6+ months?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "Ninguno.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-02",
+                        "topic": "contradictions",
+                        "question": "Was Vela Systems end year 2024 or 2025?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "Hasta 2025.",
+                        "fact_ids": ["F-04"],
+                    },
+                ],
+            )
+            _write_json(
+                ws / "cv.json",
+                {
+                    "name": {"text": "Mateo Ríos", "fact_ids": ["F-01"]},
+                    "contact": [
+                        {"text": "mateo.rios@example.com", "fact_ids": ["F-02"]},
+                        {"text": "Bilbao, Spain", "fact_ids": ["F-02"]},
+                    ],
+                    "headline": {"text": "Platform Lead", "fact_ids": ["F-04"]},
+                    "summary": {"text": "Owned platform mesh across 4 clusters.", "fact_ids": ["F-05"]},
+                    "experience": [
+                        {
+                            "role": "R-1",
+                            "title": {"text": "Platform Lead", "fact_ids": ["F-04"]},
+                            "employer": {"text": "Vela Systems", "fact_ids": ["F-04"]},
+                            "dates": {"text": "2021 - 2025", "fact_ids": ["F-04"]},
+                            "bullets": [
+                                {"text": "Deployed internal mesh across 4 clusters", "fact_ids": ["F-05"]},
+                                {"text": "Maintained platform uptime of 99.9% across regional clusters", "fact_ids": ["F-05"]},
+                                {"text": "Automated backups for 12 services", "fact_ids": ["F-05"]},
+                                {"text": "Latency delta +5%", "fact_ids": ["F-05"]},
+                            ],
+                        }
+                    ],
+                    "skills": [{"text": "Python, Go", "fact_ids": ["F-06"]}],
+                    "education": [{"text": "B.S. Informatics, Universidad de Deusto", "fact_ids": ["F-07"]}],
+                },
+            )
+            _write_json(
+                ws / "changes.json",
+                [
+                    {"type": "kept", "section": "Header", "before": "Mateo Ríos", "after": "Mateo Ríos"},
+                    {
+                        "type": "changed",
+                        "section": "ContactSep",
+                        "before": "mateo.rios@example.com | Bilbao, Spain",
+                        "after": "mateo.rios@example.com\nBilbao, Spain",
+                        "reason": "Split contact items",
+                        "fact_ids": ["F-02"],
+                    },
+                    {
+                        "type": "added",
+                        "section": "Summary",
+                        "before": "",
+                        "after": "Platform Lead\nOwned platform mesh across 4 clusters.",
+                        "reason": "Added headline and summary",
+                        "fact_ids": ["F-04", "F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "DateChange",
+                        "before": "Platform Lead / Vela Systems (2021 - 2024)",
+                        "after": "Platform Lead\nVela Systems\n2021 - 2025",
+                        "reason": "Updated end year to 2025",
+                        "fact_ids": ["F-04"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "BulletOnly",
+                        "before": "- Deployed internal mesh across 4 clusters",
+                        "after": "Deployed internal mesh across 4 clusters",
+                        "reason": "Removed markdown bullet",
+                        "fact_ids": ["F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "WrapOnly",
+                        "before": "Maintained platform uptime of 99.9% across\n   regional clusters",
+                        "after": "Maintained platform uptime of 99.9% across regional clusters",
+                        "reason": "Unwrapped line break",
+                        "fact_ids": ["F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "NumberChange",
+                        "before": "Automated backups for 8 services",
+                        "after": "Automated backups for 12 services",
+                        "reason": "Corrected service count",
+                        "fact_ids": ["F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "SignChange",
+                        "before": "Latency delta -5%",
+                        "after": "Latency delta +5%",
+                        "reason": "Corrected sign",
+                        "fact_ids": ["F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "HeadingInline",
+                        "before": "Skills: Python, Go",
+                        "after": "Python, Go",
+                        "reason": "Removed inline section label",
+                        "fact_ids": ["F-06"],
+                    },
+                    {
+                        "type": "kept",
+                        "section": "Education",
+                        "before": "B.S. Informatics, Universidad de Deusto",
+                        "after": "B.S. Informatics, Universidad de Deusto",
+                    },
+                ],
+            )
+
+            self.assertEqual(cv.diff(ws), [])
+            doc_es = (ws / "mateo_rios_cv_changes.html").read_text(encoding="utf-8")
+            # Zero em dashes anywhere in the page's own labels (CV content also has none).
+            self.assertNotIn("\u2014", doc_es)
+            # 4 changed (DateChange, NumberChange, SignChange, HeadingInline), 3 format only (ContactSep, BulletOnly, WrapOnly),
+            # 1 added, 0 removed, 2 kept.
+            self.assertIn('<div class="stat"><b>4</b><span>Modificado</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>3</b><span>Solo formato</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>1</b><span>Añadido</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>0</b><span>Eliminado</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>2</b><span>Sin cambios</span></div>', doc_es)
+
+            for fmt_sec in ("ContactSep", "BulletOnly", "WrapOnly"):
+                card = doc_es.split(f"<h2>{fmt_sec}</h2>", 1)[1].split("</section>", 1)[0]
+                self.assertIn('<span class="badge">Solo formato</span>', card)
+                self.assertNotIn("<del>", card)
+                self.assertNotIn("<ins>", card)
+
+            for chg_sec, del_tok, ins_tok in (
+                ("DateChange", "<del>2024</del>", "<ins>2025</ins>"),
+                ("NumberChange", "<del>8</del>", "<ins>12</ins>"),
+                ("SignChange", "<del>-5%</del>", "<ins>+5%</ins>"),
+                ("HeadingInline", "<del>Skills</del>", ""),
+            ):
+                card = doc_es.split(f"<h2>{chg_sec}</h2>", 1)[1].split("</section>", 1)[0]
+                self.assertIn('<span class="badge">Modificado</span>', card)
+                self.assertIn(del_tok, card)
+                if ins_tok:
+                    self.assertIn(ins_tok, card)
+
+            # Verify English 'Format only' label and absence of em dashes in English too.
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+            self.assertEqual(cv.diff(ws), [])
+            doc_en = (ws / "mateo_rios_cv_changes.html").read_text(encoding="utf-8")
+            self.assertNotIn("\u2014", doc_en)
+            self.assertIn('<div class="stat"><b>4</b><span>Changed</span></div>', doc_en)
+            self.assertIn('<div class="stat"><b>3</b><span>Format only</span></div>', doc_en)
+
+    def test_diff_word_tokenization_splits_punctuation_and_keeps_special_tokens_whole(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+
+            orig_extra = (
+                "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at elena.morales@example.com, https://example.com/elena/v1,\n"
+                "Rewrote legacy C++ daemon in Rust and tuned C# worker from 40% to 50% (ops@example.com, https://example.com/elena/v1)\n"
+            )
+            (ws / "original.md").write_text(
+                (ws / "original.md").read_text(encoding="utf-8") + orig_extra,
+                encoding="utf-8",
+            )
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-301",
+                        "text": "Built core engines in TypeScript, C++, C#, Node.js cutting 50% at elena.morales@example.com and https://example.com/elena/v1",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at elena.morales@example.com, https://example.com/elena/v1,",
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-302",
+                        "text": "Rewrote legacy C daemon in Go and tuned Node.js worker from 40% to 60% (platform@example.org, https://example.com/elena/v2)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "pasamos de C++ a C y Go, de C# a Node.js, de 40% a 60%, platform@example.org y https://example.com/elena/v2",
+                        "role": "R-1",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+
+            cv_data = _make_passing_cv(ws)
+            after_punct = "Built core engines in TypeScript · C++ · C# · Node.js cutting 50% at elena.morales@example.com and https://example.com/elena/v1"
+            after_whole = "Rewrote legacy C daemon in Go and tuned Node.js worker from 40% to 60% (platform@example.org, https://example.com/elena/v2)"
+            cv_data["experience"][0]["bullets"].extend(
+                [
+                    {"text": after_punct, "fact_ids": ["F-301"]},
+                    {"text": after_whole, "fact_ids": ["F-302"]},
+                ]
+            )
+            _write_json(ws / "cv.json", cv_data)
+
+            changes = _make_passing_changes(ws)
+            changes.extend(
+                [
+                    {
+                        "type": "changed",
+                        "section": "PunctSplit",
+                        "before": "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at elena.morales@example.com, https://example.com/elena/v1,",
+                        "after": after_punct,
+                        "reason": "Added core qualifier and cleaned punctuation",
+                        "fact_ids": ["F-301"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "WholeTokens",
+                        "before": "Rewrote legacy C++ daemon in Rust and tuned C# worker from 40% to 50% (ops@example.com, https://example.com/elena/v1)",
+                        "after": after_whole,
+                        "reason": "Updated languages, percentage, email and URL",
+                        "fact_ids": ["F-302"],
+                    },
+                ]
+            )
+            _write_json(ws / "changes.json", changes)
+
+            self.assertEqual(cv.diff(ws), [])
+            doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+
+            punct_card = doc.split("<h2>PunctSplit</h2>", 1)[1].split("</section>", 1)[0]
+            # Only added words 'core' and 'and' are highlighted; unchanged tokens next to removed commas are unmarked.
+            self.assertNotIn("<del>", punct_card)
+            self.assertIn("<ins>core</ins>", punct_card)
+            self.assertIn("<ins>and</ins>", punct_card)
+            for token in ("TypeScript", "C++", "C#", "Node.js", "50%", "elena.morales@example.com", "https://example.com/elena/v1"):
+                self.assertNotIn(f"<ins>{token}", punct_card)
+                self.assertNotIn(f"<del>{token}", punct_card)
+
+            whole_card = doc.split("<h2>WholeTokens</h2>", 1)[1].split("</section>", 1)[0]
+            # C++ -> C marks whole <del>C++</del> (never C<del>++</del>); C#, Node.js, 50%, emails and URLs also stay whole.
+            self.assertIn("<del>C++</del>", whole_card)
+            self.assertIn("<ins>C</ins>", whole_card)
+            self.assertNotIn("<del>++</del>", whole_card)
+            self.assertIn("<del>C#</del>", whole_card)
+            self.assertIn("<ins>Node.js</ins>", whole_card)
+            self.assertIn("<del>50%</del>", whole_card)
+            self.assertIn("<ins>60%</ins>", whole_card)
+            self.assertIn("<del>ops@example.com</del>", whole_card)
+            self.assertIn("<ins>platform@example.org</ins>", whole_card)
+            self.assertIn("<del>https://example.com/elena/v1</del>", whole_card)
+            self.assertIn("<ins>https://example.com/elena/v2</ins>", whole_card)
+
+    def test_diff_user_quote_shows_gap_question_or_fact_text_never_bare_ok(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-401",
+                        "text": "Led on-call rotation across 3 European zones",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "ok",
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-402",
+                        "text": "Maintained 15 Terraform modules",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "ok",
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-403",
+                        "text": "Archived 6 legacy clusters",
+                        "source": "file",
+                        "file": "notes.txt",
+                        "status": "confirmed",
+                        "quote": "6 legacy clusters archived",
+                        "role": "R-1",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+
+            gaps = json.loads((ws / "gaps.json").read_text(encoding="utf-8"))
+            gaps.append(
+                {
+                    "id": "G-401",
+                    "topic": "role_results",
+                    "role": "R-1",
+                    "question": "Did you lead the on-call rotation across 3 European zones?",
+                    "severity": "blocking",
+                    "status": "answered",
+                    "answer": "ok",
+                    "fact_ids": ["F-401"],
+                }
+            )
+            _write_json(ws / "gaps.json", gaps)
+
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].extend(
+                [
+                    {"text": "Led on-call rotation across 3 European zones.", "fact_ids": ["F-401"]},
+                    {"text": "Maintained 15 Terraform modules.", "fact_ids": ["F-402"]},
+                    {"text": "Archived 6 legacy clusters.", "fact_ids": ["F-403"]},
+                ]
+            )
+            _write_json(ws / "cv.json", cv_data)
+
+            changes = _make_passing_changes(ws)
+            changes.extend(
+                [
+                    {
+                        "type": "added",
+                        "section": "GapAnsweredOk",
+                        "before": "",
+                        "after": "Led on-call rotation across 3 European zones.",
+                        "reason": "Confirmed in interview",
+                        "fact_ids": ["F-401"],
+                    },
+                    {
+                        "type": "added",
+                        "section": "FactFallbackOk",
+                        "before": "",
+                        "after": "Maintained 15 Terraform modules.",
+                        "reason": "Confirmed directly",
+                        "fact_ids": ["F-402"],
+                    },
+                    {
+                        "type": "added",
+                        "section": "FileKeptAsIs",
+                        "before": "",
+                        "after": "Archived 6 legacy clusters.",
+                        "reason": "From notes",
+                        "fact_ids": ["F-403"],
+                    },
+                ]
+            )
+            _write_json(ws / "changes.json", changes)
+
+            self.assertEqual(cv.diff(ws), [])
+            doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            self.assertNotIn("<blockquote>“ok”</blockquote>", doc)
+
+            gap_card = doc.split("<h2>GapAnsweredOk</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("<b>Did you lead the on-call rotation across 3 European zones?</b> “ok”", gap_card)
+
+            fallback_card = doc.split("<h2>FactFallbackOk</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("<b>Maintained 15 Terraform modules:</b> “ok”", fallback_card)
+
+            file_card = doc.split("<h2>FileKeptAsIs</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("De tus archivos", file_card)
+            self.assertIn("<b>notes.txt:</b> “6 legacy clusters archived”", file_card)
+
+    def test_diff_section_headings_kept_across_languages_and_excluded_from_counts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["cv_language"] = "es"
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+
+            orig = (ws / "original.md").read_text(encoding="utf-8")
+            (ws / "original.md").write_text(
+                "Experience\n"
+                + orig
+                + "Educación\n"
+                + "Certifications\n"
+                + "Expired Cloud Badge\n",
+                encoding="utf-8",
+            )
+            _make_passing_cv(ws)
+
+            # A dropped section's heading ('Certifications', absent from cv.json) cannot be 'kept'.
+            bad_changes = _make_passing_changes(ws) + [
+                {"type": "kept", "section": "Experience", "before": "Experience", "after": "EXPERIENCIA"},
+                {"type": "kept", "section": "Education", "before": "Educación", "after": "EDUCACIÓN"},
+                {"type": "kept", "section": "Certifications", "before": "Certifications", "after": "Certifications"},
+                {"type": "removed", "section": "Certifications", "before": "Expired Cloud Badge", "after": "", "reason": "Expired"},
+            ]
+            _write_json(ws / "changes.json", bad_changes)
+            probs = cv.diff(ws)
+            self.assertTrue(any("Certifications" in p and "cv.json" in p for p in probs), probs)
+
+            # Marking active headings 'kept' (matching rendered names in either language) and dropped heading 'removed'
+            # passes validation and excludes all three headings from Kept and Removed counts.
+            good_changes = _make_passing_changes(ws) + [
+                {"type": "kept", "section": "Experience", "before": "Experience", "after": "EXPERIENCIA"},
+                {"type": "kept", "section": "Education", "before": "Educación", "after": "EDUCATION"},
+                {"type": "removed", "section": "Certifications", "before": "Certifications", "after": "", "reason": "Section dropped"},
+                {"type": "removed", "section": "Certifications", "before": "Expired Cloud Badge", "after": "", "reason": "Expired"},
+            ]
+            _write_json(ws / "changes.json", good_changes)
+            self.assertEqual(cv.diff(ws), [])
+            doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            # Only the 1 real education item is counted in Kept; only 'Expired Cloud Badge' (1) is counted in Removed.
+            self.assertIn('<div class="stat"><b>1</b><span>Kept</span></div>', doc)
+            self.assertIn('<div class="stat"><b>1</b><span>Removed</span></div>', doc)
+
+
+class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
+    def test_career_break_validation_one_page_pdf_and_diff(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-200",
+                        "text": "Career break for family caregiving from 2020 to 2021",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "parón laboral por cuidado familiar de 2020 a 2021",
+                    },
+                    {
+                        "id": "F-201",
+                        "text": "Worked as Platform Engineer at IberCloud from 2018 to 2020",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Platform Engineer en IberCloud de 2018 a 2020",
+                        "topics": ["role_identity"],
+                        "role": "R-0",
+                    },
+                    {
+                        "id": "F-202",
+                        "text": "Automated Kubernetes provisioning for 6 clusters at IberCloud",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "automaticé 6 clústeres de Kubernetes en IberCloud",
+                        "topics": ["role_results"],
+                        "role": "R-0",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+
+            # Reject disallowed keys, missing dates, and item rule violations on a career break.
+            for bad_break, token in (
+                ({"break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]}}, "dates"),
+                (
+                    {
+                        "break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                        "role": "R-BRK",
+                    },
+                    "role",
+                ),
+                (
+                    {
+                        "break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                        "employer": {"text": "Northwind Labs", "fact_ids": ["F-004"]},
+                    },
+                    "employer",
+                ),
+                (
+                    {
+                        "break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                        "bullets": [{"text": "Cut latency 30%.", "fact_ids": ["F-005"]}],
+                    },
+                    "bullets",
+                ),
+                (
+                    {
+                        "break": {"text": "Career break for 9 months", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                    },
+                    "9",
+                ),
+            ):
+                cv_bad = _make_passing_cv(ws)
+                cv_bad["experience"].append(bad_break)
+                _write_json(ws / "cv.json", cv_bad)
+                probs = cv.check(ws)
+                self.assertTrue(any(token in p for p in probs), (token, probs))
+                self.assertFalse(any("R-BRK" in p and "coverage" in p for p in probs), probs)
+
+            # Valid career break between R-1 and R-0 renders on one line with its dates in order, 1-page PDF.
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"].extend(
+                [
+                    {
+                        "break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                    },
+                    {
+                        "role": "R-0",
+                        "title": {"text": "Platform Engineer", "fact_ids": ["F-201"]},
+                        "employer": {"text": "IberCloud", "fact_ids": ["F-201"]},
+                        "dates": {"text": "2018 – 2020", "fact_ids": ["F-201"]},
+                        "bullets": [
+                            {"text": "Automated Kubernetes provisioning for 6 clusters.", "fact_ids": ["F-202"]}
+                        ],
+                    },
+                ]
+            )
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+            self.assertEqual(cv.render(ws), [])
+
+            reader = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf"))
+            self.assertEqual(len(reader.pages), 1)
+            spans: list[tuple[float, str]] = []
+            reader.pages[0].extract_text(
+                visitor_text=lambda text, cm, tm, _font, _sz: spans.append((round(float(cm[5]) + float(tm[5]), 2), " ".join(text.split())))
+                if text and text.strip()
+                else None
+            )
+            r1_y = next(y for y, t in spans if "Northwind Labs" in t)
+            brk_y = next(y for y, t in spans if "Career break — family caregiving" in t)
+            brk_dates_y = next(y for y, t in spans if t == "2020 – 2021")
+            r0_y = next(y for y, t in spans if "IberCloud" in t)
+            self.assertEqual(brk_y, brk_dates_y)
+            self.assertGreater(r1_y, brk_y)
+            self.assertGreater(brk_y, r0_y)
+
+            # Break items must be covered in changes.json for diff to pass.
+            changes = _make_passing_changes(ws)
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "Experience",
+                    "before": "",
+                    "after": "Platform Engineer\nIberCloud\n2018 – 2020\nAutomated Kubernetes provisioning for 6 clusters.",
+                    "reason": "Added earlier IberCloud role",
+                    "fact_ids": ["F-201", "F-202"],
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+            diff_probs = cv.diff(ws)
+            self.assertTrue(any("Career break — family caregiving" in p for p in diff_probs), diff_probs)
+            self.assertTrue(any("2020 – 2021" in p for p in diff_probs), diff_probs)
+
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "Experience",
+                    "before": "",
+                    "after": "Career break — family caregiving\n2020 – 2021",
+                    "reason": "Documented confirmed caregiving career break on timeline",
+                    "fact_ids": ["F-200"],
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+            self.assertEqual(cv.diff(ws), [])
+            diff_doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            self.assertIn("Career break — family caregiving", diff_doc)
+            self.assertIn("2020 – 2021", diff_doc)
+
+    def test_employer_about_renders_one_line_under_role_header_before_bullets(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-210",
+                    "text": "Northwind Labs is a European cloud analytics SaaS; hired to unify multi-region infrastructure",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "SaaS europeo de analítica cloud; me contrataron para unificar infraestructura multirregión",
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+
+            # Invalid number in 'about' is rejected by normal item rules.
+            cv_bad = _make_passing_cv(ws)
+            cv_bad["experience"][0]["about"] = {
+                "text": "Cloud SaaS serving 99 countries; hired to unify multi-region infra.",
+                "fact_ids": ["F-210"],
+            }
+            _write_json(ws / "cv.json", cv_bad)
+            self.assertTrue(any("about" in p and "99" in p for p in cv.check(ws)))
+
+            about_line = "European cloud analytics SaaS; hired to unify multi-region infrastructure."
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["about"] = {"text": about_line, "fact_ids": ["F-210"]}
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.render(ws), [])
+
+            reader = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf"))
+            self.assertEqual(len(reader.pages), 1)
+            spans: list[tuple[float, str]] = []
+            reader.pages[0].extract_text(
+                visitor_text=lambda text, cm, tm, _font, _sz: spans.append((round(float(cm[5]) + float(tm[5]), 2), " ".join(text.split())))
+                if text and text.strip()
+                else None
+            )
+            hdr_y = next(y for y, t in spans if "senior platform engineer, Northwind Labs" in t)
+            about_ys = [y for y, t in spans if t == about_line]
+            bullet_y = next(y for y, t in spans if "Oversaw 1.200.000 USD cloud budget" in t)
+            self.assertEqual(len(about_ys), 1)
+            self.assertGreater(hdr_y, about_ys[0])
+            self.assertGreater(about_ys[0], bullet_y)
+            between_ys = {y for y, _ in spans if bullet_y < y < hdr_y}
+            self.assertEqual(between_ys, {about_ys[0]})
+
+            changes = _make_passing_changes(ws)
+            self.assertTrue(any(about_line in p for p in cv.diff(ws)))
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "Experience",
+                    "before": "",
+                    "after": about_line,
+                    "reason": "Added employer context and hiring mandate",
+                    "fact_ids": ["F-210"],
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+            self.assertEqual(cv.diff(ws), [])
+
+    def test_multiple_unconfirmed_facts_summarized_after_gaps_and_quote_warnings_deduped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+
+            # 3 unconfirmed facts -> one summary line without ellipsis, placed after gap lines.
+            facts_3 = list(base_facts) + [
+                {
+                    "id": f"F-30{i}",
+                    "text": f"Pending claim {i}",
+                    "source": "user",
+                    "status": "unconfirmed",
+                    "quote": f"pendiente {i}",
+                }
+                for i in range(1, 4)
+            ]
+            _write_json(ws / "facts.json", facts_3)
+            gaps = json.loads((ws / "gaps.json").read_text(encoding="utf-8"))
+            gaps[0]["status"] = "open"
+            gaps[0]["answer"] = ""
+            _write_json(ws / "gaps.json", gaps)
+
+            probs_3 = cv.check(ws)
+            unconf_3 = [p for p in probs_3 if "unconfirmed" in p]
+            self.assertEqual(len(unconf_3), 1, probs_3)
+            self.assertIn("3 facts are still unconfirmed (F-301, F-302, F-303)", unconf_3[0])
+
+            # 42 unconfirmed facts + open gap + uncovered topic -> single summary line with '...' after all gap lines.
+            facts_42 = [dict(f) for f in base_facts]
+            for f in facts_42:
+                if f.get("topics") == ["current_tools"]:
+                    f["topics"] = []
+            facts_42.extend(
+                {
+                    "id": f"F-{400 + i:03d}",
+                    "text": f"Pending claim {i}",
+                    "source": "user",
+                    "status": "unconfirmed",
+                    "quote": f"pendiente {i}",
+                }
+                for i in range(1, 43)
+            )
+            _write_json(ws / "facts.json", facts_42)
+            probs_42 = cv.check(ws)
+            unconf_42 = [p for p in probs_42 if "unconfirmed" in p]
+            self.assertEqual(len(unconf_42), 1, probs_42)
+            self.assertIn("42 facts are still unconfirmed (F-401, F-402, F-403, ...)", unconf_42[0])
+            gap_indices = [i for i, p in enumerate(probs_42) if p.startswith("G-") or p.startswith("gaps.json")]
+            self.assertTrue(gap_indices, probs_42)
+            self.assertGreater(probs_42.index(unconf_42[0]), max(gap_indices), probs_42)
+
+        # Quote-number warning printed once per run even with ambiguous repeats and duplicate fact ids.
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            dup_fact = {
+                "id": "F-077",
+                "text": "Scaled 1,000 services (1000 total) across 8 teams and 8 squads",
+                "source": "user",
+                "status": "confirmed",
+                "quote": "escalé mil servicios en ocho equipos",
+            }
+            facts.extend([dup_fact, dict(dup_fact)])
+            _write_json(ws / "facts.json", facts)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                cv.check(ws)
+            warn_lines = [ln for ln in err.getvalue().splitlines() if ln.startswith("warning:")]
+            self.assertEqual(len(warn_lines), 2, warn_lines)
+            self.assertEqual(len(set(warn_lines)), 2, warn_lines)
+
+    def test_failed_render_and_diff_remove_only_marked_outputs_and_preserve_user_files(self) -> None:
+        import pypdf
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.platypus import Paragraph as RLParagraph, SimpleDocTemplate as RLDoc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            _make_passing_changes(ws)
+            self.assertEqual(cv.render(ws), [])
+            self.assertEqual(cv.diff(ws), [])
+
+            own_pdf = ws / "elena_morales_cv.pdf"
+            own_html = ws / "elena_morales_cv_changes.html"
+            self.assertEqual(pypdf.PdfReader(str(own_pdf)).metadata.creator, "cv-polish")
+            self.assertIn('<meta name="generator" content="cv-polish">', own_html.read_text(encoding="utf-8"))
+
+            # Create a real user PDF named x_cv.pdf without the cv-polish Creator marker, plus a stub PDF and user HTML.
+            buf = io.BytesIO()
+            RLDoc(buf).build([RLParagraph("User original CV", getSampleStyleSheet()["Normal"])])
+            user_pdf_bytes = buf.getvalue()
+            x_pdf = ws / "x_cv.pdf"
+            x_pdf.write_bytes(user_pdf_bytes)
+            stub_pdf = ws / "draft_cv.pdf"
+            stub_pdf.write_bytes(b"%PDF-1.4 user draft\n")
+            x_html = ws / "x_cv_changes.html"
+            x_html.write_text("<!DOCTYPE html><html><head><title>User notes</title></head><body>Hi</body></html>\n", encoding="utf-8")
+            other_file = ws / "notes.txt"
+            other_file.write_text("keep me\n", encoding="utf-8")
+
+            # Change name in cv.json and break validation -> old elena_morales_cv.pdf is removed, user files & own_html survive.
+            cv_data = json.loads((ws / "cv.json").read_text(encoding="utf-8"))
+            cv_data["name"] = {"text": "Ana Ruiz", "fact_ids": ["F-001"]}
+            _write_json(ws / "cv.json", cv_data)
+
+            err_r = io.StringIO()
+            with contextlib.redirect_stderr(err_r):
+                self.assertEqual(cv.main(["render", str(ws)]), 1)
+            self.assertNotIn("EOF marker", err_r.getvalue())
+            self.assertFalse(own_pdf.exists())
+            self.assertEqual(x_pdf.read_bytes(), user_pdf_bytes)
+            self.assertTrue(stub_pdf.is_file())
+            self.assertTrue(own_html.is_file())
+            self.assertTrue(x_html.is_file())
+            self.assertTrue(other_file.is_file())
+
+            # Failed diff when cv.json is malformed removes own_html, while user's x_cv_changes.html and x_cv.pdf survive.
+            _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
+            # Now replace elena_morales_cv.pdf with user's own PDF (same slug filename!) while keeping an older cv-polish PDF.
+            older_own_pdf = ws / "previous_name_cv.pdf"
+            older_own_pdf.write_bytes((ws / "elena_morales_cv.pdf").read_bytes())
+            (ws / "elena_morales_cv.pdf").write_bytes(user_pdf_bytes)
+            (ws / "cv.json").write_text("{malformed json\n", encoding="utf-8")
+
+            self.assertTrue(cv.render(ws))
+            self.assertFalse(older_own_pdf.exists())
+            self.assertEqual((ws / "elena_morales_cv.pdf").read_bytes(), user_pdf_bytes)
+
+            self.assertTrue(cv.diff(ws))
+            self.assertFalse(own_html.exists())
+            self.assertTrue(x_html.is_file())
+            self.assertEqual(x_pdf.read_bytes(), user_pdf_bytes)
+            self.assertTrue(other_file.is_file())
+
+    def test_gap_topic_with_entry_problem_not_reported_again_as_uncovered(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            for f in facts:
+                f.pop("topics", None)
+            facts.append(
+                {
+                    "id": "F-250",
+                    "text": "Earlier role at Halcyon Systems",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "trabajé en Halcyon Systems",
+                    "role": "R-3",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+            _write_json(
+                ws / "gaps.json",
+                [
+                    {
+                        "id": "G-001",
+                        "topic": "employment_gaps",
+                        "question": "Any employment gaps?",
+                        "severity": "blocking",
+                        "status": "open",
+                        "answer": "",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-002",
+                        "topic": "contradictions",
+                        "question": "Confirm timeline?",
+                        "severity": "blocking",
+                        "status": "declined",
+                        "answer": "Prefiero no responder.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-003",
+                        "topic": "target_role",
+                        "question": "Target role?",
+                        "severity": "blocking",
+                        "status": "open",
+                        "answer": "",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-004",
+                        "topic": "contact",
+                        "question": "Contact details?",
+                        "severity": "blocking",
+                        "status": "declined",
+                        "answer": "No doy contacto.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-005",
+                        "topic": "role_identity",
+                        "role": "R-1",
+                        "question": "Confirm R-1 title and dates?",
+                        "severity": "blocking",
+                        "status": "declined",
+                        "answer": "No respondo.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-006",
+                        "topic": "role_results",
+                        "role": "R-1",
+                        "question": "R-1 results?",
+                        "severity": "blocking",
+                        "status": "open",
+                        "answer": "",
+                        "fact_ids": [],
+                    },
+                ],
+            )
+            problems = cv.check(ws)
+            for gid in ("G-001", "G-002", "G-003", "G-004", "G-005", "G-006"):
+                self.assertTrue(any(p.startswith(f"{gid}:") for p in problems), (gid, problems))
+            for already_reported in (
+                "gaps.json (employment_gaps):",
+                "gaps.json (contradictions):",
+                "gaps.json (target_role):",
+                "gaps.json (contact):",
+                "gaps.json (role_identity / R-1):",
+                "gaps.json (role_results / R-1):",
+            ):
+                self.assertFalse(any(p.startswith(already_reported) for p in problems), (already_reported, problems))
+            # Topics and roles with no gap entry at all are still reported as uncovered.
+            for still_uncovered in (
+                "gaps.json (target_market):",
+                "gaps.json (education):",
+                "gaps.json (current_tools):",
+                "gaps.json (role_identity / R-3):",
+                "gaps.json (role_results / R-3):",
+            ):
+                self.assertTrue(any(p.startswith(still_uncovered) for p in problems), (still_uncovered, problems))
+
+    def test_publications_validation_and_rendering_after_certifications(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-260",
+                        "text": "Certified Kubernetes Administrator (CKA)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Certified Kubernetes Administrator (CKA)",
+                    },
+                    {
+                        "id": "F-261",
+                        "text": "Published 'Zero-Downtime Control Planes' in USENIX ;login:, 2024",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "publiqué Zero-Downtime Control Planes en USENIX ;login: en 2024",
+                    },
+                    {
+                        "id": "F-262",
+                        "text": "Spanish (Native) and English (Fluent)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "español nativo e inglés fluido",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+
+            # Unverified number in publications fails item validation.
+            cv_bad = _make_passing_cv(ws)
+            cv_bad["publications"] = [
+                {"text": "'Zero-Downtime Control Planes', USENIX ;login:, 2023", "fact_ids": ["F-261"]}
+            ]
+            _write_json(ws / "cv.json", cv_bad)
+            self.assertTrue(any("publications[0]" in p and "2023" in p for p in cv.check(ws)))
+
+            pub_text = "'Zero-Downtime Control Planes', USENIX ;login:, 2024"
+            cv_data = _make_passing_cv(ws)
+            cv_data["certifications"] = [
+                {"text": "Certified Kubernetes Administrator (CKA)", "fact_ids": ["F-260"]}
+            ]
+            cv_data["publications"] = [{"text": pub_text, "fact_ids": ["F-261"]}]
+            cv_data["languages"] = [{"text": "Spanish (Native), English (Fluent)", "fact_ids": ["F-262"]}]
+            _write_json(ws / "cv.json", cv_data)
+
+            for lang, cert_h, pub_h, lang_h in (
+                ("en", "CERTIFICATIONS", "PUBLICATIONS", "LANGUAGES"),
+                ("es", "CERTIFICACIONES", "PUBLICACIONES", "IDIOMAS"),
+            ):
+                cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+                cfg["cv_language"] = lang
+                _write_json(ws / "config.json", cfg)
+                self.assertEqual(cv.render(ws), [])
+                norm = " ".join((pypdf.PdfReader(str(ws / "elena_morales_cv.pdf")).pages[0].extract_text() or "").split())
+                cursor = 0
+                for token in (cert_h, "Certified Kubernetes Administrator (CKA)", pub_h, pub_text, lang_h):
+                    idx = norm.find(token, cursor)
+                    self.assertNotEqual(idx, -1, (lang, token, norm))
+                    cursor = idx + len(token)
+
+
+class FileSourceAndFrenchCvTests(unittest.TestCase):
+    def test_file_source_validation_and_unconfirmed_rule(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-500",
+                        "text": "Migrated 40 microservices at Northwind Labs",
+                        "source": "file",
+                        "file": "linkedin_export.csv",
+                        "entry": "pos-1",
+                        "status": "confirmed",
+                        "quote": "Led migration of 40 microservices across EU regions",
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-501",
+                        "text": "Speaks French natively",
+                        "source": "file",
+                        "file": "cv_2022.pdf",
+                        "status": "confirmed",
+                        "quote": "Languages: Spanish, English, French",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+            self.assertEqual(cv.check(ws), [])
+
+            # Unconfirmed file fact fails gate like any other fact.
+            facts[0]["status"] = "confirmed"
+            facts[-1]["status"] = "unconfirmed"
+            _write_json(ws / "facts.json", facts)
+            self.assertTrue(any("F-501" in p and "unconfirmed" in p for p in cv.check(ws)))
+
+            # Missing 'file', empty 'entry', and 'file'/'entry' on 'cv'/'user' sources all fail.
+            facts[-1]["status"] = "confirmed"
+            facts.extend(
+                [
+                    {
+                        "id": "F-502",
+                        "text": "Missing file name",
+                        "source": "file",
+                        "status": "confirmed",
+                        "quote": "Some quote in another file",
+                    },
+                    {
+                        "id": "F-503",
+                        "text": "Empty entry id",
+                        "source": "file",
+                        "file": "ledger.md",
+                        "entry": "  ",
+                        "status": "confirmed",
+                        "quote": "Some quote in ledger",
+                    },
+                    {
+                        "id": "F-504",
+                        "text": "Full name is Elena Morales",
+                        "source": "cv",
+                        "file": "cv_2022.pdf",
+                        "status": "confirmed",
+                        "quote": "Elena Morales",
+                    },
+                    {
+                        "id": "F-505",
+                        "text": "Spoke at KubeCon",
+                        "source": "user",
+                        "entry": "talk-1",
+                        "status": "confirmed",
+                        "quote": "di una charla en KubeCon",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+            probs = cv.check(ws)
+            self.assertTrue(any("F-502" in p and "'file'" in p for p in probs), probs)
+            self.assertTrue(any("F-503" in p and "'entry'" in p for p in probs), probs)
+            self.assertTrue(any("F-504" in p and "'file'" in p for p in probs), probs)
+            self.assertTrue(any("F-505" in p and "'entry'" in p for p in probs), probs)
+
+    def test_diff_labels_file_source_separately_from_user_answers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-510",
+                    "text": "Migrated 40 microservices across EU regions",
+                    "source": "file",
+                    "file": "linkedin_<script>x()</script>.csv",
+                    "entry": "row-4",
+                    "status": "confirmed",
+                    "quote": "Migrated 40 services <script>q()</script>",
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].append(
+                {"text": "Migrated 40 microservices across EU regions.", "fact_ids": ["F-510"]}
+            )
+            _write_json(ws / "cv.json", cv_data)
+
+            changes = _make_passing_changes(ws)
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "FileOnlySection",
+                    "before": "",
+                    "after": "Migrated 40 microservices across EU regions.",
+                    "reason": "Recovered from LinkedIn export",
+                    "fact_ids": ["F-510"],
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+
+            # Spanish chat_language -> "De tus archivos" with file name & quote, never "Información nueva de tus respuestas" in that card.
+            self.assertEqual(cv.diff(ws), [])
+            doc_es = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            file_card = doc_es.split("<h2>FileOnlySection</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("De tus archivos", file_card)
+            self.assertIn("linkedin_&lt;script&gt;x()&lt;/script&gt;.csv", file_card)
+            self.assertIn("Migrated 40 services &lt;script&gt;q()&lt;/script&gt;", file_card)
+            self.assertNotIn("Información nueva de tus respuestas", file_card)
+            self.assertNotIn("<script", doc_es.lower())
+
+            # English chat_language -> "From your files", never "New information from your answers" in that card.
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+            self.assertEqual(cv.diff(ws), [])
+            doc_en = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            file_card_en = doc_en.split("<h2>FileOnlySection</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("From your files", file_card_en)
+            self.assertIn("linkedin_&lt;script&gt;x()&lt;/script&gt;.csv", file_card_en)
+            self.assertNotIn("New information from your answers", file_card_en)
+
+    def test_french_approximate_markers_and_one_page_cv_with_accents(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _write_json(
+                ws / "config.json",
+                {
+                    "paper": "A4",
+                    "cv_language": "fr",
+                    "chat_language": "en",
+                    "readback_quote": "Yes, everything in French is accurate.",
+                },
+            )
+            (ws / "original.md").write_text(
+                "Chloé Lefèvre\n"
+                "chloe.lefevre@example.com | Lyon, France\n"
+                "Architecte Plateforme — Élan Cloud (2021 - 2025)\n"
+                "Gestion d'une infrastructure critique.\n"
+                "Python, Kubernetes\n"
+                "Master Informatique, École Centrale\n",
+                encoding="utf-8",
+            )
+            _write_json(
+                ws / "facts.json",
+                [
+                    {
+                        "id": "F-001",
+                        "text": "Nom complet : Chloé Lefèvre",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Chloé Lefèvre",
+                    },
+                    {
+                        "id": "F-002",
+                        "text": "Contact : chloe.lefevre@example.com, Lyon, France",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "chloe.lefevre@example.com | Lyon, France",
+                        "topics": ["contact"],
+                    },
+                    {
+                        "id": "F-003",
+                        "text": "Cible Architecte Plateforme en France",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "I target Platform Architect roles in France",
+                        "topics": ["target_role", "target_market"],
+                    },
+                    {
+                        "id": "F-004",
+                        "text": "Architecte Plateforme chez Élan Cloud à Lyon de 2021 à 2025",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Architecte Plateforme — Élan Cloud (2021 - 2025)",
+                        "topics": ["role_identity"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-005",
+                        "text": "Réduit la latence d'environ 30% sur près de 1,2 M€ de budget avec autour de 12 ingénieurs",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "cut latency by about 30% on roughly 1.2M EUR with around 12 engineers",
+                        "approximate": True,
+                        "topics": ["role_results"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-006",
+                        "text": "Maîtrise Python, Kubernetes, Terraform",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Python, Kubernetes",
+                        "topics": ["current_tools"],
+                    },
+                    {
+                        "id": "F-007",
+                        "text": "Master Informatique, École Centrale",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Master Informatique, École Centrale",
+                        "topics": ["education"],
+                    },
+                    {
+                        "id": "F-008",
+                        "text": "Certification AWS Solutions Architect",
+                        "source": "file",
+                        "file": "linkedin_fr.json",
+                        "entry": "cert-1",
+                        "status": "confirmed",
+                        "quote": "AWS Solutions Architect",
+                    },
+                    {
+                        "id": "F-009",
+                        "text": "Publié « Déploiements zéro coupure » dans Revue Systèmes",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Published Déploiements zéro coupure in Revue Systèmes",
+                    },
+                    {
+                        "id": "F-010",
+                        "text": "Expérience antérieure : Ingénieure Systèmes chez Cœur Réseau (2018 – 2021)",
+                        "source": "file",
+                        "file": "ancien_cv.pdf",
+                        "status": "confirmed",
+                        "quote": "Ingénieure Systèmes — Cœur Réseau (2018 – 2021)",
+                    },
+                    {
+                        "id": "F-011",
+                        "text": "Français (natif), Anglais (courant)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Native French, fluent English",
+                    },
+                ],
+            )
+            _write_json(
+                ws / "gaps.json",
+                [
+                    {
+                        "id": "G-001",
+                        "topic": "employment_gaps",
+                        "question": "Any employment gaps?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "No employment gaps.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-002",
+                        "topic": "contradictions",
+                        "question": "Confirm timeline?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "Timeline confirmed.",
+                        "fact_ids": ["F-004"],
+                    },
+                ],
+            )
+
+            cv_data: dict[str, object] = {
+                "name": {"text": "Chloé Lefèvre", "fact_ids": ["F-001"]},
+                "contact": [
+                    {"text": "chloe.lefevre@example.com", "fact_ids": ["F-002"]},
+                    {"text": "Lyon, France", "fact_ids": ["F-002"]},
+                ],
+                "headline": {"text": "Architecte Plateforme", "fact_ids": ["F-004"]},
+                "summary": {
+                    "text": "Architecte plateforme pilotant environ 12 ingénieurs sur des systèmes critiques.",
+                    "fact_ids": ["F-004", "F-005"],
+                },
+                "impact": [
+                    {"text": "Latence réduite d'environ 30 % sur près de 1,2 M€ de budget.", "fact_ids": ["F-005"]}
+                ],
+                "experience": [
+                    {
+                        "role": "R-1",
+                        "title": {"text": "Architecte Plateforme", "fact_ids": ["F-004"]},
+                        "employer": {"text": "Élan Cloud", "fact_ids": ["F-004"]},
+                        "location": {"text": "Lyon, France", "fact_ids": ["F-002", "F-004"]},
+                        "dates": {"text": "2021 – 2025", "fact_ids": ["F-004"]},
+                        "bullets": [
+                            {
+                                "text": "Piloté autour de 12 ingénieurs et économisé Près de 1,2 M€ (environ 30 %).",
+                                "fact_ids": ["F-005"],
+                            }
+                        ],
+                    }
+                ],
+                "earlier_career": {
+                    "text": "Ingénieure Systèmes — Cœur Réseau (2018 – 2021)",
+                    "fact_ids": ["F-010"],
+                },
+                "skills": [{"text": "Python, Kubernetes, Terraform", "fact_ids": ["F-006"]}],
+                "education": [{"text": "Master Informatique, École Centrale", "fact_ids": ["F-007"]}],
+                "certifications": [{"text": "AWS Solutions Architect", "fact_ids": ["F-008"]}],
+                "publications": [{"text": "« Déploiements zéro coupure », Revue Systèmes", "fact_ids": ["F-009"]}],
+                "languages": [{"text": "Français (natif), Anglais (courant)", "fact_ids": ["F-011"]}],
+            }
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+            self.assertEqual(cv.render(ws), [])
+
+            out_pdf = ws / "chloe_lefevre_cv.pdf"
+            self.assertTrue(out_pdf.is_file())
+            reader = pypdf.PdfReader(str(out_pdf))
+            self.assertEqual(len(reader.pages), 1)
+            norm = " ".join((reader.pages[0].extract_text() or "").split())
+            expected_tokens = (
+                "Chloé Lefèvre",
+                "RÉSUMÉ",
+                "IMPACT CLÉ",
+                "EXPÉRIENCE",
+                "Élan Cloud",
+                "EXPÉRIENCE ANTÉRIEURE",
+                "Cœur Réseau",
+                "COMPÉTENCES",
+                "FORMATION",
+                "École Centrale",
+                "CERTIFICATIONS",
+                "PUBLICATIONS",
+                "LANGUES",
+            )
+            cursor = 0
+            for token in expected_tokens:
+                idx = norm.find(token, cursor)
+                self.assertNotEqual(idx, -1, (token, norm))
+                cursor = idx + len(token)
+
+            # Unaccented/uppercase 'pres de' passes; unmarked or distant marker fails.
+            cv_data["experience"][0]["bullets"] = [
+                {"text": "Piloté PRES DE 12 ingénieurs.", "fact_ids": ["F-005"]}
+            ]
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+
+            cv_data["experience"][0]["bullets"] = [
+                {"text": "Piloté 12 ingénieurs.", "fact_ids": ["F-005"]}
+            ]
+            _write_json(ws / "cv.json", cv_data)
+            probs = cv.check(ws)
+            self.assertTrue(any("12" in p and "approximate" in p for p in probs), probs)
+
+    def test_french_personal_data_refusals_and_valid_lookalikes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["cv_language"] = "fr"
+            _write_json(ws / "config.json", cfg)
+
+            # Refused French keys (accents and case insensitive).
+            cv_keys = _make_passing_cv(ws)
+            cv_keys["adresse"] = "12 rue des Lilas"
+            cv_keys["Allée"] = "15 allée des Pins"
+            cv_keys["date_de_naissance"] = "03/05/1980"
+            cv_keys["Née_le"] = "3 mai 1980"
+            cv_keys["situation_familiale"] = "Mariée"
+            cv_keys["ÉTAT_CIVIL"] = "Célibataire"
+            cv_keys["numéro_de_sécurité_sociale"] = "2 80 05"
+            cv_keys["NIR"] = "2 80 05"
+            cv_keys["Carte_nationale_d_identité"] = "123456"
+            cv_keys["cni"] = "123456"
+            _write_json(ws / "cv.json", cv_keys)
+            key_probs = cv.check(ws)
+            for key_name, category in (
+                ("adresse", "street address"),
+                ("Allée", "street address"),
+                ("date_de_naissance", "date of birth"),
+                ("Née_le", "date of birth"),
+                ("situation_familiale", "marital status"),
+                ("ÉTAT_CIVIL", "marital status"),
+                ("numéro_de_sécurité_sociale", "national id"),
+                ("NIR", "national id"),
+                ("Carte_nationale_d_identité", "national id"),
+                ("cni", "national id"),
+            ):
+                self.assertTrue(
+                    any(key_name in p and category in p.lower() for p in key_probs),
+                    (key_name, category, key_probs),
+                )
+
+            refused_items = [
+                ("bullet", "12 rue des Lilas, 75011 Paris", "street address"),
+                ("contact", "12 RUE DES LILAS, 75011 PARIS", "street address"),
+                ("location", "8 avenue Victor Hugo, Lyon", "street address"),
+                ("bullet", "4 bis impasse des Roses", "street address"),
+                ("bullet", "5 boulevard des Érables, Lille", "street address"),
+                ("bullet", "3 place de la Gare, Nantes", "street address"),
+                ("bullet", "7 chemin du Moulin, Toulouse", "street address"),
+                ("bullet", "15 allée des Pins, 69003 Lyon", "street address"),
+                ("bullet", "15 allee des Pins", "street address"),
+                ("bullet", "15 allee des pins, 69003 lyon", "street address"),
+                ("bullet", "10 quai des Brumes, Rouen", "street address"),
+                ("bullet", "20 cours Lafayette, 69003 Lyon", "street address"),
+                ("bullet", "Date de naissance : 3 mai 1980", "date of birth"),
+                ("summary", "DATE DE NAISSANCE : 3 MAI 1980", "date of birth"),
+                ("bullet", "Née le 3 mai 1980", "date of birth"),
+                ("bullet", "Nee le 1er aout 1980", "date of birth"),
+                ("bullet", "Né en 1980", "date of birth"),
+                ("bullet", "Ne en 1980", "date of birth"),
+                ("bullet", "Entreprise née en 2015", "date of birth"),
+                ("bullet", "Situation familiale : mariée", "marital status"),
+                ("bullet", "État civil : célibataire", "marital status"),
+                ("bullet", "Etat civil : celibataire", "marital status"),
+                ("contact", "Marié", "marital status"),
+                ("contact", "mariée", "marital status"),
+                ("contact", "Célibataire", "marital status"),
+                ("contact", "CELIBATAIRE", "marital status"),
+                ("bullet", "Numéro de sécurité sociale : 2 80 05", "national id"),
+                ("bullet", "Numero de securite sociale : 2 80 05", "national id"),
+                ("bullet", "NIR : 2 80 05 75 116 042", "national id"),
+                ("bullet", "Carte nationale d'identité : 123456789", "national id"),
+                ("bullet", "Carte nationale d'identite n° 123456789", "national id"),
+                ("bullet", "CNI : 123456789", "national id"),
+                ("contact", "Numéro de sécurité sociale", "national id"),
+                ("contact", "Carte nationale d'identité", "national id"),
+                ("contact", "NIR", "national id"),
+                ("contact", "CNI", "national id"),
+            ]
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            for target, text, expected in refused_items:
+                with self.subTest(target=target, text=text):
+                    facts = list(base_facts) + [
+                        {"id": "F-900", "text": text, "source": "user", "status": "confirmed", "quote": text}
+                    ]
+                    _write_json(ws / "facts.json", facts)
+                    cv_data = _make_passing_cv(ws)
+                    if target == "contact":
+                        cv_data["contact"].append({"text": text, "fact_ids": ["F-900"]})
+                    elif target == "location":
+                        cv_data["experience"][0]["location"] = {"text": text, "fact_ids": ["F-900"]}
+                    elif target == "summary":
+                        cv_data["summary"] = {"text": text, "fact_ids": ["F-900"]}
+                    else:
+                        cv_data["experience"][0]["bullets"].append({"text": text, "fact_ids": ["F-900"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    probs = cv.check(ws)
+                    self.assertTrue(any(expected in p.lower() for p in probs), (text, probs))
+
+            valid_bullets = [
+                "Refonte du site La Rue Gourmande",
+                "Mise en place de 3 équipes",
+                "Animé 3 cours de management",
+                "12 cours d'anglais donnés",
+                "1re place au concours national",
+                "2 places de marché lancées",
+                "Lancement de 1 place de marché",
+                "Gestion de 4 quais de chargement",
+                "Entrepôt de 6 allées",
+                "Mis en place 3 chemins critiques",
+                "Projet en cours, 12 personnes",
+                "Processus né en 2 semaines",
+                "Lancement sur 3 marchés",
+                "Modernisation du portail de la Sécurité sociale",
+                "Took 3 place finishes",
+                "Delivered migration in Omaha, NE 2021",
+            ]
+            facts = list(base_facts) + [
+                {"id": f"F-{910 + i}", "text": b, "source": "user", "status": "confirmed", "quote": b}
+                for i, b in enumerate(valid_bullets)
+            ] + [
+                {
+                    "id": "F-950",
+                    "text": "Email marie.moreau@example.com",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "marie.moreau@example.com",
+                }
+            ]
+            _write_json(ws / "facts.json", facts)
+            cv_ok = _make_passing_cv(ws)
+            cv_ok["contact"].append({"text": "marie.moreau@example.com", "fact_ids": ["F-950"]})
+            cv_ok["experience"][0]["bullets"].extend(
+                {"text": b, "fact_ids": [f"F-{910 + i}"]} for i, b in enumerate(valid_bullets)
+            )
+            _write_json(ws / "cv.json", cv_ok)
+            self.assertEqual(cv.check(ws), [])
+
+    def test_space_grouped_numbers_k_euro_and_milliards_across_languages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+
+            passing_pairs = [
+                ("Budget de 1 200 000 euros", "Budget de 1,2 million d'euros", False),
+                ("Budget de 1\u00a0200\u00a0000 €", "Budget de 1,2 M€", False),
+                ("Budget de 1\u202f200\u202f000 €", "Budget de 1.2M€", False),
+                ("Budget 1 200 000 EUR", "Budget 1,200,000 EUR", False),
+                ("Presupuesto de 1 200 000 EUR", "Presupuesto de 1.200.000 EUR", False),
+                ("Économie de 600 000 euros", "Économie de 600 k€", False),
+                ("Économie de 600\u202f000 €", "Économie de 600 K€", False),
+                ("Volume de 2 milliards d'euros", "Volume de 2 Md€", False),
+                ("Volume de 2,5 milliards d'euros", "Volume de 2,5 Mds€", False),
+                ("Volume de 2 500 000 000 €", "Volume de 2.5 mds€", False),
+                ("En 2019 100 personnes recrutées", "En 2019, 100 personnes recrutées", False),
+                ("environ 1 200 000 euros", "Budget d'environ 1,2 M€", True),
+                ("environ 600 000 euros", "Économie de pres de 600 k€", True),
+            ]
+            for fact_txt, item_txt, is_approx in passing_pairs:
+                with self.subTest(fact=fact_txt, item=item_txt):
+                    entry: dict[str, object] = {
+                        "id": "F-960",
+                        "text": fact_txt,
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": fact_txt,
+                    }
+                    if is_approx:
+                        entry["approximate"] = True
+                    _write_json(ws / "facts.json", list(base_facts) + [entry])
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-960"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(cv.check(ws), [])
+
+            failing_pairs = [
+                ("Budget de 9 millions d'euros", "Budget de 12 M€", False, "12 M"),
+                ("Budget 1 200 000 EUR", "Budget 200 000 EUR", False, "200 000"),
+                ("En 2019 100 personnes", "Recruté 19 100 personnes en 2019", False, "19 100"),
+                ("Volume de 2 Md€", "Volume de 2 M€", False, "2 M"),
+                ("environ 1 200 000 euros", "Budget de 1,2 M€", True, "approximate"),
+                ("environ 40 personnes et 3 équipes", "Environ 3 équipes de 40 personnes", True, "approximate"),
+            ]
+            for fact_txt, item_txt, is_approx, token in failing_pairs:
+                with self.subTest(fact=fact_txt, item=item_txt):
+                    entry = {
+                        "id": "F-961",
+                        "text": fact_txt,
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": fact_txt,
+                    }
+                    if is_approx:
+                        entry["approximate"] = True
+                    _write_json(ws / "facts.json", list(base_facts) + [entry])
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-961"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        probs = cv.check(ws)
+                    self.assertTrue(any(token in p for p in probs), (fact_txt, item_txt, probs))
+
+
+class ModuleReviewFindingsTests(unittest.TestCase):
+    def test_format_only_ignores_only_standalone_rendered_section_headings(self) -> None:
+        format_only_cases = [
+            ("Experience\n- Led 5 people", "Led 5 people"),
+            ("### EXPÉRIENCE\n• Led 5 people", "Led 5 people"),
+            ("EDUCACIÓN:\nB.S. Computer Science", "B.S. Computer Science"),
+            ("**Key Impact**\n- Cut latency 30%", "Cut latency 30%"),
+            ("• Led 5 people", "Led 5 people"),
+        ]
+        for before, after in format_only_cases:
+            with self.subTest(before=before):
+                disp, counted = cv._classify_change(
+                    {"type": "changed", "section": "Experience", "before": before, "after": after}
+                )
+                self.assertEqual((disp, counted), ("format_only", True))
+
+        changed_cases = [
+            ("Volunteer: Treasurer at Red Club", "Treasurer at Red Club", "<del>Volunteer</del>"),
+            ("Volunteer\nFirefighter", "Firefighter", "<del>Volunteer</del>"),
+            ("### Director of Sales\nLed 5 people", "Led 5 people", "<del>### Director of Sales</del>"),
+            ("# 1 seller in Spain\nLed 5 people", "Led 5 people", "<del># 1 seller in Spain</del>"),
+            ("Courses: Kubernetes", "Kubernetes", "<del>Courses</del>"),
+            ("Profile\nmanager", "manager", "<del>Profile</del>"),
+            ("Profile / manager", "manager", "<del>Profile</del>"),
+            ("Experience: Led 5 people", "Led 5 people", "<del>Experience</del>"),
+            ("Summary: Platform engineer", "Platform engineer", "<del>Summary</del>"),
+            ("- Skills\n- Python", "Python", "<del>Skills</del>"),
+        ]
+        for before, after, expected_del in changed_cases:
+            with self.subTest(before=before):
+                entry = {
+                    "type": "changed",
+                    "section": "Experience",
+                    "before": before,
+                    "after": after,
+                    "reason": "Removed words",
+                    "fact_ids": ["F-1"],
+                }
+                disp, counted = cv._classify_change(entry)
+                self.assertEqual((disp, counted), ("changed", True))
+                page = cv._build_diff_html("Claire Martin", "en", [entry], {})
+                self.assertIn('<span class="badge">Changed</span>', page)
+                self.assertIn(expected_del, page)
+
+        # Changing a non-rendered heading into an active heading is also 'changed', not hidden.
+        self.assertEqual(
+            cv._classify_change({"type": "changed", "section": "Experience", "before": "Volunteer", "after": "EXPERIENCE"}),
+            ("changed", True),
+        )
+
+    def test_french_magnitudes_scale_with_or_without_currency_and_mds_stays_word(self) -> None:
+        def chk(item_txt: str, fact_txt: str) -> list[str]:
+            probs: list[str] = []
+            facts = {"F-1": {"id": "F-1", "text": fact_txt, "status": "confirmed", "source": "user", "quote": fact_txt}}
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": item_txt, "fact_ids": ["F-1"]}, "cv.json (experience[0].bullets[0])", facts, probs)
+            return probs
+
+        base_fact = "Camille served 2 clients and 600 users"
+        for bad_item in (
+            "2 mille clients",
+            "600 mille users",
+            "600 milles users",
+            "2 milliers de clients",
+            "2 centaines de clients",
+            "2 mille milliards",
+            "2 Md de requêtes",
+            "2 Mds users",
+            "2 Mrd €",
+            "2 Mrds de lignes",
+            "2 md de requêtes",
+        ):
+            with self.subTest(refused=bad_item):
+                self.assertTrue(chk(bad_item, base_fact), bad_item)
+
+        self.assertTrue(chk("2 mille milliards d'octets", "2000 octets"))
+
+        for item_txt, fact_txt in (
+            ("2 mille clients", "2000 clients"),
+            ("600 mille utilisateurs", "600 000 utilisateurs"),
+            ("600 milles utilisateurs", "600 000 utilisateurs"),
+            ("2 milliers de clients", "2 000 clients"),
+            ("1 millier de serveurs", "1000 serveurs"),
+            ("2 centaines de clients", "200 clients"),
+            ("1 centaine d'agences", "100 agences"),
+            ("3 centaines de milliers de dossiers", "300 000 dossiers"),
+            ("2 mille milliards d'octets", "2 000 milliards d'octets"),
+            ("2 Md de requêtes", "2 000 000 000 requêtes"),
+            ("2 Mds users", "2 billions users"),
+            ("2 Mrd €", "2 milliards d'euros"),
+            ("2,5 Mrds de requêtes", "2 500 000 000 requêtes"),
+            ("2 Md€", "2 milliards d'euros"),
+            ("2 clients", base_fact),
+            ("40 MDs", "40 medical doctors"),
+            ("Paid 12 MDs €500 stipend", "Paid 12 medical directors €500 stipend"),
+            ("Partnered with 3 MD leads", "Partnered with 3 managing directors"),
+            ("Optimised 600 miles of fibre routes", "Optimised 600 miles of fibre routes"),
+            ("Cut per-call cost to 2 cents", "Cut per-call cost to 2 cents"),
+            ("Procesó 200 mil solicitudes diarias", "Procesó 200.000 solicitudes diarias"),
+        ):
+            with self.subTest(accepted=item_txt):
+                self.assertEqual(chk(item_txt, fact_txt), [])
+
+    def test_street_birth_secu_marital_refusals_and_cni_nir_tech_phrases_accepted(self) -> None:
+        def chk(text: str, *, is_contact: bool = False, is_location: bool = False) -> list[str]:
+            probs: list[str] = []
+            facts = {"F-1": {"id": "F-1", "text": text, "status": "confirmed", "source": "user", "quote": text}}
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item(
+                    {"text": text, "fact_ids": ["F-1"]},
+                    "cv.json (x.about)",
+                    facts,
+                    probs,
+                    is_contact=is_contact,
+                    is_location=is_location,
+                )
+            return probs
+
+        refused_anywhere = [
+            ("12 bd Voltaire", "street address"),
+            ("12, bd. Haussmann", "street address"),
+            ("12 BD VOLTAIRE", "street address"),
+            ("12, av. des Lilas 69003 Lyon", "street address"),
+            ("8 Av. Victor Hugo", "street address"),
+            ("15 av. des pins", "street address"),
+            ("Né à Lyon le 3 mai 1980", "date of birth"),
+            ("Née à Marseille, 12/04/1985", "date of birth"),
+            ("Né à Nantes en 1980", "date of birth"),
+            ("Né le : 03/05/1980", "date of birth"),
+            ("Née le: 1er juin 1982", "date of birth"),
+            ("Lieu et date de naissance : Lyon, 1980", "date of birth"),
+            ("Born in Leeds on 3 May 1980", "date of birth"),
+            ("Born in Dublin, May 3, 1980", "date of birth"),
+            ("Born on: 1980-05-03", "date of birth"),
+            ("Born: 03/05/1980", "date of birth"),
+            ("Born in Austin in 1984", "date of birth"),
+            ("Nacido en Madrid el 3 de mayo de 1980", "date of birth"),
+            ("Nacida en Sevilla, 03/05/1980", "date of birth"),
+            ("Nacido el : 03/05/1980", "date of birth"),
+            ("Lugar y fecha de nacimiento: Bilbao, 1980", "date of birth"),
+            ("N° de sécu : 1 85 05 78 006 084", "national id"),
+            ("N° de sécu 1 85 05 78 006 084", "national id"),
+            ("Numéro de sécu 2 80 05 75 116 042", "national id"),
+            ("Sécu : 1 85 05 78 006 084", "national id"),
+            ("N° SS : 185057800608436", "national id"),
+            ("N° SS 1 85 05 78 006 084", "national id"),
+            ("N° de SS : 185057800608436", "national id"),
+            ("CNI : 12345", "national id"),
+            ("CNI 120575100234", "national id"),
+            ("CNI X4RTBPFW4", "national id"),
+            ("NIR : 900", "national id"),
+            ("NIR 1 85 05 78 006 084", "national id"),
+            ("NIR 280052A116042", "national id"),
+            ("Marié, 2 enfants", "marital status"),
+            ("Mariée, deux enfants", "marital status"),
+            ("Marie, 2 enfants", "marital status"),
+            ("Marié sans enfant", "marital status"),
+            ("Célibataire, sans enfant", "marital status"),
+            ("Married, 2 children", "marital status"),
+            ("Married with two kids", "marital status"),
+            ("Single, no children", "marital status"),
+            ("Casado, 2 hijos", "marital status"),
+            ("Casada con dos hijos", "marital status"),
+        ]
+        for bad_txt, category in refused_anywhere:
+            with self.subTest(refused=bad_txt):
+                probs = chk(bad_txt)
+                self.assertTrue(any(category in p.lower() for p in probs), (bad_txt, probs))
+
+        for loc_addr in ("45 Park Av.", "120 Sunset Bd.", "Av. Reforma 222", "Bd. Los Próceres 40"):
+            with self.subTest(location=loc_addr):
+                probs = chk(loc_addr, is_location=True)
+                self.assertTrue(any("street address" in p.lower() for p in probs), (loc_addr, probs))
+
+        for contact_id in ("N° de sécu", "N° SS"):
+            with self.subTest(contact=contact_id):
+                probs = chk(contact_id, is_contact=True)
+                self.assertTrue(any("national id" in p.lower() for p in probs), (contact_id, probs))
+
+        accepted_sentences = [
+            "Upgraded CNI 1.0 plugins",
+            "Migrated cluster to CNI 0.4.0 bridge",
+            "Calibrated NIR 900 sensors",
+            "Measured NIR 1000-2500 nm reflectance",
+            "Projet né à Lyon en 2015",
+            "Initiative born in Leeds in 2018",
+            "Proyecto nacido en Madrid en 2019",
+            "Cloud-born platform launched in 2021",
+            "Married 2 datasets into one",
+            "Single, unified control plane for 6 teams",
+            "Separated, isolated staging clusters",
+            "Marie Moreau",
+            "Built SS 7 signalling",
+            "Resolved no SS regressions across 4 releases",
+            "Led 12 BD managers across EMEA",
+            "Migrated 4 BD PostgreSQL critiques",
+            "Installed 12 AV conference rooms",
+            "Integró 5 pasarelas de pago en España y México",
+        ]
+        for ok_txt in accepted_sentences:
+            with self.subTest(accepted=ok_txt):
+                self.assertEqual(chk(ok_txt), [], ok_txt)
+
+
+class SecondReviewFindingsTests(unittest.TestCase):
+    def test_render_and_diff_refuse_to_overwrite_unmarked_existing_outputs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            _make_passing_changes(ws)
+
+            out_pdf = ws / "elena_morales_cv.pdf"
+            out_html = ws / "elena_morales_cv_changes.html"
+            user_pdf = b"%PDF-1.4 my own original"
+            user_html = "<!DOCTYPE html><html><head><title>Notes</title></head><body>My own file</body></html>\n"
+            out_pdf.write_bytes(user_pdf)
+            out_html.write_text(user_html, encoding="utf-8")
+            before_files = sorted(p.name for p in ws.iterdir())
+
+            err_r = io.StringIO()
+            with contextlib.redirect_stderr(err_r):
+                rc_r = cv.main(["render", str(ws)])
+            self.assertEqual(rc_r, 1)
+            self.assertIn("elena_morales_cv.pdf", err_r.getvalue())
+            self.assertIn("move or rename", err_r.getvalue().lower())
+            self.assertEqual(out_pdf.read_bytes(), user_pdf)
+            self.assertEqual(sorted(p.name for p in ws.iterdir()), before_files)
+
+            err_d = io.StringIO()
+            with contextlib.redirect_stderr(err_d):
+                rc_d = cv.main(["diff", str(ws)])
+            self.assertEqual(rc_d, 1)
+            self.assertIn("elena_morales_cv_changes.html", err_d.getvalue())
+            self.assertIn("move or rename", err_d.getvalue().lower())
+            self.assertEqual(out_html.read_text(encoding="utf-8"), user_html)
+            self.assertEqual(sorted(p.name for p in ws.iterdir()), before_files)
+
+            # Once moved aside, render and diff write marked outputs and can overwrite their own files.
+            out_pdf.rename(ws / "user_original.pdf")
+            out_html.rename(ws / "user_original.html")
+            self.assertEqual(cv.render(ws), [])
+            self.assertEqual(cv.diff(ws), [])
+            self.assertEqual(cv.render(ws), [])
+            self.assertEqual(cv.diff(ws), [])
+            self.assertEqual((ws / "user_original.pdf").read_bytes(), user_pdf)
+            self.assertEqual((ws / "user_original.html").read_text(encoding="utf-8"), user_html)
+
+    def test_birth_french_ssn_french_streets_and_valid_lookalikes(self) -> None:
+        def chk(text: str, *, is_contact: bool = False) -> list[str]:
+            probs: list[str] = []
+            facts = {"F-1": {"id": "F-1", "text": text, "status": "confirmed", "source": "user", "quote": text}}
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": text, "fact_ids": ["F-1"]}, "cv.json (x)", facts, probs, is_contact=is_contact)
+            return probs
+
+        for ssn in ("SS 1 85 05 75 116 001 42", "185057511600142"):
+            with self.subTest(ssn=ssn):
+                self.assertTrue(any("national id" in p.lower() for p in chk(ssn)), ssn)
+
+        for birth in (
+            "Born in St. Louis, 1990",
+            "Born in Washington, D.C., 1990",
+            "Birth place: Leeds, 1990",
+            "Birth year: 1990",
+            "Year of birth 1990",
+            "YOB: 1990",
+            "Fecha nac: 03/05/1990",
+            "Año de nacimiento 1990",
+            "Madrid-born, 3 May 1990",
+        ):
+            with self.subTest(birth=birth):
+                self.assertTrue(any("date of birth" in p.lower() for p in chk(birth)), birth)
+
+        for street in (
+            "12 route de Lyon",
+            "Route de Genève 12",
+            "Rue de la Gare, 12",
+            "12 bld Voltaire",
+            "12 bd haussmann",
+            "Grand-Rue 4",
+            "12 faubourg Saint-Antoine",
+        ):
+            with self.subTest(street=street):
+                self.assertTrue(any("street address" in p.lower() for p in chk(street, is_contact=True)), street)
+
+        for valid_item in (
+            "Took over 5 services in 2021",
+            "Born in Kubernetes, migrated in 2021",
+            "Secu : 3 audits passés",
+            "Built route planning for 12 cities",
+            "Route de vente: 12 clients",
+            "Closed 12 Bd Deals",
+        ):
+            with self.subTest(valid=valid_item):
+                self.assertEqual(chk(valid_item), [], valid_item)
+
+        for valid_contact in ("+41 21 555 01 02", "Lyon, France", "Leeds, UK"):
+            with self.subTest(contact=valid_contact):
+                self.assertEqual(chk(valid_contact, is_contact=True), [], valid_contact)
+
+    def test_bounds_negated_anywhere_before_or_verb_particle_over_refused(self) -> None:
+        def chk_bound(item_txt: str, fact_txt: str) -> list[str]:
+            probs: list[str] = []
+            facts = {
+                "F-1": {
+                    "id": "F-1",
+                    "text": fact_txt,
+                    "status": "confirmed",
+                    "source": "user",
+                    "quote": fact_txt,
+                    "approximate": True,
+                }
+            }
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": item_txt, "fact_ids": ["F-1"]}, "cv.json (x)", facts, probs)
+            return probs
+
+        for item_txt, fact_txt in (
+            ("más de 5 clientes", "no hay más de 5 clientes"),
+            ("plus de 5 clients", "n'a jamais eu plus de 5 clients"),
+            ("plus de 5 clients", "rien de plus de 5 clients"),
+            ("more than 5 clients", "not much more than 5 clients"),
+            ("under 5 clients", "nowhere near under 5 clients"),
+            ("over 5 services", "took over 5 services"),
+            ("over 5 engineers", "handed over 5 engineers"),
+        ):
+            with self.subTest(item=item_txt, fact=fact_txt):
+                self.assertTrue(chk_bound(item_txt, fact_txt), (item_txt, fact_txt))
+
+        self.assertEqual(chk_bound("over 5 services", "managed over 5 services"), [])
+        self.assertEqual(chk_bound("under 5 ms", "kept latency under 5 ms"), [])
+
+    def test_uppercase_md_euro_scales_as_milliards_while_mds_stays_word(self) -> None:
+        def chk_num(item_txt: str, fact_txt: str) -> list[str]:
+            probs: list[str] = []
+            facts = {"F-1": {"id": "F-1", "text": fact_txt, "status": "confirmed", "source": "user", "quote": fact_txt}}
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": item_txt, "fact_ids": ["F-1"]}, "cv.json (x)", facts, probs)
+            return probs
+
+        self.assertTrue(chk_num("2 MD€ de budget", "Had 2 clients"))
+        self.assertEqual(chk_num("2 MD€ de budget", "2 milliards d'euros"), [])
+        self.assertEqual(chk_num("40 MDs", "40 medical doctors"), [])
+
+    def test_entry_whose_heading_moved_to_another_section_is_changed(self) -> None:
+        moved_with_body = {
+            "type": "changed",
+            "section": "Experience",
+            "before": "Experience\nEngineer at Acme",
+            "after": "Education\nEngineer at Acme",
+            "reason": "Moved entry section heading",
+            "fact_ids": ["F-1"],
+        }
+        self.assertEqual(cv._classify_change(moved_with_body), ("changed", True))
+        self.assertEqual(
+            cv._classify_change({"type": "changed", "section": "Education", "before": "Experience", "after": "Education"}),
+            ("changed", True),
+        )
+        self.assertEqual(
+            cv._classify_change(
+                {"type": "changed", "section": "Experience", "before": "Experience\nEngineer at Acme", "after": "EXPERIENCIA\nEngineer at Acme"}
+            ),
+            ("format_only", True),
+        )
+
+    def test_patterns_finish_under_one_second_on_5000_spaces(self) -> None:
+        import time
+
+        for prefix in ("12 cours", "12 rue", "rue", "calle Mayor", "born in", "ssn", "Marié et"):
+            text = prefix + (" " * 5000) + "x"
+            facts = {"F-1": {"id": "F-1", "text": text, "status": "confirmed", "source": "user", "quote": text}}
+            t0 = time.time()
+            with contextlib.redirect_stderr(io.StringIO()):
+                cv._check_cv_item({"text": text, "fact_ids": ["F-1"]}, "cv.json (x)", facts, [], is_contact=True)
+            elapsed = time.time() - t0
+            self.assertLess(elapsed, 1.0, (prefix, elapsed))
 
 
 if __name__ == "__main__":

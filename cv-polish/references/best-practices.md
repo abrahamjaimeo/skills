@@ -19,12 +19,12 @@ The page has two readers: software that parses and searches it, and a person who
 ## Bullets
 - One achievement each, one line, two at most. Reads like a headline, not a task.
 - Pattern: strong verb + what changed + scope + number + time frame. Scope means team size, budget, revenue, regions, users.
-- Put the strongest achievement as the first bullet of the role, never buried; in a current role, the first bullet shows the last 2 to 3 years.
+- Put the strongest achievement as the first bullet of the role, never buried; in a current role, make it the strongest achievement of the last 2 to 3 years.
 - Duty to achievement, three interview questions (start with the three top bullets of the latest role): What did you actually do? What changed because of it? What number, time frame or comparison shows it?
 - Memory prompts for the interview: what did I achieve, who did I help, what recognition did I get, did it make or save money or time, which process got better?
 - Results before responsibilities: revenue, cost, margin, risk, speed, teams rebuilt.
 - Weak: "Responsible for managing stakeholders". Strong shape: "Led [N] senior stakeholders across a [$X] initiative". The brackets are filled only with confirmed facts.
-- Plain language in the person's own voice (no third person; one spelling variant, US or UK, throughout). Avoid AI-sounding phrasing: "spearheaded", "orchestrated", "leveraged", "drive operational excellence", stacked buzzwords and em dashes.
+- Plain language in the person's own voice (no first or third person in bullets — start with the verb or noun; one spelling variant, US or UK, throughout). Avoid AI-sounding phrasing: "spearheaded", "orchestrated", "leveraged", "drive operational excellence", stacked buzzwords and em dashes.
 - No number available: state confirmed scope or a before/after. Never propose or estimate a figure for the user; an approximate number is allowed only when the user supplies it and confirms it as approximate (marked with `about`, `~`, etc.).
 
 ## Senior rules
@@ -61,12 +61,12 @@ Photo; objective statement; full address; date of birth, marital status, nationa
 | Topic | Source says | This skill does |
 |---|---|---|
 | Summary | Jerry Lee says never include one; Vyas, Harding and Dasimaka want a short one | Keep it, 2 to 3 lines maximum, only with proof in it |
-| ATS | Some Vyas videos: it rejects on keywords. Vyas (July 2026), Harding and Lee: people, not software, reject CVs; automatic rejections come from application-form answers, and "ATS scores" are not real | Parseable file and true market terms, written for a human. Never promise that a CV "passes the ATS" and never show an ATS score |
+| ATS | Some Vyas videos: it rejects on keywords. Vyas (July 2026): a person sees every CV in most companies. Harding and Lee: people, not software, reject CVs; automatic rejections come from application-form answers, and "ATS scores" are not real | Parseable file and true market terms, written for a human. Never promise that a CV "passes the ATS" and never show an ATS score |
 | History | Vyas: 12 to 15 years, 15, or 15 to 20 | 15 years; older work only when directly relevant, as employer and role only in one undated line, if kept at all |
 | Tailoring | Vyas: tailor to each posting. Harding: one strong CV per job family | **[owner]** Output is one general CV, aimed at the target role family the user names. Mention once that per-job tailoring is separate |
 | Length | Harding accepts 3 to 4 pages; Dasimaka recommends 2; Lee and Vyas say 1 (Vyas not fixed in all videos) | **[owner]** Exactly one page |
 | Embellishing | Lee suggests inventing a fitting title, listing skills you could learn fast, and estimating metrics | **[owner]** Rejected. Standard-equivalent title only when the user confirms it, with the official title kept beside it or recorded and the user told that employers verify titles |
 | Estimates | Harding allows an honest estimate | Allowed only when the user supplies the figure and confirms it as approximate; the CV marks it (`about`, `~`, etc.). The agent never proposes the figure |
 | Gaps | Lee drops months to hide short gaps or adds a "Personal break" entry; Harding says do not mention gaps; Vyas says explain briefly | Always raise a gap of 6+ months with the user, explain the options, and let the user choose. Year-only dates are allowed only as a consistent format the user picked knowingly, and the diff must state it |
-| Photo and personal data | Lee notes that some countries expect them (e.g. Spain, France, Germany, Japan, China) | **[owner]** No photo ever, and no DOB, marital status, nationality or national ID. If the target market usually expects a photo, tell the user in one line |
+| Photo and personal data | Lee notes that some countries expect them (e.g. Spain, France, Germany, Japan, China) | **[owner]** No photo ever (if the target market usually expects a photo, tell the user in one line). This guide removes DOB, marital status, nationality and national ID |
 | Format | Video CVs and paid platforms | Out of scope |
