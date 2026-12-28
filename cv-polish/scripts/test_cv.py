@@ -1691,6 +1691,16 @@ class RenderTests(unittest.TestCase):
         self.assertIn("<blockquote>“Uses SQL”</blockquote>", page)
         self.assertIn("<b>Uses SQL weekly:</b> “ok”", page)
 
+    def test_street_with_the_number_last_is_refused_in_contact(self) -> None:
+        for text, refused in (
+            ("Rue du Lac 5, Lausanne", True),
+            ("Avenue de la Paix 12, Genève", True),
+            ("Lausanne, Suisse", False),
+            ("+41 21 555 01 02", False),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(bool(cv._has_street_address(text)), refused)
+
     def test_french_patterns_leave_english_phrases_alone(self) -> None:
         for fact, item in (
             ("Managed 40 medical doctors", "Managed 40 MDs"),

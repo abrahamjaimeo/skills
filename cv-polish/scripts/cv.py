@@ -967,6 +967,13 @@ def _strip_accents(text: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFD", text) if not unicodedata.combining(ch))
 
 
+# Swiss and Belgian order, number last; only used on contact and location lines.
+STREET_FR_NUMBER_LAST_RE = re.compile(
+    r"\b(?:rue|avenue|boulevard|impasse|chemin|quai|place|all[eé]e|cours)\s+[^,;|\n]{2,40}?\s+\d{1,4}(?:\s?(?:bis|ter|[a-d]))?\b",
+    re.IGNORECASE,
+)
+
+
 def _has_french_street_address(text: str) -> bool:
     scrubbed = EMAIL_OR_URL_RE.sub(" ", unicodedata.normalize("NFC", text))
     probe = scrubbed.title() if not any(ch.islower() for ch in scrubbed) else scrubbed
@@ -980,6 +987,7 @@ def _has_street_address(text: str) -> bool:
         or STREET_EN_RE.search(scrubbed)
         or STREET_ES_RE.search(scrubbed)
         or _has_french_street_address(text)
+        or STREET_FR_NUMBER_LAST_RE.search(scrubbed)
     )
 
 
