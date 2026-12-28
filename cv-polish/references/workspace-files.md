@@ -11,7 +11,7 @@ One folder per person, outside any repository. `scripts/cv.py` reads these files
 | `cv.json` | After the gate passes | The new CV, every item tied to facts |
 | `changes.json` | After the PDF renders | Every original line and every new item, explained |
 
-Outputs: `<first_last>_cv.pdf` and `<first_last>_cv_changes.html`. The name comes from `cv.json`, lowercase, without accents, words joined by `_`.
+Outputs: `<first_last>_cv.pdf` and `<first_last>_cv_changes.html`, stamped with the `cv-polish` marker (`Creator` in PDF metadata, `<meta name="generator" content="cv-polish">` in HTML). The name comes from `cv.json`, lowercase, without accents, words joined by `_`. `render` and `diff` never overwrite a file they did not make: if the output path exists without the `cv-polish` marker, they stop with a problem line naming the file and asking to move or rename it, and write nothing.
 
 ## config.json
 
