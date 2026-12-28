@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import json
-import os
-import re
-import sys
+import difflib, html, io, json, math, os, re, sys, tempfile, unicodedata
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+import pypdf
+from reportlab.lib import colors, pagesizes
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.pdfbase import pdfmetrics, rl_codecs, ttfonts
+from reportlab.platypus import Flowable, HRFlowable, Paragraph, SimpleDocTemplate
+from reportlab.platypus.doctemplate import LayoutError
 
 STARTER_CONFIG = {
     "paper": "A4",
@@ -1180,26 +1183,635 @@ def check(ws: str | os.PathLike[str]) -> list[str]:
     return problems
 
 
+FONT_STEPS = (10.5, 10.0, 9.5, 9.0)
+CHANGE_TYPES = ("changed", "added", "removed", "kept")
+CHANGE_KEYS = {"type", "section", "before", "after", "reason", "fact_ids"}
+SLUG_TRANSLATE = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"})
+TTF_SEARCH_DIRS = (
+    "/System/Library/Fonts/Supplemental", "/System/Library/Fonts", "/Library/Fonts",
+    str(Path.home() / "Library" / "Fonts"), "/usr/share/fonts", "/usr/local/share/fonts",
+    str(Path.home() / ".local" / "share" / "fonts"),
+)
+PREFERRED_TTF_NAMES = (
+    "arial.ttf", "dejavusans.ttf", "liberationsans-regular.ttf", "notosans-regular.ttf",
+    "verdana.ttf", "tahoma.ttf", "trebuchet ms.ttf", "freesans.ttf", "arial unicode.ttf",
+)
+DEPRIORITIZED_TTF_TOKENS = ("italic", "oblique", "bold", "webdings", "wingdings", "zapf", "symbol", "ornament", "braille")
+SECTION_HEADINGS = {
+    "en": {"summary": "SUMMARY", "impact": "KEY IMPACT", "experience": "EXPERIENCE", "earlier_career": "EARLIER CAREER",
+           "skills": "SKILLS", "education": "EDUCATION", "certifications": "CERTIFICATIONS", "languages": "LANGUAGES"},
+    "es": {"summary": "RESUMEN", "impact": "IMPACTO CLAVE", "experience": "EXPERIENCIA", "earlier_career": "EXPERIENCIA ANTERIOR",
+           "skills": "HABILIDADES", "education": "EDUCACIÓN", "certifications": "CERTIFICACIONES", "languages": "IDIOMAS"},
+}
+DIFF_LABELS = {
+    "en": {"title": "CV Changes", "subtitle": "Comparison of original CV vs. updated CV", "legend_intro": "Highlighting guide:",
+           "legend_del": "Removed words (strikethrough)", "legend_ins": "Added words (underlined)", "changed": "Changed",
+           "added": "Added", "removed": "Removed", "kept": "Kept", "before": "Before (original — removed highlighted)",
+           "after": "After (updated — added highlighted)", "empty_before": "Not in original CV", "reason": "Reason",
+           "user_source": "New information from your answers", "removed_heading": "Removed from Original CV"},
+    "es": {"title": "Cambios del CV", "subtitle": "Comparación entre el CV original y el CV actualizado", "legend_intro": "Guía de resaltado:",
+           "legend_del": "Palabras eliminadas (tachado)", "legend_ins": "Palabras añadidas (subrayado)", "changed": "Modificado",
+           "added": "Añadido", "removed": "Eliminado", "kept": "Sin cambios", "before": "Antes (original — eliminado resaltado)",
+           "after": "Después (actualizado — añadido resaltado)", "empty_before": "No figuraba en el CV original", "reason": "Motivo",
+           "user_source": "Información nueva de tus respuestas", "removed_heading": "Eliminado del CV original"},
+}
+DIFF_CSS = (
+    ":root{color-scheme:light dark;--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#475569;--line:#cbd5e1;"
+    "--del-bg:#fee2e2;--del-fg:#7f1d1d;--del-bd:#dc2626;--ins-bg:#dcfce7;--ins-fg:#14532d;--ins-bd:#16a34a;--q-bg:#eff6ff;--q-bd:#2563eb;--badge-bg:#e2e8f0}"
+    "@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#f1f5f9;--muted:#94a3b8;--line:#334155;"
+    "--del-bg:#450a0a;--del-fg:#fecaca;--del-bd:#f87171;--ins-bg:#052e16;--ins-fg:#bbf7d0;--ins-bd:#4ade80;--q-bg:#172554;--q-bd:#60a5fa;--badge-bg:#1e293b}}"
+    '*{box-sizing:border-box}body{margin:0;padding:16px 12px 32px;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}'
+    "main{max-width:860px;margin:0 auto}h1{font-size:1.35rem;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}"
+    ".stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px}@media(min-width:560px){.stats{grid-template-columns:repeat(4,1fr)}}"
+    ".stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.stat b{display:block;font-size:1.3rem}.stat span{color:var(--muted);font-size:.85rem}"
+    ".legend{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 18px;font-size:.88rem}"
+    "section{margin:0 0 22px}h2{font-size:1.08rem;margin:0 0 10px;padding-bottom:4px;border-bottom:2px solid var(--line)}"
+    ".entry{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 10px}.ehdr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}"
+    ".badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--badge-bg);border:1px solid var(--line);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}"
+    ".pair{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:640px){.pair{grid-template-columns:1fr 1fr}}.pane{border:1px solid var(--line);border-radius:6px;padding:8px 10px}"
+    ".plbl{display:block;font-size:.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;margin:0 0 4px}.empty{color:var(--muted);font-style:italic}"
+    "del{background:var(--del-bg);color:var(--del-fg);border-bottom:1.5px dashed var(--del-bd);text-decoration:line-through;padding:0 2px;border-radius:3px}"
+    "ins{background:var(--ins-bg);color:var(--ins-fg);border-bottom:2px solid var(--ins-bd);text-decoration:underline;font-weight:600;padding:0 2px;border-radius:3px}"
+    ".meta{margin:8px 0 0;font-size:.9rem}.meta b{color:var(--muted)}blockquote{margin:6px 0 0;padding:6px 10px;background:var(--q-bg);border-left:3px solid var(--q-bd);border-radius:4px;font-size:.88rem}"
+)
+_HELVETICA_CPS_CACHE: frozenset[int] | None = None
+_TTF_CMAP_CACHE: dict[str, frozenset[int] | None] = {}
+
+
+def _esc(val: object) -> str:
+    return html.escape(str(val), quote=True)
+
+
+def _name_slug(name_text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", name_text.lower().translate(SLUG_TRANSLATE))
+    words = re.findall(r"[a-z0-9]+", "".join(ch for ch in decomposed if not unicodedata.combining(ch)))
+    return "_".join(words) if words else "candidate"
+
+
+def _peek_slug(ws_path: Path) -> str | None:
+    try:
+        data = json.loads((ws_path / "cv.json").read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("name"), dict) and _is_nonempty_str(data["name"].get("text")):
+            return _name_slug(str(data["name"]["text"]))
+    except Exception:
+        pass
+    return None
+
+
+def _unlink_quiet(path: Path | None) -> None:
+    if path is not None:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def _iter_cv_items(cv_data: dict[str, object]) -> list[str]:
+    items = [str(cv_data["name"]["text"])] + [str(it["text"]) for it in cv_data["contact"]]  # type: ignore[index,attr-defined]
+    items.extend([str(cv_data["headline"]["text"]), str(cv_data["summary"]["text"])])  # type: ignore[index]
+    items.extend(str(it["text"]) for it in cv_data.get("impact", []))  # type: ignore[index,attr-defined]
+    for role in cv_data["experience"]:  # type: ignore[attr-defined]
+        items.extend([str(role["title"]["text"]), str(role["employer"]["text"])])  # type: ignore[index]
+        if "location" in role:  # type: ignore[operator]
+            items.append(str(role["location"]["text"]))  # type: ignore[index]
+        items.append(str(role["dates"]["text"]))  # type: ignore[index]
+        items.extend(str(b["text"]) for b in role["bullets"])  # type: ignore[index]
+    if "earlier_career" in cv_data:
+        items.append(str(cv_data["earlier_career"]["text"]))  # type: ignore[index]
+    for key in ("skills", "education", "certifications", "languages"):
+        items.extend(str(it["text"]) for it in cv_data.get(key, []))  # type: ignore[index,attr-defined]
+    return items
+
+
+def _helvetica_cps() -> frozenset[int]:
+    global _HELVETICA_CPS_CACHE
+    if _HELVETICA_CPS_CACHE is None:
+        rl_codecs.RL_Codecs.register()
+        fonts = [pdfmetrics.getFont(n) for n in ("Helvetica", "Helvetica-Bold", "Helvetica-Oblique")]
+        allowed: set[int] = set()
+        for b in range(32, 256):
+            if b in (0x7F, 0xAD):
+                continue
+            try:
+                ch = bytes([b]).decode("cp1252")
+                if ch != "\u2022" and ch.encode("winansi") == bytes([b]) and all(f.encoding.vector[b] in f.face.glyphWidths for f in fonts):
+                    allowed.add(ord(ch))
+            except UnicodeError:
+                continue
+        _HELVETICA_CPS_CACHE = frozenset(allowed)
+    return _HELVETICA_CPS_CACHE
+
+
+def _ttf_cmap(path: Path) -> frozenset[int] | None:
+    key = str(path)
+    if key not in _TTF_CMAP_CACHE:
+        try:
+            _TTF_CMAP_CACHE[key] = frozenset(cp for cp, gid in ttfonts.TTFontFile(key, validate=0).charToGlyph.items() if gid != 0)
+        except Exception:
+            _TTF_CMAP_CACHE[key] = None
+    return _TTF_CMAP_CACHE[key]
+
+
+def _select_fonts(all_text: str, problems: list[str]) -> tuple[str, str] | None:
+    needed = {ord(ch) for ch in all_text if ch not in " \t\n\r"}
+    helv_cps = _helvetica_cps()
+    if needed <= helv_cps:
+        return "Helvetica", "Helvetica-Bold"
+    found, seen = [], set()
+    for root_dir in TTF_SEARCH_DIRS:
+        if Path(root_dir).is_dir():
+            for dirpath, _, filenames in os.walk(root_dir):
+                for fn in filenames:
+                    full = Path(dirpath) / fn
+                    if fn.lower().endswith(".ttf") and str(full) not in seen:
+                        seen.add(str(full))
+                        found.append(full)
+    found.sort(key=lambda p: (
+        (0, PREFERRED_TTF_NAMES.index(p.name.lower()), p.name.lower()) if p.name.lower() in PREFERRED_TTF_NAMES
+        else (2 if any(t in p.name.lower() for t in DEPRIORITIZED_TTF_TOKENS) else 1, 0, p.name.lower())
+    ))
+    cmaps: list[frozenset[int]] = []
+    for ttf_path in found:
+        cmap = _ttf_cmap(ttf_path)
+        if cmap is None:
+            continue
+        cmaps.append(cmap)
+        if needed <= cmap:
+            stem, sfx = ttf_path.stem, ttf_path.suffix
+            cands = [ttf_path.with_name(f"{stem} Bold{sfx}"), ttf_path.with_name(f"{stem}-Bold{sfx}"), ttf_path.with_name(f"{stem}Bold{sfx}")]
+            if stem.endswith("-Regular"):
+                cands.append(ttf_path.with_name(f"{stem[:-8]}-Bold{sfx}"))
+            elif stem.endswith("-R"):
+                cands.append(ttf_path.with_name(f"{stem[:-2]}-B{sfx}"))
+            bold_path = next((c for c in cands if c.is_file() and (_ttf_cmap(c) or frozenset()) >= needed), ttf_path)
+            h_r, h_b = f"{abs(hash(str(ttf_path))) & 0xFFFFFF:06x}", f"{abs(hash(str(bold_path))) & 0xFFFFFF:06x}"
+            reg_id = f"CVR_{h_r}_{h_b}"
+            bold_id = reg_id if bold_path == ttf_path else f"CVB_{h_r}_{h_b}"
+            try:
+                reg_names = set(pdfmetrics.getRegisteredFontNames())
+                if reg_id not in reg_names:
+                    pdfmetrics.registerFont(ttfonts.TTFont(reg_id, str(ttf_path)))
+                if bold_id not in reg_names:
+                    pdfmetrics.registerFont(ttfonts.TTFont(bold_id, str(bold_path)))
+                pdfmetrics.registerFontFamily(reg_id, normal=reg_id, bold=bold_id, italic=reg_id, boldItalic=bold_id)
+                return reg_id, bold_id
+            except Exception:
+                continue
+    non_helv = needed - helv_cps
+    unmatched = {cp for cp in needed if not any(cp in cm for cm in cmaps)}
+    bad_cps = sorted((unmatched & non_helv) or unmatched or non_helv)
+    _add(problems, "cv.json", "no available font can encode characters: " + ", ".join(f"'{chr(c)}' (U+{c:04X})" for c in bad_cps))
+    return None
+
+
+class _BulletParagraph(Paragraph):
+    def draw(self) -> None:
+        super().draw()
+        self.canv.saveState()
+        self.canv.setFillColor(colors.HexColor("#334155"))
+        self.canv.circle(3.8, self.height - self.style.leading * 0.58, 1.35, stroke=0, fill=1)
+        self.canv.restoreState()
+
+
+class _RoleHeader(Flowable):
+    def __init__(self, title: str, employer: str, location: str | None, dates: str, reg_font: str, bold_font: str, size: float, leading: float, sb: float, sa: float) -> None:
+        super().__init__()
+        self.title, self.employer, self.location, self.dates = title, employer, location, dates
+        self.reg_font, self.bold_font, self.size, self.leading = reg_font, bold_font, size, leading
+        self.spaceBefore, self.spaceAfter, self.keepWithNext = sb, sa, True
+        self._fallback: Paragraph | None = None
+        self._avail_w = 0.0
+
+    def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
+        self._avail_w = availWidth
+        mid = f" — {self.employer}" + (f", {self.location}" if self.location else "")
+        total_w = pdfmetrics.stringWidth(self.title, self.bold_font, self.size) + pdfmetrics.stringWidth(mid, self.reg_font, self.size) + 14.0 + pdfmetrics.stringWidth(self.dates, self.reg_font, self.size)
+        if total_w <= availWidth:
+            self._fallback = None
+            return availWidth, self.leading
+        loc_html = f", <font color='#475569'>{_esc(self.location)}</font>" if self.location else ""
+        markup = f"<b>{_esc(self.title)}</b> — {_esc(self.employer)}{loc_html}  ·  <font color='#475569'>{_esc(self.dates)}</font>"
+        self._fallback = Paragraph(markup, ParagraphStyle("RW", fontName=self.reg_font, fontSize=self.size, leading=self.leading, textColor=colors.HexColor("#111827")))
+        return self._fallback.wrap(availWidth, availHeight)
+
+    def draw(self) -> None:
+        if self._fallback is not None:
+            self._fallback.canv = self.canv
+            self._fallback.draw()
+            return
+        c, y = self.canv, self.leading - self.size * 0.82
+        c.saveState()
+        c.setFillColor(colors.HexColor("#111827"))
+        c.setFont(self.bold_font, self.size)
+        c.drawString(0, y, self.title)
+        x = pdfmetrics.stringWidth(self.title, self.bold_font, self.size)
+        c.setFont(self.reg_font, self.size)
+        emp_part = f" — {self.employer}"
+        c.drawString(x, y, emp_part)
+        x += pdfmetrics.stringWidth(emp_part, self.reg_font, self.size)
+        c.setFillColor(colors.HexColor("#475569"))
+        if self.location:
+            c.drawString(x, y, f", {self.location}")
+        c.drawString(self._avail_w - pdfmetrics.stringWidth(self.dates, self.reg_font, self.size), y, self.dates)
+        c.restoreState()
+
+
+def _build_flowables(cv_data: dict[str, object], headings: dict[str, str], reg_font: str, bold_font: str, base_size: float) -> tuple[list[Flowable], float]:
+    s, leading = base_size / 10.0, round(base_size * 1.28, 2)
+    ink, slate, muted = colors.HexColor("#111827"), colors.HexColor("#1E293B"), colors.HexColor("#475569")
+    contact_sz = max(9.0, round(base_size - 0.5, 2))
+    name_st = ParagraphStyle("Name", fontName=bold_font, fontSize=round(base_size + 7.0, 2), leading=round((base_size + 7.0) * 1.16, 2), textColor=colors.HexColor("#0F172A"), spaceAfter=2.0 * s)
+    contact_st = ParagraphStyle("Contact", fontName=reg_font, fontSize=contact_sz, leading=round(contact_sz * 1.26, 2), textColor=muted, spaceAfter=2.5 * s)
+    head_st = ParagraphStyle("Headline", fontName=bold_font, fontSize=round(base_size + 1.3, 2), leading=round((base_size + 1.3) * 1.22, 2), textColor=slate, spaceAfter=3.0 * s)
+    sec_st = ParagraphStyle("Sec", fontName=bold_font, fontSize=base_size, leading=leading, textColor=slate, spaceBefore=7.5 * s, spaceAfter=1.5 * s, keepWithNext=True)
+    body_st = ParagraphStyle("Body", fontName=reg_font, fontSize=base_size, leading=leading, textColor=ink, spaceAfter=2.2 * s)
+    bullet_st = ParagraphStyle("Bullet", fontName=reg_font, fontSize=base_size, leading=leading, textColor=ink, leftIndent=10.5, spaceAfter=2.0 * s)
+
+    flow: list[Flowable] = [
+        Paragraph(_esc(cv_data["name"]["text"]), name_st),  # type: ignore[index]
+        Paragraph("  ·  ".join(_esc(it["text"]) for it in cv_data["contact"]), contact_st),  # type: ignore[attr-defined,index]
+        Paragraph(_esc(cv_data["headline"]["text"]), head_st),  # type: ignore[index]
+    ]
+
+    def _add_sec(sec_key: str) -> None:
+        flow.append(Paragraph(_esc(headings[sec_key]), sec_st))
+        hr = HRFlowable(width="100%", thickness=0.6, color=colors.HexColor("#CBD5E1"), spaceBefore=0, spaceAfter=3.8 * s)
+        hr.keepWithNext = True
+        flow.append(hr)
+
+    _add_sec("summary")
+    flow.append(Paragraph(_esc(cv_data["summary"]["text"]), body_st))  # type: ignore[index]
+    if cv_data.get("impact"):
+        _add_sec("impact")
+        for it in cv_data["impact"]:  # type: ignore[attr-defined]
+            flow.append(_BulletParagraph(_esc(it["text"]), bullet_st))  # type: ignore[index]
+    _add_sec("experience")
+    for idx, role in enumerate(cv_data["experience"]):  # type: ignore[arg-type]
+        loc_txt = str(role["location"]["text"]) if "location" in role else None  # type: ignore[index,operator]
+        flow.append(_RoleHeader(str(role["title"]["text"]), str(role["employer"]["text"]), loc_txt, str(role["dates"]["text"]), reg_font, bold_font, base_size, leading, 0.5 * s if idx == 0 else 4.8 * s, 2.0 * s))  # type: ignore[index]
+        for b in role["bullets"]:  # type: ignore[index]
+            flow.append(_BulletParagraph(_esc(b["text"]), bullet_st))  # type: ignore[index]
+    if "earlier_career" in cv_data:
+        _add_sec("earlier_career")
+        flow.append(Paragraph(_esc(cv_data["earlier_career"]["text"]), body_st))  # type: ignore[index]
+    for key in ("skills", "education", "certifications", "languages"):
+        entries = cv_data.get(key)
+        if isinstance(entries, list) and entries:
+            _add_sec(key)
+            texts = [str(it["text"]) for it in entries]  # type: ignore[index]
+            if key in ("skills", "languages") and len(texts) > 1 and all(len(t) <= 48 and ":" not in t for t in texts):
+                flow.append(Paragraph("  ·  ".join(_esc(t) for t in texts), body_st))
+            else:
+                for t in texts:
+                    flow.append(Paragraph(_esc(t), body_st))
+    return flow, leading
+
+
+def _build_pdf_bytes(cv_data: dict[str, object], headings: dict[str, str], paper_size: tuple[float, float], reg_font: str, bold_font: str, base_size: float) -> tuple[bytes | None, int, int]:
+    s = base_size / 10.0
+    lr, tb = round(43.0 * s, 2), round(37.0 * s, 2)
+    usable_w, usable_h = paper_size[0] - 2 * lr, paper_size[1] - 2 * tb
+    flow, leading = _build_flowables(cv_data, headings, reg_font, bold_font, base_size)
+    total_h = sum((fl.getSpaceBefore() if i else 0.0) + fl.wrap(usable_w, 100000.0)[1] + fl.getSpaceAfter() for i, fl in enumerate(flow))
+    flow_build, _ = _build_flowables(cv_data, headings, reg_font, bold_font, base_size)
+    buf = io.BytesIO()
+    try:
+        SimpleDocTemplate(buf, pagesize=paper_size, leftMargin=lr, rightMargin=lr, topMargin=tb, bottomMargin=tb).build(flow_build)
+    except LayoutError:
+        return None, 2, max(1, math.ceil(max(total_h - usable_h, leading) / leading))
+    pdf_bytes = buf.getvalue()
+    pages = len(pypdf.PdfReader(io.BytesIO(pdf_bytes)).pages)
+    return (pdf_bytes, 1, 0) if pages == 1 else (pdf_bytes, pages, max(1, math.ceil(max(total_h - usable_h, (pages - 1) * leading) / leading)))
+
+
+def _verify_pdf(pdf_path: Path, expected_items: list[str], problems: list[str]) -> bool:
+    try:
+        reader = pypdf.PdfReader(str(pdf_path))
+    except Exception as exc:
+        _add(problems, "render", f"pypdf failed to read generated PDF ({exc})")
+        return False
+    if len(reader.pages) != 1:
+        _add(problems, "render", f"verified PDF has {len(reader.pages)} pages instead of 1")
+        return False
+    page = reader.pages[0]
+    img_count = len(getattr(page, "images", ()))
+    res = page.get("/Resources")
+    res = res.get_object() if hasattr(res, "get_object") else res
+    if isinstance(res, dict) and "/XObject" in res:
+        xobjs = res["/XObject"]
+        xobjs = xobjs.get_object() if hasattr(xobjs, "get_object") else xobjs
+        if isinstance(xobjs, dict):
+            img_count = max(img_count, sum(1 for v in xobjs.values() if getattr(v.get_object() if hasattr(v, "get_object") else v, "get", lambda *_: None)("/Subtype") == "/Image"))
+    if img_count != 0:
+        _add(problems, "render", "verified PDF contains image(s); photos and images are refused")
+        return False
+    norm_pdf, cursor = " ".join((page.extract_text() or "").split()), 0
+    for item_text in expected_items:
+        needle = " ".join(item_text.split())
+        idx = norm_pdf.find(needle, cursor)
+        if idx == -1:
+            _add(problems, "render", f"verified PDF is missing item text in reading order: '{needle}'")
+            return False
+        cursor = idx + len(needle)
+    return True
+
+
+def render(ws: str | os.PathLike[str]) -> list[str]:
+    ws_path = Path(ws)
+    slug = _peek_slug(ws_path)
+    out_pdf = (ws_path / f"{slug}_cv.pdf") if slug else None
+    problems = check(ws_path)
+    if ws_path.is_dir() and not os.path.lexists(ws_path / "cv.json"):
+        _add(problems, "cv.json", "file is missing; write cv.json before running render")
+    if problems:
+        _unlink_quiet(out_pdf)
+        return problems
+
+    cfg = json.loads((ws_path / "config.json").read_text(encoding="utf-8"))
+    cv_data = json.loads((ws_path / "cv.json").read_text(encoding="utf-8"))
+    out_pdf = ws_path / f"{_name_slug(str(cv_data['name']['text']))}_cv.pdf"
+    headings = SECTION_HEADINGS[str(cfg["cv_language"])]
+    paper_size = pagesizes.A4 if cfg["paper"] == "A4" else pagesizes.LETTER
+    expected_items = _iter_cv_items(cv_data)
+    active_headings = [headings["summary"], headings["experience"]] + [headings[k] for k in ("impact", "earlier_career", "skills", "education", "certifications", "languages") if cv_data.get(k)]
+    font_pair = _select_fonts("\n".join(expected_items + active_headings) + " ·—,", problems)
+    if font_pair is None:
+        _unlink_quiet(out_pdf)
+        return problems
+
+    chosen_bytes, last_pages, last_lines = None, 2, 1
+    for step in FONT_STEPS:
+        pdf_bytes, page_count, lines_to_cut = _build_pdf_bytes(cv_data, headings, paper_size, font_pair[0], font_pair[1], step)
+        if page_count == 1 and pdf_bytes is not None:
+            chosen_bytes = pdf_bytes
+            break
+        last_pages, last_lines = page_count, lines_to_cut
+    if chosen_bytes is None:
+        _add(problems, "cv.json", f"CV overflows one {cfg['paper']} page at the 9pt floor ({last_pages} pages); cut at least {last_lines} {'line' if last_lines == 1 else 'lines'} and record removals in changes.json")
+        _unlink_quiet(out_pdf)
+        return problems
+
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=ws_path, prefix=".tmp_cv_", suffix=".pdf", delete=False) as tf:
+            tmp_path = Path(tf.name)
+            tf.write(chosen_bytes)
+        if not _verify_pdf(tmp_path, expected_items, problems):
+            _unlink_quiet(tmp_path)
+            _unlink_quiet(out_pdf)
+            return problems
+        os.replace(tmp_path, out_pdf)
+    except OSError as exc:
+        _add(problems, "render", f"cannot write PDF output ({exc}); check workspace permissions")
+        _unlink_quiet(tmp_path)
+        _unlink_quiet(out_pdf)
+        return problems
+    return []
+
+
+def _nonblank_lines(text: str) -> list[str]:
+    return [ln.strip() for ln in text.splitlines() if ln.strip()]
+
+
+def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], facts_map: dict[str, dict[str, object]], problems: list[str]) -> list[dict[str, object]] | None:
+    ok, data = _read_json(ws_path / "changes.json", "changes.json", problems)
+    if not ok or not isinstance(data, list) or not data:
+        if ok and not isinstance(data, list):
+            _add(problems, "changes.json", "root value must be a JSON array; replace with [...]")
+        elif ok:
+            _add(problems, "changes.json", "changes.json is empty; explain every original line and CV item")
+        return None
+
+    orig_lines, cv_lines = _nonblank_lines(original_text), [ln for item in cv_items for ln in _nonblank_lines(item)]
+    orig_set, cv_set, covered_before, covered_after = set(orig_lines), set(cv_lines), set(), set()
+    valid_entries: list[dict[str, object]] = []
+
+    for idx, entry in enumerate(data):
+        loc = f"changes.json[{idx}]"
+        if not isinstance(entry, dict):
+            _add(problems, loc, "entry must be a JSON object; replace with {...}")
+            continue
+        for key in entry:
+            if key not in CHANGE_KEYS:
+                _add(problems, loc, f"unexpected key '{key}'; remove it")
+        ctype = entry.get("type")
+        ctype_str = ctype if isinstance(ctype, str) and ctype in CHANGE_TYPES else None
+        if ctype_str is None:
+            _add(problems, loc, "type must be 'changed', 'added', 'removed' or 'kept'")
+        if not _is_nonempty_str(entry.get("section")):
+            _add(problems, loc, "missing or empty 'section'")
+
+        before, after = entry.get("before"), entry.get("after")
+        b_lines = _nonblank_lines(before) if isinstance(before, str) else []
+        a_lines = _nonblank_lines(after) if isinstance(after, str) else []
+        if not isinstance(before, str):
+            _add(problems, loc, "'before' must be a string")
+        if not isinstance(after, str):
+            _add(problems, loc, "'after' must be a string")
+
+        if ctype_str == "added":
+            if isinstance(before, str) and b_lines:
+                _add(problems, loc, "'added' entry must have an empty 'before'")
+            if isinstance(after, str) and not a_lines:
+                _add(problems, loc, "'added' entry requires non-empty 'after'")
+        elif ctype_str == "removed":
+            if isinstance(after, str) and a_lines:
+                _add(problems, loc, "'removed' entry must have an empty 'after'")
+            if isinstance(before, str) and not b_lines:
+                _add(problems, loc, "'removed' entry requires non-empty 'before'")
+        elif ctype_str == "kept" and isinstance(before, str) and isinstance(after, str) and (not b_lines or b_lines != a_lines):
+            _add(problems, loc, "'kept' entry requires non-empty identical 'before' and 'after'")
+        elif ctype_str == "changed":
+            if isinstance(before, str) and not b_lines:
+                _add(problems, loc, "'changed' entry requires non-empty 'before'")
+            if isinstance(after, str) and not a_lines:
+                _add(problems, loc, "'changed' entry requires non-empty 'after'")
+
+        for bl in b_lines:
+            if bl not in orig_set:
+                _add(problems, loc, f"before line '{bl}' does not exist in original.md")
+            else:
+                covered_before.add(bl)
+        for al in a_lines:
+            if al not in cv_set:
+                _add(problems, loc, f"after line '{al}' does not exist in cv.json")
+            else:
+                covered_after.add(al)
+
+        reason = entry.get("reason")
+        if ctype_str in ("changed", "added", "removed") and not _is_nonempty_str(reason):
+            _add(problems, loc, f"'{ctype_str}' entry requires a non-empty 'reason'")
+        elif ctype_str == "kept" and reason is not None and not isinstance(reason, str):
+            _add(problems, loc, "'reason' must be a string")
+
+        fact_ids = entry.get("fact_ids")
+        req_facts = ctype_str in ("changed", "added")
+        if req_facts and (not isinstance(fact_ids, list) or not fact_ids or not all(_is_nonempty_str(f) for f in fact_ids)):
+            _add(problems, loc, f"'{ctype_str}' entry requires a non-empty 'fact_ids' list")
+        elif fact_ids is not None:
+            if not isinstance(fact_ids, list) or not all(_is_nonempty_str(f) for f in fact_ids):
+                _add(problems, loc, "'fact_ids' must be a list of non-empty fact id strings")
+            else:
+                for fid in fact_ids:
+                    if facts_map.get(str(fid), {}).get("status") != "confirmed":
+                        _add(problems, loc, f"cites unknown or non-confirmed fact '{fid}'")
+        valid_entries.append(entry)
+
+    for ol in orig_lines:
+        if ol not in covered_before:
+            _add(problems, "changes.json (original.md)", f"uncovered original.md line '{ol}'")
+    for cl in cv_lines:
+        if cl not in covered_after:
+            _add(problems, "changes.json (cv.json)", f"uncovered cv.json item '{cl}'")
+    return valid_entries if not problems else None
+
+
+def _tokenize_words(text: str) -> tuple[list[str], list[str]]:
+    matches = list(re.finditer(r"\S+", text))
+    seps = [("<br>" if "\n" in text[m.end() : matches[i + 1].start()] else " ") if i + 1 < len(matches) else "" for i, m in enumerate(matches)]
+    return [m.group(0) for m in matches], seps
+
+
+def _join_span(words: list[str], seps: list[str], start: int, end: int, tag: str | None) -> str:
+    if start >= end:
+        return ""
+    inner = "".join(_esc(words[i]) + (seps[i] if i + 1 < end else "") for i in range(start, end))
+    return (f"<{tag}>{inner}</{tag}>{seps[end - 1]}") if tag else (inner + seps[end - 1])
+
+
+def _word_diff_html(before_text: str, after_text: str) -> tuple[str, str]:
+    b_words, b_seps = _tokenize_words(before_text)
+    a_words, a_seps = _tokenize_words(after_text)
+    b_parts, a_parts = [], []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, b_words, a_words, autojunk=False).get_opcodes():
+        if op == "equal":
+            b_parts.append(_join_span(b_words, b_seps, i1, i2, None))
+            a_parts.append(_join_span(a_words, a_seps, j1, j2, None))
+        else:
+            if i1 < i2:
+                b_parts.append(_join_span(b_words, b_seps, i1, i2, "del"))
+            if j1 < j2:
+                a_parts.append(_join_span(a_words, a_seps, j1, j2, "ins"))
+    return "".join(b_parts), "".join(a_parts)
+
+
+def _build_diff_html(name_text: str, chat_lang: str, entries: list[dict[str, object]], facts_map: dict[str, dict[str, object]]) -> str:
+    L = DIFF_LABELS[chat_lang]
+    counts = {t: sum(1 for e in entries if e["type"] == t) for t in CHANGE_TYPES}
+    sections: dict[str, list[dict[str, object]]] = {}
+    removed_entries: list[dict[str, object]] = []
+    for entry in entries:
+        if entry["type"] == "removed":
+            removed_entries.append(entry)
+        else:
+            sections.setdefault(str(entry["section"]).strip(), []).append(entry)
+
+    stats_html = "".join(f'<div class="stat"><b>{counts[t]}</b><span>{_esc(L[t])}</span></div>' for t in CHANGE_TYPES)
+    out = [
+        f'<!DOCTYPE html>\n<html lang="{_esc(chat_lang)}"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        f"<title>{_esc(L['title'])} — {_esc(name_text)}</title><style>{DIFF_CSS}</style></head><body><main>",
+        f"<h1>{_esc(L['title'])} — {_esc(name_text)}</h1><p class=\"sub\">{_esc(L['subtitle'])}</p><div class=\"stats\">{stats_html}</div>",
+        f'<div class="legend"><b>{_esc(L["legend_intro"])}</b> <del>{_esc(L["legend_del"])}</del> · <ins>{_esc(L["legend_ins"])}</ins></div>',
+    ]
+    for sec_name, sec_entries in sections.items():
+        out.append(f"<section><h2>{_esc(sec_name)}</h2>")
+        for e in sec_entries:
+            ctype, before_str, after_str = str(e["type"]), str(e["before"]), str(e["after"])
+            if ctype == "changed":
+                b_html, a_html = _word_diff_html(before_str, after_str)
+            elif ctype == "added":
+                b_html = f'<span class="empty">{_esc(L["empty_before"])}</span>'
+                a_w, a_s = _tokenize_words(after_str)
+                a_html = _join_span(a_w, a_s, 0, len(a_w), "ins")
+            else:
+                k_w, k_s = _tokenize_words(after_str)
+                b_html = a_html = _join_span(k_w, k_s, 0, len(k_w), None)
+            out.append(
+                f'<article class="entry"><div class="ehdr"><span class="badge">{_esc(L[ctype])}</span></div>'
+                f'<div class="pair"><div class="pane"><span class="plbl">{_esc(L["before"])}</span><div>{b_html}</div></div>'
+                f'<div class="pane"><span class="plbl">{_esc(L["after"])}</span><div>{a_html}</div></div></div>'
+            )
+            if _is_nonempty_str(e.get("reason")):
+                out.append(f'<p class="meta"><b>{_esc(L["reason"])}:</b> {_esc(e["reason"])}</p>')
+            quotes: list[str] = []
+            for fid in e.get("fact_ids") or []:  # type: ignore[union-attr]
+                f = facts_map.get(str(fid))
+                if f and f.get("source") == "user" and _is_nonempty_str(f.get("quote")) and str(f["quote"]) not in quotes:
+                    quotes.append(str(f["quote"]))
+            if quotes:
+                out.append(f'<div class="meta"><b>{_esc(L["user_source"])}:</b>' + "".join(f"<blockquote>“{_esc(q)}”</blockquote>" for q in quotes) + "</div>")
+            out.append("</article>")
+        out.append("</section>")
+
+    if removed_entries:
+        out.append(f"<section><h2>{_esc(L['removed_heading'])}</h2>")
+        for e in removed_entries:
+            r_w, r_s = _tokenize_words(str(e["before"]))
+            out.append(
+                f'<article class="entry"><div class="ehdr"><span class="badge">{_esc(L["removed"])}</span> <span>{_esc(e["section"])}</span></div>'
+                f'<div class="pane"><span class="plbl">{_esc(L["before"])}</span><div>{_join_span(r_w, r_s, 0, len(r_w), "del")}</div></div>'
+                f'<p class="meta"><b>{_esc(L["reason"])}:</b> {_esc(e["reason"])}</p></article>'
+            )
+        out.append("</section>")
+    out.append("</main></body></html>\n")
+    return "\n".join(out)
+
+
+def diff(ws: str | os.PathLike[str]) -> list[str]:
+    ws_path = Path(ws)
+    slug = _peek_slug(ws_path)
+    out_html = (ws_path / f"{slug}_cv_changes.html") if slug else None
+    problems = check(ws_path)
+    if ws_path.is_dir() and not os.path.lexists(ws_path / "cv.json"):
+        _add(problems, "cv.json", "file is missing; write cv.json before running diff")
+    if problems:
+        _unlink_quiet(out_html)
+        return problems
+
+    cfg = json.loads((ws_path / "config.json").read_text(encoding="utf-8"))
+    original_text = (ws_path / "original.md").read_text(encoding="utf-8")
+    cv_data = json.loads((ws_path / "cv.json").read_text(encoding="utf-8"))
+    facts_map = {str(f["id"]): f for f in json.loads((ws_path / "facts.json").read_text(encoding="utf-8")) if isinstance(f, dict) and "id" in f}
+    name_text = str(cv_data["name"]["text"])
+    out_html = ws_path / f"{_name_slug(name_text)}_cv_changes.html"
+    entries = _validate_changes(ws_path, original_text, _iter_cv_items(cv_data), facts_map, problems)
+    if entries is None or problems:
+        _unlink_quiet(out_html)
+        return problems
+
+    html_doc = _build_diff_html(name_text, str(cfg["chat_language"]), entries, facts_map)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=ws_path, prefix=".tmp_diff_", suffix=".html", delete=False, mode="w", encoding="utf-8") as tf:
+            tmp_path = Path(tf.name)
+            tf.write(html_doc)
+        os.replace(tmp_path, out_html)
+    except OSError as exc:
+        _add(problems, "diff", f"cannot write HTML diff output ({exc}); check workspace permissions")
+        _unlink_quiet(tmp_path)
+        _unlink_quiet(out_html)
+        return problems
+    return []
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if len(args) != 2 or args[0] not in ("init", "check"):
-        print("usage: cv.py <init|check> <ws>", file=sys.stderr)
+    if len(args) != 2 or args[0] not in ("init", "check", "render", "diff"):
+        print("usage: cv.py <init|check|render|diff> <ws>", file=sys.stderr)
         return 1
     cmd, ws = args
     if cmd == "init":
         try:
             init(ws)
         except OSError as exc:
-            msg = " ".join(f"workspace ({ws}): cannot initialize workspace ({exc}); check the path".splitlines())
-            print(msg, file=sys.stderr)
+            print(" ".join(f"workspace ({ws}): cannot initialize workspace ({exc}); check the path".splitlines()), file=sys.stderr)
             return 1
         return 0
-    problems = check(ws)
-    if problems:
-        for problem in problems:
-            print(problem, file=sys.stderr)
-        return 1
-    return 0
+    problems = {"check": check, "render": render, "diff": diff}[cmd](ws)
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":
