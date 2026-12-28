@@ -1556,6 +1556,19 @@ class RenderTests(unittest.TestCase):
                 self.assertEqual(cv._bold_sibling(Path(tmp) / "Tahoma.ttf", needed), Path(tmp) / "Tahomabd.ttf")
                 self.assertIsNone(cv._bold_sibling(Path(tmp) / "Arial.ttf", needed))
 
+    def test_failed_render_keeps_a_copy_the_user_renamed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
+            made = ws / "elena_morales_cv.pdf"
+            (ws / "final.pdf").write_bytes(made.read_bytes())
+            (ws / "cv.json").write_text("{", encoding="utf-8")
+            self.assertTrue(cv.render(ws))
+            self.assertFalse(made.exists())
+            self.assertTrue((ws / "final.pdf").is_file())
+
     def test_warns_when_no_embeddable_bold_font_exists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)

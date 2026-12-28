@@ -1329,7 +1329,7 @@ def _is_own_html(path: Path) -> bool:
 def _cleanup_own_outputs(ws_path: Path, suffix: str) -> None:
     if not ws_path.is_dir():
         return
-    checker = _is_own_pdf if suffix == ".pdf" else _is_own_html
+    checker = _is_own_pdf if suffix.endswith(".pdf") else _is_own_html
     try:
         entries = list(ws_path.iterdir())
     except OSError:
@@ -1617,7 +1617,7 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
     if ws_path.is_dir() and not os.path.lexists(ws_path / "cv.json"):
         _add(problems, "cv.json", "file is missing; write cv.json before running render")
     if problems:
-        _cleanup_own_outputs(ws_path, ".pdf")
+        _cleanup_own_outputs(ws_path, "_cv.pdf")
         return problems
 
     cfg = json.loads((ws_path / "config.json").read_text(encoding="utf-8"))
@@ -1629,7 +1629,7 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
     active_headings = [headings["summary"], headings["experience"]] + [headings[k] for k in ("impact", "earlier_career", "skills", "education", "certifications", "publications", "languages") if cv_data.get(k)]
     font_pair = _select_fonts("\n".join(expected_items + active_headings) + " ·,", problems)
     if font_pair is None:
-        _cleanup_own_outputs(ws_path, ".pdf")
+        _cleanup_own_outputs(ws_path, "_cv.pdf")
         return problems
 
     if font_pair[0] == "Helvetica" or font_pair[0] == font_pair[1]:
@@ -1644,7 +1644,7 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
         last_pages, last_lines = page_count, lines_to_cut
     if chosen_bytes is None:
         _add(problems, "cv.json", f"CV overflows one {cfg['paper']} page at the 9pt floor ({last_pages} pages); cut at least {last_lines} {'line' if last_lines == 1 else 'lines'} and record removals in changes.json")
-        _cleanup_own_outputs(ws_path, ".pdf")
+        _cleanup_own_outputs(ws_path, "_cv.pdf")
         return problems
 
     tmp_path: Path | None = None
@@ -1654,13 +1654,13 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
             tf.write(chosen_bytes)
         if not _verify_pdf(tmp_path, expected_items, problems):
             _unlink_quiet(tmp_path)
-            _cleanup_own_outputs(ws_path, ".pdf")
+            _cleanup_own_outputs(ws_path, "_cv.pdf")
             return problems
         os.replace(tmp_path, out_pdf)
     except OSError as exc:
         _add(problems, "render", f"cannot write PDF output ({exc}); check workspace permissions")
         _unlink_quiet(tmp_path)
-        _cleanup_own_outputs(ws_path, ".pdf")
+        _cleanup_own_outputs(ws_path, "_cv.pdf")
         return problems
     return []
 
@@ -1861,7 +1861,7 @@ def diff(ws: str | os.PathLike[str]) -> list[str]:
     if ws_path.is_dir() and not os.path.lexists(ws_path / "cv.json"):
         _add(problems, "cv.json", "file is missing; write cv.json before running diff")
     if problems:
-        _cleanup_own_outputs(ws_path, ".html")
+        _cleanup_own_outputs(ws_path, "_cv_changes.html")
         return problems
 
     cfg = json.loads((ws_path / "config.json").read_text(encoding="utf-8"))
@@ -1872,7 +1872,7 @@ def diff(ws: str | os.PathLike[str]) -> list[str]:
     out_html = ws_path / f"{_name_slug(name_text)}_cv_changes.html"
     entries = _validate_changes(ws_path, original_text, _iter_cv_items(cv_data), facts_map, problems)
     if entries is None or problems:
-        _cleanup_own_outputs(ws_path, ".html")
+        _cleanup_own_outputs(ws_path, "_cv_changes.html")
         return problems
 
     html_doc = _build_diff_html(name_text, str(cfg["chat_language"]), entries, facts_map)
@@ -1885,7 +1885,7 @@ def diff(ws: str | os.PathLike[str]) -> list[str]:
     except OSError as exc:
         _add(problems, "diff", f"cannot write HTML diff output ({exc}); check workspace permissions")
         _unlink_quiet(tmp_path)
-        _cleanup_own_outputs(ws_path, ".html")
+        _cleanup_own_outputs(ws_path, "_cv_changes.html")
         return problems
     return []
 
