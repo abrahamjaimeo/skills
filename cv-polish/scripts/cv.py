@@ -1313,6 +1313,7 @@ HTML_GENERATOR_RE = re.compile(
     re.IGNORECASE,
 )
 CHANGE_TYPES = ("changed", "added", "removed", "kept")
+STAT_TYPES = ("changed", "format_only", "added", "removed", "kept")
 CHANGE_KEYS = {"type", "section", "before", "after", "reason", "fact_ids"}
 SLUG_TRANSLATE = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"})
 TTF_SEARCH_DIRS = (
@@ -1336,13 +1337,15 @@ SECTION_HEADINGS = {
 DIFF_LABELS = {
     "en": {"title": "CV Changes", "subtitle": "Comparison of original CV vs. updated CV", "legend_intro": "Highlighting guide:",
            "legend_del": "Removed words (strikethrough)", "legend_ins": "Added words (underlined)", "changed": "Changed",
-           "added": "Added", "removed": "Removed", "kept": "Kept", "before": "Before (original — removed highlighted)",
-           "after": "After (updated — added highlighted)", "empty_before": "Not in original CV", "reason": "Reason",
+           "format_only": "Format only", "added": "Added", "removed": "Removed", "kept": "Kept",
+           "before": "Before (original, removed highlighted)", "after": "After (updated, added highlighted)",
+           "empty_before": "Not in original CV", "reason": "Reason",
            "user_source": "New information from your answers", "file_source": "From your files", "removed_heading": "Removed from Original CV"},
     "es": {"title": "Cambios del CV", "subtitle": "Comparación entre el CV original y el CV actualizado", "legend_intro": "Guía de resaltado:",
            "legend_del": "Palabras eliminadas (tachado)", "legend_ins": "Palabras añadidas (subrayado)", "changed": "Modificado",
-           "added": "Añadido", "removed": "Eliminado", "kept": "Sin cambios", "before": "Antes (original — eliminado resaltado)",
-           "after": "Después (actualizado — añadido resaltado)", "empty_before": "No figuraba en el CV original", "reason": "Motivo",
+           "format_only": "Solo formato", "added": "Añadido", "removed": "Eliminado", "kept": "Sin cambios",
+           "before": "Antes (original, eliminado resaltado)", "after": "Después (actualizado, añadido resaltado)",
+           "empty_before": "No figuraba en el CV original", "reason": "Motivo",
            "user_source": "Información nueva de tus respuestas", "file_source": "De tus archivos", "removed_heading": "Eliminado del CV original"},
 }
 DIFF_CSS = (
@@ -1352,7 +1355,7 @@ DIFF_CSS = (
     "--del-bg:#450a0a;--del-fg:#fecaca;--del-bd:#f87171;--ins-bg:#052e16;--ins-fg:#bbf7d0;--ins-bd:#4ade80;--q-bg:#172554;--q-bd:#60a5fa;--badge-bg:#1e293b}}"
     '*{box-sizing:border-box}body{margin:0;padding:16px 12px 32px;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}'
     "main{max-width:860px;margin:0 auto}h1{font-size:1.35rem;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}"
-    ".stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px}@media(min-width:560px){.stats{grid-template-columns:repeat(4,1fr)}}"
+    ".stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px}@media(min-width:560px){.stats{grid-template-columns:repeat(5,1fr)}}"
     ".stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.stat b{display:block;font-size:1.3rem}.stat span{color:var(--muted);font-size:.85rem}"
     ".legend{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 18px;font-size:.88rem}"
     "section{margin:0 0 22px}h2{font-size:1.08rem;margin:0 0 10px;padding-bottom:4px;border-bottom:2px solid var(--line)}"
@@ -1752,7 +1755,84 @@ def _nonblank_lines(text: str) -> list[str]:
     return [ln.strip() for ln in text.splitlines() if ln.strip()]
 
 
-def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], facts_map: dict[str, dict[str, object]], problems: list[str]) -> list[dict[str, object]] | None:
+def _norm_heading_token(text: str) -> str:
+    cleaned = re.sub(r"^[\s#*_\-–—]+|[\s:*_\-–—]+$", "", text)
+    return " ".join(_strip_accents(cleaned).casefold().split())
+
+
+HEADING_KEY_BY_NAME = {
+    _norm_heading_token(h): k for lang_map in SECTION_HEADINGS.values() for k, h in lang_map.items()
+}
+EXTRA_DROPPED_HEADINGS = frozenset({
+    "projects", "proyectos", "projets", "objective", "career objective", "objetivo",
+    "references", "referencias", "hobbies", "interests", "intereses", "centres d'interet",
+    "awards", "honors", "volunteering", "volunteer", "courses", "cursos",
+    "work experience", "professional experience", "experiencia laboral", "experiencia profesional",
+    "experience professionnelle", "technical skills", "core competencies", "professional summary",
+    "profile", "perfil", "profil", "additional information", "informacion adicional",
+})
+BULLET_LINE_RE = re.compile(r"^(?:[•◦▪▫‣⁃·→»]+\s*|[-*+–—]\s+)+")
+WORD_TOKEN_RE = re.compile(
+    r"(?:[hH][tT][tT][pP][sS]?://|[wW][wW][wW]\.)[^\s<>()\"']*[^\s<>()\"'.,;:!?\]\}]"
+    r"|\b[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.(?:com|org|net|io|dev|app|ai|edu|gov|co|me|es|fr|uk|eu|de|ca|au|ch|nl|it|pt|br|mx|ar|cl|pe|info|biz|tech|cloud|site|xyz)/[^\s<>()\"']*[^\s<>()\"'.,;:!?\]\}]"
+    r"|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+    r"|(?<![0-9A-Za-z])[+\u2212~-][$€£¥]?\d+(?:[.,/]\d+)*[A-Za-z]*(?:%|[$€£¥])?"
+    r"|[$€£¥]?\d+(?:[.,/]\d+)*[A-Za-z]*(?:%|[$€£¥])?"
+    r"|(?<!\w)\.[A-Za-z]\w*(?:\+\+\w*|#)?"
+    r"|[^\W\d]\w*(?:[.'\u2019-]\w+)*(?:\+\+\w*|#)?"
+    r"|\S"
+)
+PUNCT_TOKEN_RE = re.compile(r"^[,.;:|·•◦▪▫‣⁃—–\-()\[\]{}\"'«»“”‘’!?/]+$")
+
+
+def _heading_key(line: str) -> str | None:
+    return HEADING_KEY_BY_NAME.get(_norm_heading_token(line))
+
+
+def _active_sections(cv_data: dict[str, object]) -> set[str]:
+    return {"summary", "experience"} | {
+        k for k in ("impact", "earlier_career", "skills", "education", "certifications", "publications", "languages")
+        if cv_data.get(k)
+    }
+
+
+def _is_dropped_heading_line(line: str, section: str = "") -> bool:
+    norm = _norm_heading_token(line)
+    if not norm:
+        return False
+    return (
+        norm in HEADING_KEY_BY_NAME
+        or norm in EXTRA_DROPPED_HEADINGS
+        or bool(re.match(r"^#{1,6}\s+\S", line))
+        or (bool(section) and norm == _norm_heading_token(section))
+    )
+
+
+def _is_heading_entry(entry: dict[str, object]) -> bool:
+    ctype = str(entry.get("type", ""))
+    b_lines = _nonblank_lines(str(entry.get("before", "")))
+    a_lines = _nonblank_lines(str(entry.get("after", "")))
+    sec = str(entry.get("section", ""))
+    if ctype == "removed":
+        return bool(b_lines) and all(_is_dropped_heading_line(ln, sec) for ln in b_lines)
+    if ctype == "added":
+        return bool(a_lines) and all(_heading_key(ln) is not None for ln in a_lines)
+    return (
+        bool(b_lines)
+        and bool(a_lines)
+        and all(_is_dropped_heading_line(ln, sec) for ln in b_lines)
+        and all(_heading_key(ln) is not None for ln in a_lines)
+    )
+
+
+def _validate_changes(
+    ws_path: Path,
+    original_text: str,
+    cv_items: list[str],
+    facts_map: dict[str, dict[str, object]],
+    problems: list[str],
+    active_sections: set[str] | None = None,
+) -> list[dict[str, object]] | None:
     ok, data = _read_json(ws_path / "changes.json", "changes.json", problems)
     if not ok or not isinstance(data, list) or not data:
         if ok and not isinstance(data, list):
@@ -1761,6 +1841,7 @@ def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], fa
             _add(problems, "changes.json", "changes.json is empty; explain every original line and CV item")
         return None
 
+    active_secs = active_sections or set()
     orig_lines, cv_lines = _nonblank_lines(original_text), [ln for item in cv_items for ln in _nonblank_lines(item)]
     orig_set, cv_set, covered_before, covered_after = set(orig_lines), set(cv_lines), set(), set()
     valid_entries: list[dict[str, object]] = []
@@ -1798,8 +1879,13 @@ def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], fa
                 _add(problems, loc, "'removed' entry must have an empty 'after'")
             if isinstance(before, str) and not b_lines:
                 _add(problems, loc, "'removed' entry requires non-empty 'before'")
-        elif ctype_str == "kept" and isinstance(before, str) and isinstance(after, str) and (not b_lines or b_lines != a_lines):
-            _add(problems, loc, "'kept' entry requires non-empty identical 'before' and 'after'")
+        elif ctype_str == "kept" and isinstance(before, str) and isinstance(after, str):
+            kept_ok = len(b_lines) == len(a_lines) > 0 and all(
+                bl == al or ((hk := _heading_key(bl)) is not None and hk == _heading_key(al) and hk in active_secs)
+                for bl, al in zip(b_lines, a_lines)
+            )
+            if not kept_ok:
+                _add(problems, loc, "'kept' entry requires non-empty identical 'before' and 'after'")
         elif ctype_str == "changed":
             if isinstance(before, str) and not b_lines:
                 _add(problems, loc, "'changed' entry requires non-empty 'before'")
@@ -1812,10 +1898,10 @@ def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], fa
             else:
                 covered_before.add(bl)
         for al in a_lines:
-            if al not in cv_set:
-                _add(problems, loc, f"after line '{al}' does not exist in cv.json")
-            else:
+            if al in cv_set:
                 covered_after.add(al)
+            elif _heading_key(al) not in active_secs:
+                _add(problems, loc, f"after line '{al}' does not exist in cv.json")
 
         reason = entry.get("reason")
         if ctype_str in ("changed", "added", "removed") and not _is_nonempty_str(reason):
@@ -1846,8 +1932,13 @@ def _validate_changes(ws_path: Path, original_text: str, cv_items: list[str], fa
 
 
 def _tokenize_words(text: str) -> tuple[list[str], list[str]]:
-    matches = list(re.finditer(r"\S+", text))
-    seps = [("<br>" if "\n" in text[m.end() : matches[i + 1].start()] else " ") if i + 1 < len(matches) else "" for i, m in enumerate(matches)]
+    matches = list(WORD_TOKEN_RE.finditer(text))
+    seps = [
+        ("" if m.end() == matches[i + 1].start() else ("<br>" if "\n" in text[m.end() : matches[i + 1].start()] else " "))
+        if i + 1 < len(matches)
+        else ""
+        for i, m in enumerate(matches)
+    ]
     return [m.group(0) for m in matches], seps
 
 
@@ -1856,6 +1947,17 @@ def _join_span(words: list[str], seps: list[str], start: int, end: int, tag: str
         return ""
     inner = "".join(_esc(words[i]) + (seps[i] if i + 1 < end else "") for i in range(start, end))
     return (f"<{tag}>{inner}</{tag}>{seps[end - 1]}") if tag else (inner + seps[end - 1])
+
+
+def _emit_diff_span(words: list[str], seps: list[str], start: int, end: int, tag: str) -> str:
+    lo, hi = start, end
+    while lo < hi and PUNCT_TOKEN_RE.match(words[lo]):
+        lo += 1
+    while hi > lo and PUNCT_TOKEN_RE.match(words[hi - 1]):
+        hi -= 1
+    if lo >= hi:
+        return _join_span(words, seps, start, end, None)
+    return _join_span(words, seps, start, lo, None) + _join_span(words, seps, lo, hi, tag) + _join_span(words, seps, hi, end, None)
 
 
 def _word_diff_html(before_text: str, after_text: str) -> tuple[str, str]:
@@ -1868,67 +1970,139 @@ def _word_diff_html(before_text: str, after_text: str) -> tuple[str, str]:
             a_parts.append(_join_span(a_words, a_seps, j1, j2, None))
         else:
             if i1 < i2:
-                b_parts.append(_join_span(b_words, b_seps, i1, i2, "del"))
+                b_parts.append(_emit_diff_span(b_words, b_seps, i1, i2, "del"))
             if j1 < j2:
-                a_parts.append(_join_span(a_words, a_seps, j1, j2, "ins"))
+                a_parts.append(_emit_diff_span(a_words, a_seps, j1, j2, "ins"))
     return "".join(b_parts), "".join(a_parts)
 
 
-def _build_diff_html(name_text: str, chat_lang: str, entries: list[dict[str, object]], facts_map: dict[str, dict[str, object]]) -> str:
+def _norm_format_tokens(text: str) -> list[str]:
+    cleaned_lines: list[str] = []
+    for raw in text.splitlines():
+        ln = raw.strip()
+        if not ln or _heading_key(ln) is not None or _norm_heading_token(ln) in EXTRA_DROPPED_HEADINGS or re.match(r"^#{1,6}\s+\S", ln):
+            continue
+        ln = BULLET_LINE_RE.sub("", ln).strip()
+        if ":" in ln:
+            head, rest = ln.split(":", 1)
+            if rest.strip() and (_heading_key(head) is not None or _norm_heading_token(head) in EXTRA_DROPPED_HEADINGS):
+                ln = rest.strip()
+        if ln:
+            cleaned_lines.append(ln)
+    tokens, _ = _tokenize_words(" ".join(cleaned_lines))
+    out: list[str] = []
+    for tok in tokens:
+        if PUNCT_TOKEN_RE.match(tok):
+            continue
+        if tok == "%" and out and out[-1][-1].isdigit():
+            out[-1] = out[-1] + "%"
+        else:
+            out.append(tok)
+    return out
+
+
+def _classify_change(entry: dict[str, object]) -> tuple[str, bool]:
+    ctype = str(entry["type"])
+    if _is_heading_entry(entry):
+        return ("format_only" if ctype == "changed" else ctype), False
+    if ctype == "changed" and _norm_format_tokens(str(entry["before"])) == _norm_format_tokens(str(entry["after"])):
+        return "format_only", True
+    return ctype, True
+
+
+def _plain_html(text: str) -> str:
+    words, seps = _tokenize_words(text)
+    return _join_span(words, seps, 0, len(words), None)
+
+
+def _build_diff_html(
+    name_text: str,
+    chat_lang: str,
+    entries: list[dict[str, object]],
+    facts_map: dict[str, dict[str, object]],
+    gaps: list[dict[str, object]] | None = None,
+) -> str:
     L = DIFF_LABELS[chat_lang]
-    counts = {t: sum(1 for e in entries if e["type"] == t) for t in CHANGE_TYPES}
-    sections: dict[str, list[dict[str, object]]] = {}
-    removed_entries: list[dict[str, object]] = []
+    counts = {t: 0 for t in STAT_TYPES}
+    classified: list[tuple[dict[str, object], str]] = []
     for entry in entries:
+        disp_type, counted = _classify_change(entry)
+        if counted:
+            counts[disp_type] += 1
+        classified.append((entry, disp_type))
+
+    gaps_by_fact: dict[str, list[dict[str, object]]] = {}
+    for g in gaps or []:
+        if isinstance(g, dict) and _is_nonempty_str(g.get("question")) and isinstance(g.get("fact_ids"), list):
+            for gfid in g["fact_ids"]:
+                gaps_by_fact.setdefault(str(gfid), []).append(g)
+
+    sections: dict[str, list[tuple[dict[str, object], str]]] = {}
+    removed_entries: list[dict[str, object]] = []
+    for entry, disp_type in classified:
         if entry["type"] == "removed":
             removed_entries.append(entry)
         else:
-            sections.setdefault(str(entry["section"]).strip(), []).append(entry)
+            sections.setdefault(str(entry["section"]).strip(), []).append((entry, disp_type))
 
-    stats_html = "".join(f'<div class="stat"><b>{counts[t]}</b><span>{_esc(L[t])}</span></div>' for t in CHANGE_TYPES)
+    stats_html = "".join(f'<div class="stat"><b>{counts[t]}</b><span>{_esc(L[t])}</span></div>' for t in STAT_TYPES)
     out = [
         f'<!DOCTYPE html>\n<html lang="{_esc(chat_lang)}"><head><meta charset="utf-8">',
         HTML_GENERATOR_META,
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        f"<title>{_esc(L['title'])} — {_esc(name_text)}</title><style>{DIFF_CSS}</style></head><body><main>",
-        f"<h1>{_esc(L['title'])} — {_esc(name_text)}</h1><p class=\"sub\">{_esc(L['subtitle'])}</p><div class=\"stats\">{stats_html}</div>",
+        f"<title>{_esc(L['title'])}: {_esc(name_text)}</title><style>{DIFF_CSS}</style></head><body><main>",
+        f"<h1>{_esc(L['title'])}: {_esc(name_text)}</h1><p class=\"sub\">{_esc(L['subtitle'])}</p><div class=\"stats\">{stats_html}</div>",
         f'<div class="legend"><b>{_esc(L["legend_intro"])}</b> <del>{_esc(L["legend_del"])}</del> · <ins>{_esc(L["legend_ins"])}</ins></div>',
     ]
     for sec_name, sec_entries in sections.items():
         out.append(f"<section><h2>{_esc(sec_name)}</h2>")
-        for e in sec_entries:
-            ctype, before_str, after_str = str(e["type"]), str(e["before"]), str(e["after"])
-            if ctype == "changed":
+        for e, disp_type in sec_entries:
+            before_str, after_str = str(e["before"]), str(e["after"])
+            if disp_type == "changed":
                 b_html, a_html = _word_diff_html(before_str, after_str)
-            elif ctype == "added":
+            elif disp_type == "added":
                 b_html = f'<span class="empty">{_esc(L["empty_before"])}</span>'
                 a_w, a_s = _tokenize_words(after_str)
                 a_html = _join_span(a_w, a_s, 0, len(a_w), "ins")
             else:
-                k_w, k_s = _tokenize_words(after_str)
-                b_html = a_html = _join_span(k_w, k_s, 0, len(k_w), None)
+                b_html, a_html = _plain_html(before_str), _plain_html(after_str)
             out.append(
-                f'<article class="entry"><div class="ehdr"><span class="badge">{_esc(L[ctype])}</span></div>'
+                f'<article class="entry"><div class="ehdr"><span class="badge">{_esc(L[disp_type])}</span></div>'
                 f'<div class="pair"><div class="pane"><span class="plbl">{_esc(L["before"])}</span><div>{b_html}</div></div>'
                 f'<div class="pane"><span class="plbl">{_esc(L["after"])}</span><div>{a_html}</div></div></div>'
             )
             if _is_nonempty_str(e.get("reason")):
                 out.append(f'<p class="meta"><b>{_esc(L["reason"])}:</b> {_esc(e["reason"])}</p>')
-            user_quotes: list[str] = []
+            user_quotes: list[tuple[str, str]] = []
             file_quotes: list[tuple[str, str]] = []
             for fid in e.get("fact_ids") or []:  # type: ignore[union-attr]
                 f = facts_map.get(str(fid))
                 if not f or not _is_nonempty_str(f.get("quote")):
                     continue
                 q = str(f["quote"])
-                if f.get("source") == "user" and q not in user_quotes:
-                    user_quotes.append(q)
+                if f.get("source") == "user":
+                    cands = gaps_by_fact.get(str(fid), [])
+                    mgap = next(
+                        (g for g in cands if str(g.get("answer") or "").strip() == q.strip()),
+                        next((g for g in cands if g.get("status") in ("answered", "declined")), cands[0] if cands else None),
+                    )
+                    ctx = str(mgap["question"]).strip() if mgap is not None else str(f.get("text") or e.get("after") or fid).strip()
+                    pair = (ctx, q)
+                    if pair not in user_quotes:
+                        user_quotes.append(pair)
                 elif f.get("source") == "file":
                     pair = (str(f.get("file") or ""), q)
                     if pair not in file_quotes:
                         file_quotes.append(pair)
             if user_quotes:
-                out.append(f'<div class="meta"><b>{_esc(L["user_source"])}:</b>' + "".join(f"<blockquote>“{_esc(q)}”</blockquote>" for q in user_quotes) + "</div>")
+                out.append(
+                    f'<div class="meta"><b>{_esc(L["user_source"])}:</b>'
+                    + "".join(
+                        f'<blockquote><b>{_esc(ctx)}{"" if ctx.endswith(("?", ":")) else ":"}</b> “{_esc(q)}”</blockquote>'
+                        for ctx, q in user_quotes
+                    )
+                    + "</div>"
+                )
             if file_quotes:
                 out.append(
                     f'<div class="meta"><b>{_esc(L["file_source"])}:</b>'
@@ -1968,14 +2142,15 @@ def diff(ws: str | os.PathLike[str]) -> list[str]:
     original_text = (ws_path / "original.md").read_text(encoding="utf-8")
     cv_data = json.loads((ws_path / "cv.json").read_text(encoding="utf-8"))
     facts_map = {str(f["id"]): f for f in json.loads((ws_path / "facts.json").read_text(encoding="utf-8")) if isinstance(f, dict) and "id" in f}
+    gaps_data = [g for g in json.loads((ws_path / "gaps.json").read_text(encoding="utf-8")) if isinstance(g, dict)]
     name_text = str(cv_data["name"]["text"])
     out_html = ws_path / f"{_name_slug(name_text)}_cv_changes.html"
-    entries = _validate_changes(ws_path, original_text, _iter_cv_items(cv_data), facts_map, problems)
+    entries = _validate_changes(ws_path, original_text, _iter_cv_items(cv_data), facts_map, problems, _active_sections(cv_data))
     if entries is None or problems:
         _cleanup_own_outputs(ws_path, "_cv_changes.html")
         return problems
 
-    html_doc = _build_diff_html(name_text, str(cfg["chat_language"]), entries, facts_map)
+    html_doc = _build_diff_html(name_text, str(cfg["chat_language"]), entries, facts_map, gaps_data)
     tmp_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(dir=ws_path, prefix=".tmp_diff_", suffix=".html", delete=False, mode="w", encoding="utf-8") as tf:
