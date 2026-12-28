@@ -29,10 +29,6 @@ npx -y skills add abrahamjaimeo/skills --skill coordinator --agent claude-code
 npx -y skills add abrahamjaimeo/skills --skill cv-polish --agent claude-code
 ```
 
-## Deprecated
-
-[flight-plan](flight-plan/) and [pilot](pilot/) are no longer maintained and do not start on their own. Use roadmap-planner and coordinator instead.
-
 ## License
 
 MIT. See [LICENSE](LICENSE).
