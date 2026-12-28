@@ -16,7 +16,7 @@ jobs:
         os: [ubuntu-24.04]  # Python 3.9 is not available on ubuntu-latest (26.04)
         python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
         include:
-          - os: macos-latest
+          - os: macos-15-intel  # GitHub often has no free arm64 Mac and cancels the job after 15 minutes; this image is supported until August 2027
             python: "3.12"
     steps:
       - uses: actions/checkout@v4
