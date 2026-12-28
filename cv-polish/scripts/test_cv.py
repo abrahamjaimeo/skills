@@ -2833,13 +2833,221 @@ class FileSourceAndFrenchCvTests(unittest.TestCase):
                 self.assertNotEqual(idx, -1, (token, norm))
                 cursor = idx + len(token)
 
-            # Unmarked approximate number or unaccented 'pres de' must fail check.
+            # Unaccented/uppercase 'pres de' passes; unmarked or distant marker fails.
             cv_data["experience"][0]["bullets"] = [
-                {"text": "Piloté pres de 12 ingénieurs.", "fact_ids": ["F-005"]}
+                {"text": "Piloté PRES DE 12 ingénieurs.", "fact_ids": ["F-005"]}
+            ]
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+
+            cv_data["experience"][0]["bullets"] = [
+                {"text": "Piloté 12 ingénieurs.", "fact_ids": ["F-005"]}
             ]
             _write_json(ws / "cv.json", cv_data)
             probs = cv.check(ws)
             self.assertTrue(any("12" in p and "approximate" in p for p in probs), probs)
+
+    def test_french_personal_data_refusals_and_valid_lookalikes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["cv_language"] = "fr"
+            _write_json(ws / "config.json", cfg)
+
+            # Refused French keys (accents and case insensitive).
+            cv_keys = _make_passing_cv(ws)
+            cv_keys["adresse"] = "12 rue des Lilas"
+            cv_keys["Allée"] = "15 allée des Pins"
+            cv_keys["date_de_naissance"] = "03/05/1980"
+            cv_keys["Née_le"] = "3 mai 1980"
+            cv_keys["situation_familiale"] = "Mariée"
+            cv_keys["ÉTAT_CIVIL"] = "Célibataire"
+            cv_keys["numéro_de_sécurité_sociale"] = "2 80 05"
+            cv_keys["NIR"] = "2 80 05"
+            cv_keys["Carte_nationale_d_identité"] = "123456"
+            cv_keys["cni"] = "123456"
+            _write_json(ws / "cv.json", cv_keys)
+            key_probs = cv.check(ws)
+            for key_name, category in (
+                ("adresse", "street address"),
+                ("Allée", "street address"),
+                ("date_de_naissance", "date of birth"),
+                ("Née_le", "date of birth"),
+                ("situation_familiale", "marital status"),
+                ("ÉTAT_CIVIL", "marital status"),
+                ("numéro_de_sécurité_sociale", "national id"),
+                ("NIR", "national id"),
+                ("Carte_nationale_d_identité", "national id"),
+                ("cni", "national id"),
+            ):
+                self.assertTrue(
+                    any(key_name in p and category in p.lower() for p in key_probs),
+                    (key_name, category, key_probs),
+                )
+
+            refused_items = [
+                ("bullet", "12 rue des Lilas, 75011 Paris", "street address"),
+                ("contact", "12 RUE DES LILAS, 75011 PARIS", "street address"),
+                ("location", "8 avenue Victor Hugo, Lyon", "street address"),
+                ("bullet", "4 bis impasse des Roses", "street address"),
+                ("bullet", "5 boulevard des Érables, Lille", "street address"),
+                ("bullet", "3 place de la Gare, Nantes", "street address"),
+                ("bullet", "7 chemin du Moulin, Toulouse", "street address"),
+                ("bullet", "15 allée des Pins, 69003 Lyon", "street address"),
+                ("bullet", "15 allee des Pins", "street address"),
+                ("bullet", "15 allee des pins, 69003 lyon", "street address"),
+                ("bullet", "10 quai des Brumes, Rouen", "street address"),
+                ("bullet", "20 cours Lafayette, 69003 Lyon", "street address"),
+                ("bullet", "Date de naissance : 3 mai 1980", "date of birth"),
+                ("summary", "DATE DE NAISSANCE : 3 MAI 1980", "date of birth"),
+                ("bullet", "Née le 3 mai 1980", "date of birth"),
+                ("bullet", "Nee le 1er aout 1980", "date of birth"),
+                ("bullet", "Né en 1980", "date of birth"),
+                ("bullet", "Ne en 1980", "date of birth"),
+                ("bullet", "Entreprise née en 2015", "date of birth"),
+                ("bullet", "Situation familiale : mariée", "marital status"),
+                ("bullet", "État civil : célibataire", "marital status"),
+                ("bullet", "Etat civil : celibataire", "marital status"),
+                ("contact", "Marié", "marital status"),
+                ("contact", "mariée", "marital status"),
+                ("contact", "Célibataire", "marital status"),
+                ("contact", "CELIBATAIRE", "marital status"),
+                ("bullet", "Numéro de sécurité sociale : 2 80 05", "national id"),
+                ("bullet", "Numero de securite sociale : 2 80 05", "national id"),
+                ("bullet", "NIR : 2 80 05 75 116 042", "national id"),
+                ("bullet", "Carte nationale d'identité : 123456789", "national id"),
+                ("bullet", "Carte nationale d'identite n° 123456789", "national id"),
+                ("bullet", "CNI : 123456789", "national id"),
+                ("contact", "Numéro de sécurité sociale", "national id"),
+                ("contact", "Carte nationale d'identité", "national id"),
+                ("contact", "NIR", "national id"),
+                ("contact", "CNI", "national id"),
+            ]
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            for target, text, expected in refused_items:
+                with self.subTest(target=target, text=text):
+                    facts = list(base_facts) + [
+                        {"id": "F-900", "text": text, "source": "user", "status": "confirmed", "quote": text}
+                    ]
+                    _write_json(ws / "facts.json", facts)
+                    cv_data = _make_passing_cv(ws)
+                    if target == "contact":
+                        cv_data["contact"].append({"text": text, "fact_ids": ["F-900"]})
+                    elif target == "location":
+                        cv_data["experience"][0]["location"] = {"text": text, "fact_ids": ["F-900"]}
+                    elif target == "summary":
+                        cv_data["summary"] = {"text": text, "fact_ids": ["F-900"]}
+                    else:
+                        cv_data["experience"][0]["bullets"].append({"text": text, "fact_ids": ["F-900"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    probs = cv.check(ws)
+                    self.assertTrue(any(expected in p.lower() for p in probs), (text, probs))
+
+            valid_bullets = [
+                "Refonte du site La Rue Gourmande",
+                "Mise en place de 3 équipes",
+                "Animé 3 cours de management",
+                "12 cours d'anglais donnés",
+                "1re place au concours national",
+                "2 places de marché lancées",
+                "Lancement de 1 place de marché",
+                "Gestion de 4 quais de chargement",
+                "Entrepôt de 6 allées",
+                "Mis en place 3 chemins critiques",
+                "Projet en cours, 12 personnes",
+                "Processus né en 2 semaines",
+                "Lancement sur 3 marchés",
+                "Modernisation du portail de la Sécurité sociale",
+                "Took 3 place finishes",
+                "Delivered migration in Omaha, NE 2021",
+            ]
+            facts = list(base_facts) + [
+                {"id": f"F-{910 + i}", "text": b, "source": "user", "status": "confirmed", "quote": b}
+                for i, b in enumerate(valid_bullets)
+            ] + [
+                {
+                    "id": "F-950",
+                    "text": "Email marie.moreau@example.com",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "marie.moreau@example.com",
+                }
+            ]
+            _write_json(ws / "facts.json", facts)
+            cv_ok = _make_passing_cv(ws)
+            cv_ok["contact"].append({"text": "marie.moreau@example.com", "fact_ids": ["F-950"]})
+            cv_ok["experience"][0]["bullets"].extend(
+                {"text": b, "fact_ids": [f"F-{910 + i}"]} for i, b in enumerate(valid_bullets)
+            )
+            _write_json(ws / "cv.json", cv_ok)
+            self.assertEqual(cv.check(ws), [])
+
+    def test_space_grouped_numbers_k_euro_and_milliards_across_languages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+
+            passing_pairs = [
+                ("Budget de 1 200 000 euros", "Budget de 1,2 million d'euros", False),
+                ("Budget de 1\u00a0200\u00a0000 €", "Budget de 1,2 M€", False),
+                ("Budget de 1\u202f200\u202f000 €", "Budget de 1.2M€", False),
+                ("Budget 1 200 000 EUR", "Budget 1,200,000 EUR", False),
+                ("Presupuesto de 1 200 000 EUR", "Presupuesto de 1.200.000 EUR", False),
+                ("Économie de 600 000 euros", "Économie de 600 k€", False),
+                ("Économie de 600\u202f000 €", "Économie de 600 K€", False),
+                ("Volume de 2 milliards d'euros", "Volume de 2 Md€", False),
+                ("Volume de 2,5 milliards d'euros", "Volume de 2,5 Mds€", False),
+                ("Volume de 2 500 000 000 €", "Volume de 2.5 mds€", False),
+                ("En 2019 100 personnes recrutées", "En 2019, 100 personnes recrutées", False),
+                ("environ 1 200 000 euros", "Budget d'environ 1,2 M€", True),
+                ("environ 600 000 euros", "Économie de pres de 600 k€", True),
+            ]
+            for fact_txt, item_txt, is_approx in passing_pairs:
+                with self.subTest(fact=fact_txt, item=item_txt):
+                    entry: dict[str, object] = {
+                        "id": "F-960",
+                        "text": fact_txt,
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": fact_txt,
+                    }
+                    if is_approx:
+                        entry["approximate"] = True
+                    _write_json(ws / "facts.json", list(base_facts) + [entry])
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-960"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(cv.check(ws), [])
+
+            failing_pairs = [
+                ("Budget de 9 millions d'euros", "Budget de 12 M€", False, "12 M"),
+                ("Budget 1 200 000 EUR", "Budget 200 000 EUR", False, "200 000"),
+                ("En 2019 100 personnes", "Recruté 19 100 personnes en 2019", False, "19 100"),
+                ("Volume de 2 Md€", "Volume de 2 M€", False, "2 M"),
+                ("environ 1 200 000 euros", "Budget de 1,2 M€", True, "approximate"),
+                ("environ 40 personnes et 3 équipes", "Environ 3 équipes de 40 personnes", True, "approximate"),
+            ]
+            for fact_txt, item_txt, is_approx, token in failing_pairs:
+                with self.subTest(fact=fact_txt, item=item_txt):
+                    entry = {
+                        "id": "F-961",
+                        "text": fact_txt,
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": fact_txt,
+                    }
+                    if is_approx:
+                        entry["approximate"] = True
+                    _write_json(ws / "facts.json", list(base_facts) + [entry])
+                    cv_data = _make_passing_cv(ws)
+                    cv_data["experience"][0]["bullets"].append({"text": item_txt, "fact_ids": ["F-961"]})
+                    _write_json(ws / "cv.json", cv_data)
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        probs = cv.check(ws)
+                    self.assertTrue(any(token in p for p in probs), (fact_txt, item_txt, probs))
 
 
 if __name__ == "__main__":

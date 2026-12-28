@@ -87,7 +87,7 @@ An **item** is `{"text": "...", "fact_ids": ["F-001"]}`.
 - `publications` follows the same rules as `certifications`, rendered after it (`Publications` / `Publicaciones` / `Publications`).
 - `skills`: one item per skill prints joined on wrapped lines. To group them, write up to 3 items as `Label: skill, skill`, each citing the facts of all its skills; each prints on its own line. Do not mix both forms. `languages` always print on one line.
 - Every item cites at least one fact, and every cited fact is `confirmed`.
-- Every number in an item appears in a fact it cites. `1,200,000`, `1.200.000`, `$1.2M` and `1.2 million` are the same number; so are `30%` and `30 %`.
+- Every number in an item appears in a fact it cites. `1,200,000`, `1.200.000`, `1 200 000` (regular, no-break or narrow no-break spaces), `$1.2M`, `1.2M€`, `1,2 million` and `1.2 million` are the same number; so are `600 000` and `600 k€`, `2 milliards`, `2 Md€`, `2 Mds€` and `$2B`, and `30%` and `30 %`.
 - When a cited fact has `"approximate": true`, an item stating its number must carry an approximation marker (`about`, `around`, `approximately`, `~`, `aprox.`, `cerca de`, `alrededor de`, `environ`, `près de`, `autour de`).
 - `name`, `title` and `employer` appear word for word in a cited fact (letter case aside). A translated or standardised title is a claim: the user confirms it, and it becomes a fact.
 - Refused: any photo or image, a street address, any year in `education`, and date of birth, marital status or national ID — whether as a key or as a label inside an item.
