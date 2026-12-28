@@ -987,5 +987,532 @@ class PersonalDataRefusalTests(unittest.TestCase):
             self.assertEqual(cv.check(ws), [])
 
 
+def _make_passing_changes(ws: Path) -> list[dict[str, object]]:
+    entries: list[dict[str, object]] = [
+        {
+            "type": "changed",
+            "section": "Header",
+            "before": "Elena Morales",
+            "after": "ELENA MORALES",
+            "reason": "Uppercase display name in header",
+            "fact_ids": ["F-001"],
+        },
+        {
+            "type": "changed",
+            "section": "Contact",
+            "before": "Tel: +34 612-34-56-78 | elena.morales@example.com | Madrid, Spain",
+            "after": "+34 (612) 345.678\nelena.morales@example.com\nMadrid, Spain",
+            "reason": "Clean structured contact items without Tel label",
+            "fact_ids": ["F-002"],
+        },
+        {
+            "type": "added",
+            "section": "Header",
+            "before": "",
+            "after": "Senior Platform Engineer\nPlatform engineer managing $1.2M cloud infrastructure across 12 engineers.",
+            "reason": "Added target headline and scoped summary from interview",
+            "fact_ids": ["F-004", "F-005"],
+        },
+        {
+            "type": "added",
+            "section": "Key Impact",
+            "before": "",
+            "after": "Reduced deploy latency by 30 % on $1.2 million platform spend",
+            "reason": "Surfaced top quantified result",
+            "fact_ids": ["F-005"],
+        },
+        {
+            "type": "changed",
+            "section": "Experience",
+            "before": "Senior Platform Engineer — Northwind Labs (2021 - 2025)",
+            "after": "senior platform engineer\nNorthwind Labs\nMadrid, Spain\n2021 – 2025",
+            "reason": "Structured role header fields",
+            "fact_ids": ["F-002", "F-004"],
+        },
+        {
+            "type": "changed",
+            "section": "Experience",
+            "before": "Managed cloud billing of $1,200,000 and cut deploy latency by\n   30 % across services.",
+            "after": "Oversaw 1.200.000 USD cloud budget for 12 engineers and cut latency 30%.",
+            "reason": "Added confirmed team size of 12 engineers",
+            "fact_ids": ["F-005"],
+        },
+        {
+            "type": "changed",
+            "section": "Skills",
+            "before": "Skills: Python, Kubernetes, Terraform",
+            "after": "Python, Kubernetes, Terraform",
+            "reason": "Removed redundant inline label under section heading",
+            "fact_ids": ["F-006"],
+        },
+        {
+            "type": "kept",
+            "section": "Education",
+            "before": "B.S. Computer Science, Universidad Autónoma de Madrid",
+            "after": "B.S. Computer Science, Universidad Autónoma de Madrid",
+        },
+    ]
+    _write_json(ws / "changes.json", entries)
+    return entries
+
+
+class RenderTests(unittest.TestCase):
+    def test_one_page_success_all_sections_in_reading_order(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-020",
+                        "text": "Earlier: Systems Administrator at IberCloud (2016 – 2021)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "antes Systems Administrator en IberCloud 2016 a 2021",
+                    },
+                    {
+                        "id": "F-021",
+                        "text": "Certified Kubernetes Administrator (CKA)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "tengo Certified Kubernetes Administrator (CKA)",
+                    },
+                    {
+                        "id": "F-022",
+                        "text": "Spanish (Native) and English (Fluent)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "español nativo e inglés fluido",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+            cv_data = _make_passing_cv(ws)
+            cv_data["earlier_career"] = {
+                "text": "Systems Administrator — IberCloud (2016 – 2021)",
+                "fact_ids": ["F-020"],
+            }
+            cv_data["certifications"] = [
+                {"text": "Certified Kubernetes Administrator (CKA)", "fact_ids": ["F-021"]}
+            ]
+            cv_data["languages"] = [
+                {"text": "Spanish (Native)", "fact_ids": ["F-022"]},
+                {"text": "English (Fluent)", "fact_ids": ["F-022"]},
+            ]
+            _write_json(ws / "cv.json", cv_data)
+
+            proc = subprocess.run(
+                [sys.executable, str(Path(cv.__file__).resolve()), "render", str(ws)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            out_pdf = ws / "elena_morales_cv.pdf"
+            self.assertTrue(out_pdf.is_file())
+
+            reader = pypdf.PdfReader(str(out_pdf))
+            self.assertEqual(len(reader.pages), 1)
+            self.assertEqual(len(reader.pages[0].images), 0)
+            norm = " ".join((reader.pages[0].extract_text() or "").split())
+
+            ordered_expected = [
+                "ELENA MORALES",
+                "+34 (612) 345.678",
+                "elena.morales@example.com",
+                "Madrid, Spain",
+                "Senior Platform Engineer",
+                "SUMMARY",
+                "Platform engineer managing $1.2M cloud infrastructure across 12 engineers.",
+                "KEY IMPACT",
+                "Reduced deploy latency by 30 % on $1.2 million platform spend",
+                "EXPERIENCE",
+                "senior platform engineer",
+                "Northwind Labs",
+                "Madrid, Spain",
+                "2021 – 2025",
+                "Oversaw 1.200.000 USD cloud budget for 12 engineers and cut latency 30%.",
+                "EARLIER CAREER",
+                "Systems Administrator — IberCloud (2016 – 2021)",
+                "SKILLS",
+                "Python, Kubernetes, Terraform",
+                "EDUCATION",
+                "B.S. Computer Science, Universidad Autónoma de Madrid",
+                "CERTIFICATIONS",
+                "Certified Kubernetes Administrator (CKA)",
+                "LANGUAGES",
+                "Spanish (Native)",
+                "English (Fluent)",
+            ]
+            cursor = 0
+            for token in ordered_expected:
+                idx = norm.find(token, cursor)
+                self.assertNotEqual(idx, -1, f"missing '{token}' after offset {cursor} in: {norm}")
+                cursor = idx + len(token)
+
+    def test_overflow_fails_names_lines_to_cut_and_removes_older_pdf(self) -> None:
+        import re as _re
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cv_data = _make_passing_cv(ws)
+            stale_pdf = ws / "elena_morales_cv.pdf"
+            stale_pdf.write_bytes(b"%PDF-1.4 stale\n")
+
+            cv_data["experience"][0]["bullets"] = [
+                {
+                    "text": (
+                        "Oversaw 1.200.000 USD cloud budget for 12 engineers and cut latency 30% "
+                        "across distributed production clusters and regional availability zones."
+                    ),
+                    "fact_ids": ["F-005"],
+                }
+                for _ in range(38)
+            ]
+            _write_json(ws / "cv.json", cv_data)
+
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = cv.main(["render", str(ws)])
+            self.assertEqual(rc, 1)
+            stderr = err.getvalue()
+            self.assertNotIn("Traceback", stderr)
+            self.assertRegex(stderr, _re.compile(r"cut at least \d+ lines?", _re.IGNORECASE))
+            self.assertFalse(stale_pdf.exists())
+            self.assertEqual(list(ws.glob("*.pdf")), [])
+
+    def test_accents_spanish_headings_and_ttf_fallback(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["cv_language"] = "es"
+            cfg["paper"] = "Letter"
+            _write_json(ws / "config.json", cfg)
+
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts[0]["text"] = "Nombre completo: Íñigo Núñez-Ávila"
+            facts[0]["source"] = "user"
+            facts[0]["quote"] = "Íñigo Núñez-Ávila"
+            facts.append(
+                {
+                    "id": "F-025",
+                    "text": "Colaboró con Łukasz Čapek en Zürich ahorrando €1.200.000",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "con Łukasz Čapek en Zürich ahorramos €1.200.000",
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+
+            cv_data = _make_passing_cv(ws)
+            cv_data["name"] = {"text": "Íñigo Núñez-Ávila", "fact_ids": ["F-001"]}
+            cv_data["experience"][0]["bullets"].append(
+                {
+                    "text": "Colaboró con Łukasz Čapek en Zürich ahorrando €1.200.000.",
+                    "fact_ids": ["F-025"],
+                }
+            )
+            _write_json(ws / "cv.json", cv_data)
+
+            self.assertEqual(cv.render(ws), [])
+            out_pdf = ws / "inigo_nunez_avila_cv.pdf"
+            self.assertTrue(out_pdf.is_file())
+            reader = pypdf.PdfReader(str(out_pdf))
+            self.assertEqual(len(reader.pages), 1)
+            extracted = " ".join((reader.pages[0].extract_text() or "").split())
+            for expected in ("Íñigo Núñez-Ávila", "RESUMEN", "EXPERIENCIA", "EDUCACIÓN", "Łukasz Čapek", "Zürich", "€1.200.000"):
+                self.assertIn(expected, extracted)
+
+    def test_unencodable_characters_fail_naming_characters_and_leave_no_pdf(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-026",
+                    "text": "Launched rocket \U0001F680 platform",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "plataforma \U0001F680",
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+            cv_data = _make_passing_cv(ws)
+            cv_data["summary"] = {"text": "Launched rocket \U0001F680 platform", "fact_ids": ["F-026"]}
+            _write_json(ws / "cv.json", cv_data)
+
+            stale_pdf = ws / "elena_morales_cv.pdf"
+            stale_pdf.write_bytes(b"%PDF-1.4 old\n")
+
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = cv.main(["render", str(ws)])
+            self.assertEqual(rc, 1)
+            self.assertIn("U+1F680", err.getvalue())
+            self.assertIn("\U0001F680", err.getvalue())
+            self.assertFalse(stale_pdf.exists())
+
+    def test_reportlab_markup_characters_escaped_cleanly(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            tricky = "Hardened <script>evil()</script> & <b>XML</b> 'quotes' \"tags\""
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-027",
+                    "text": tricky,
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": tricky,
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+            cv_data = _make_passing_cv(ws)
+            cv_data["summary"] = {"text": tricky, "fact_ids": ["F-027"]}
+            _write_json(ws / "cv.json", cv_data)
+
+            self.assertEqual(cv.render(ws), [])
+            reader = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf"))
+            extracted = " ".join((reader.pages[0].extract_text() or "").split())
+            self.assertIn(tricky, extracted)
+
+    def test_render_refuses_when_check_fails_or_cv_json_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            # Gate passes, but cv.json is missing -> render must refuse.
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = cv.main(["render", str(ws)])
+            self.assertEqual(rc, 1)
+            self.assertIn("cv.json", err.getvalue())
+
+            # Now write cv.json + an older PDF, then break check (empty readback_quote).
+            _make_passing_cv(ws)
+            stale_pdf = ws / "elena_morales_cv.pdf"
+            stale_pdf.write_bytes(b"%PDF-1.4 old\n")
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["readback_quote"] = ""
+            _write_json(ws / "config.json", cfg)
+
+            err2 = io.StringIO()
+            with contextlib.redirect_stderr(err2):
+                rc2 = cv.main(["render", str(ws)])
+            self.assertEqual(rc2, 1)
+            self.assertIn("readback_quote", err2.getvalue())
+            self.assertFalse(stale_pdf.exists())
+
+
+class DiffTests(unittest.TestCase):
+    def test_diff_success_self_contained_labels_quotes_and_removed_section(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            orig = (ws / "original.md").read_text(encoding="utf-8")
+            (ws / "original.md").write_text(orig + "References available upon request\n", encoding="utf-8")
+            _make_passing_cv(ws)
+            changes = _make_passing_changes(ws)
+            changes.append(
+                {
+                    "type": "removed",
+                    "section": "Footer",
+                    "before": "References available upon request",
+                    "after": "",
+                    "reason": "Boilerplate line wastes space on a senior CV",
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+
+            rc = cv.main(["diff", str(ws)])
+            self.assertEqual(rc, 0)
+            out_html = ws / "elena_morales_cv_changes.html"
+            self.assertTrue(out_html.is_file())
+            doc_es = out_html.read_text(encoding="utf-8")
+
+            self.assertIn("Cambios del CV", doc_es)
+            self.assertIn("Información nueva de tus respuestas", doc_es)
+            self.assertIn("gestioné 1.200.000 dólares y bajamos latencia un 30 % para 12 ingenieros", doc_es)
+            self.assertIn("Eliminado del CV original", doc_es)
+            self.assertIn("<del>", doc_es)
+            self.assertIn("<ins>", doc_es)
+            self.assertIn("width=device-width, initial-scale=1", doc_es)
+            self.assertIn("prefers-color-scheme:dark", doc_es)
+            self.assertNotIn("<script", doc_es.lower())
+            self.assertNotIn("http://", doc_es.lower())
+            self.assertNotIn("https://", doc_es.lower())
+            self.assertNotIn("<link", doc_es.lower())
+
+            # Switch chat_language to English and verify English labels.
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+            self.assertEqual(cv.main(["diff", str(ws)]), 0)
+            doc_en = out_html.read_text(encoding="utf-8")
+            self.assertIn("CV Changes", doc_en)
+            self.assertIn("New information from your answers", doc_en)
+            self.assertIn("Removed from Original CV", doc_en)
+
+    def test_diff_escapes_script_tags_from_every_input_field(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["readback_quote"] = "Confirmed <script>cfg()</script>"
+            _write_json(ws / "config.json", cfg)
+
+            orig = (ws / "original.md").read_text(encoding="utf-8")
+            (ws / "original.md").write_text(
+                orig.replace("Elena Morales", "Elena Morales <script>name()</script>")
+                + "Legacy <script>removed()</script>\n",
+                encoding="utf-8",
+            )
+
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts[0]["text"] = "Full name is Elena Morales <script>name()</script>"
+            facts[0]["quote"] = "Elena Morales <script>name()</script>"
+            facts.append(
+                {
+                    "id": "F-<script>fid()</script>",
+                    "text": "Built <script>after()</script> tooling",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "construí <script>quote()</script>",
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+
+            cv_data = _make_passing_cv(ws)
+            cv_data["name"] = {"text": "Elena Morales <script>name()</script>", "fact_ids": ["F-001"]}
+            cv_data["experience"][0]["bullets"].append(
+                {"text": "Built <script>after()</script> tooling", "fact_ids": ["F-<script>fid()</script>"]}
+            )
+            _write_json(ws / "cv.json", cv_data)
+
+            changes = _make_passing_changes(ws)
+            changes[0] = {
+                "type": "changed",
+                "section": "Header <script>sec()</script>",
+                "before": "Elena Morales <script>name()</script>",
+                "after": "Elena Morales <script>name()</script>",
+                "reason": "Reason <script>reason()</script>",
+                "fact_ids": ["F-001"],
+            }
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "Experience <script>expsec()</script>",
+                    "before": "",
+                    "after": "Built <script>after()</script> tooling",
+                    "reason": "Added <script>addreason()</script>",
+                    "fact_ids": ["F-<script>fid()</script>"],
+                }
+            )
+            changes.append(
+                {
+                    "type": "removed",
+                    "section": "Old <script>remsec()</script>",
+                    "before": "Legacy <script>removed()</script>",
+                    "after": "",
+                    "reason": "Cut <script>remreason()</script>",
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+
+            self.assertEqual(cv.diff(ws), [])
+            html_files = list(ws.glob("*_cv_changes.html"))
+            self.assertEqual(len(html_files), 1)
+            doc = html_files[0].read_text(encoding="utf-8")
+            self.assertNotIn("<script", doc.lower())
+            for marker in ("name()", "sec()", "reason()", "after()", "quote()", "removed()", "remreason()"):
+                self.assertIn(f"&lt;script&gt;{marker}&lt;/script&gt;", doc)
+
+    def test_uncovered_original_line_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            orig = (ws / "original.md").read_text(encoding="utf-8")
+            (ws / "original.md").write_text(orig + "Uncovered legacy bullet line\n", encoding="utf-8")
+            _make_passing_cv(ws)
+            _make_passing_changes(ws)
+
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = cv.main(["diff", str(ws)])
+            self.assertEqual(rc, 1)
+            self.assertIn("Uncovered legacy bullet line", err.getvalue())
+            self.assertEqual(list(ws.glob("*_cv_changes.html")), [])
+
+    def test_uncovered_cv_item_and_unknown_lines_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            changes = _make_passing_changes(ws)
+            # Drop the Skills entry so cv.json skills[0] is uncovered, while keeping original line covered as removed.
+            changes[6] = {
+                "type": "removed",
+                "section": "Skills",
+                "before": "Skills: Python, Kubernetes, Terraform",
+                "after": "",
+                "reason": "Testing uncovered CV item",
+            }
+            _write_json(ws / "changes.json", changes)
+
+            problems = cv.diff(ws)
+            self.assertTrue(any("Python, Kubernetes, Terraform" in p and "cv.json" in p for p in problems), problems)
+
+            # Fabricated line in neither file is also refused.
+            changes = _make_passing_changes(ws)
+            changes.append(
+                {
+                    "type": "removed",
+                    "section": "Fake",
+                    "before": "Line that never existed in original.md",
+                    "after": "",
+                    "reason": "Bogus",
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+            problems2 = cv.diff(ws)
+            self.assertTrue(any("Line that never existed" in p for p in problems2), problems2)
+
+    def test_diff_refuses_when_check_fails_or_cv_json_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_changes(ws)
+            # cv.json missing
+            self.assertEqual(cv.main(["diff", str(ws)]), 1)
+
+            # cv.json present, stale HTML present, check fails
+            _make_passing_cv(ws)
+            stale_html = ws / "elena_morales_cv_changes.html"
+            stale_html.write_text("<html>stale</html>", encoding="utf-8")
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["readback_quote"] = "  "
+            _write_json(ws / "config.json", cfg)
+
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = cv.main(["diff", str(ws)])
+            self.assertEqual(rc, 1)
+            self.assertIn("readback_quote", err.getvalue())
+            self.assertFalse(stale_html.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
