@@ -1524,6 +1524,10 @@ def _is_own_html(path: Path) -> bool:
         return False
 
 
+def _is_marked_output(path: Path, checker: object) -> bool:
+    return not path.is_symlink() and path.is_file() and bool(checker(path))  # type: ignore[operator]
+
+
 def _cleanup_own_outputs(ws_path: Path, suffix: str) -> None:
     if not ws_path.is_dir():
         return
@@ -1533,7 +1537,7 @@ def _cleanup_own_outputs(ws_path: Path, suffix: str) -> None:
     except OSError:
         return
     for entry in entries:
-        if not entry.is_symlink() and entry.is_file() and entry.name.lower().endswith(suffix) and checker(entry):
+        if entry.name.lower().endswith(suffix) and _is_marked_output(entry, checker):
             _unlink_quiet(entry)
 
 
@@ -1821,6 +1825,9 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
     cfg = json.loads((ws_path / "config.json").read_text(encoding="utf-8"))
     cv_data = json.loads((ws_path / "cv.json").read_text(encoding="utf-8"))
     out_pdf = ws_path / f"{_name_slug(str(cv_data['name']['text']))}_cv.pdf"
+    if os.path.lexists(out_pdf) and not _is_marked_output(out_pdf, _is_own_pdf):
+        _add(problems, out_pdf.name, f"'{out_pdf.name}' exists without the cv-polish marker; move or rename it before running render")
+        return problems
     headings = SECTION_HEADINGS[str(cfg["cv_language"])]
     paper_size = pagesizes.A4 if cfg["paper"] == "A4" else pagesizes.LETTER
     expected_items = _iter_cv_items(cv_data)
@@ -2264,6 +2271,9 @@ def diff(ws: str | os.PathLike[str]) -> list[str]:
     entries = _validate_changes(ws_path, original_text, _iter_cv_items(cv_data), facts_map, problems, _active_sections(cv_data))
     if entries is None or problems:
         _cleanup_own_outputs(ws_path, "_cv_changes.html")
+        return problems
+    if os.path.lexists(out_html) and not _is_marked_output(out_html, _is_own_html):
+        _add(problems, out_html.name, f"'{out_html.name}' exists without the cv-polish marker; move or rename it before running diff")
         return problems
 
     html_doc = _build_diff_html(name_text, str(cfg["chat_language"]), entries, facts_map, gaps_data)

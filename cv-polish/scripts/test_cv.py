@@ -3900,5 +3900,50 @@ class ModuleReviewFindingsTests(unittest.TestCase):
                 self.assertEqual(chk(ok_txt), [], ok_txt)
 
 
+class SecondReviewFindingsTests(unittest.TestCase):
+    def test_render_and_diff_refuse_to_overwrite_unmarked_existing_outputs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            _make_passing_changes(ws)
+
+            out_pdf = ws / "elena_morales_cv.pdf"
+            out_html = ws / "elena_morales_cv_changes.html"
+            user_pdf = b"%PDF-1.4 my own original"
+            user_html = "<!DOCTYPE html><html><head><title>Notes</title></head><body>My own file</body></html>\n"
+            out_pdf.write_bytes(user_pdf)
+            out_html.write_text(user_html, encoding="utf-8")
+            before_files = sorted(p.name for p in ws.iterdir())
+
+            err_r = io.StringIO()
+            with contextlib.redirect_stderr(err_r):
+                rc_r = cv.main(["render", str(ws)])
+            self.assertEqual(rc_r, 1)
+            self.assertIn("elena_morales_cv.pdf", err_r.getvalue())
+            self.assertIn("move or rename", err_r.getvalue().lower())
+            self.assertEqual(out_pdf.read_bytes(), user_pdf)
+            self.assertEqual(sorted(p.name for p in ws.iterdir()), before_files)
+
+            err_d = io.StringIO()
+            with contextlib.redirect_stderr(err_d):
+                rc_d = cv.main(["diff", str(ws)])
+            self.assertEqual(rc_d, 1)
+            self.assertIn("elena_morales_cv_changes.html", err_d.getvalue())
+            self.assertIn("move or rename", err_d.getvalue().lower())
+            self.assertEqual(out_html.read_text(encoding="utf-8"), user_html)
+            self.assertEqual(sorted(p.name for p in ws.iterdir()), before_files)
+
+            # Once moved aside, render and diff write marked outputs and can overwrite their own files.
+            out_pdf.rename(ws / "user_original.pdf")
+            out_html.rename(ws / "user_original.html")
+            self.assertEqual(cv.render(ws), [])
+            self.assertEqual(cv.diff(ws), [])
+            self.assertEqual(cv.render(ws), [])
+            self.assertEqual(cv.diff(ws), [])
+            self.assertEqual((ws / "user_original.pdf").read_bytes(), user_pdf)
+            self.assertEqual((ws / "user_original.html").read_text(encoding="utf-8"), user_html)
+
+
 if __name__ == "__main__":
     unittest.main()
