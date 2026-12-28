@@ -1567,6 +1567,16 @@ class RenderTests(unittest.TestCase):
                 self.assertEqual(cv._bold_sibling(Path(tmp) / "Tahoma.ttf", needed), Path(tmp) / "Tahomabd.ttf")
                 self.assertIsNone(cv._bold_sibling(Path(tmp) / "Arial.ttf", needed))
 
+    def test_diff_does_not_repeat_an_answer_that_is_the_fact_text(self) -> None:
+        entry = {"type": "added", "section": "Skills", "before": "", "after": "SQL", "reason": "r", "fact_ids": ["F-1", "F-2"]}
+        facts = {
+            "F-1": {"id": "F-1", "text": "Uses SQL", "source": "user", "quote": "Uses SQL"},
+            "F-2": {"id": "F-2", "text": "Uses SQL weekly", "source": "user", "quote": "ok"},
+        }
+        page = cv._build_diff_html("Elena Morales", "en", [entry], facts)
+        self.assertIn("<blockquote>“Uses SQL”</blockquote>", page)
+        self.assertIn("<b>Uses SQL weekly:</b> “ok”", page)
+
     def test_french_patterns_leave_english_phrases_alone(self) -> None:
         for fact, item in (
             ("Managed 40 medical doctors", "Managed 40 MDs"),
@@ -1971,6 +1981,499 @@ class DiffTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("readback_quote", err.getvalue())
             self.assertFalse(stale_html.exists())
+
+    def test_diff_format_only_vs_real_changes_and_no_em_dashes_in_page_labels(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _write_json(
+                ws / "config.json",
+                {"paper": "A4", "cv_language": "en", "chat_language": "es", "readback_quote": "Todo confirmado."},
+            )
+            (ws / "original.md").write_text(
+                "Mateo Ríos\n"
+                "mateo.rios@example.com | Bilbao, Spain\n"
+                "Platform Lead / Vela Systems (2021 - 2024)\n"
+                "- Deployed internal mesh across 4 clusters\n"
+                "Maintained platform uptime of 99.9% across\n"
+                "   regional clusters\n"
+                "Automated backups for 8 services\n"
+                "Latency delta -5%\n"
+                "Skills: Python, Go\n"
+                "B.S. Informatics, Universidad de Deusto\n",
+                encoding="utf-8",
+            )
+            _write_json(
+                ws / "facts.json",
+                [
+                    {"id": "F-01", "text": "Name is Mateo Ríos", "source": "cv", "status": "confirmed", "quote": "Mateo Ríos"},
+                    {
+                        "id": "F-02",
+                        "text": "Contact: mateo.rios@example.com, Bilbao, Spain",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "mateo.rios@example.com | Bilbao, Spain",
+                        "topics": ["contact"],
+                    },
+                    {
+                        "id": "F-03",
+                        "text": "Target: Principal Platform Engineer in Europe (English)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Principal Platform Engineer en Europa en inglés",
+                        "topics": ["target_role", "target_market"],
+                    },
+                    {
+                        "id": "F-04",
+                        "text": "Platform Lead at Vela Systems in Bilbao, Spain from 2021 to 2025",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Platform Lead en Vela Systems de 2021 a 2025",
+                        "topics": ["role_identity"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-05",
+                        "text": "Deployed internal mesh across 4 clusters; maintained platform uptime of 99.9% across regional clusters; automated backups for 12 services; latency delta +5%",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "4 clusters, 99,9% uptime, 12 servicios con backup y +5% delta",
+                        "topics": ["role_results"],
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-06",
+                        "text": "Uses Python and Go",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Skills: Python, Go",
+                        "topics": ["current_tools"],
+                    },
+                    {
+                        "id": "F-07",
+                        "text": "B.S. Informatics, Universidad de Deusto",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "B.S. Informatics, Universidad de Deusto",
+                        "topics": ["education"],
+                    },
+                ],
+            )
+            _write_json(
+                ws / "gaps.json",
+                [
+                    {
+                        "id": "G-01",
+                        "topic": "employment_gaps",
+                        "question": "Any employment gaps of 6+ months?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "Ninguno.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-02",
+                        "topic": "contradictions",
+                        "question": "Was Vela Systems end year 2024 or 2025?",
+                        "severity": "blocking",
+                        "status": "answered",
+                        "answer": "Hasta 2025.",
+                        "fact_ids": ["F-04"],
+                    },
+                ],
+            )
+            _write_json(
+                ws / "cv.json",
+                {
+                    "name": {"text": "Mateo Ríos", "fact_ids": ["F-01"]},
+                    "contact": [
+                        {"text": "mateo.rios@example.com", "fact_ids": ["F-02"]},
+                        {"text": "Bilbao, Spain", "fact_ids": ["F-02"]},
+                    ],
+                    "headline": {"text": "Platform Lead", "fact_ids": ["F-04"]},
+                    "summary": {"text": "Owned platform mesh across 4 clusters.", "fact_ids": ["F-05"]},
+                    "experience": [
+                        {
+                            "role": "R-1",
+                            "title": {"text": "Platform Lead", "fact_ids": ["F-04"]},
+                            "employer": {"text": "Vela Systems", "fact_ids": ["F-04"]},
+                            "dates": {"text": "2021 - 2025", "fact_ids": ["F-04"]},
+                            "bullets": [
+                                {"text": "Deployed internal mesh across 4 clusters", "fact_ids": ["F-05"]},
+                                {"text": "Maintained platform uptime of 99.9% across regional clusters", "fact_ids": ["F-05"]},
+                                {"text": "Automated backups for 12 services", "fact_ids": ["F-05"]},
+                                {"text": "Latency delta +5%", "fact_ids": ["F-05"]},
+                            ],
+                        }
+                    ],
+                    "skills": [{"text": "Python, Go", "fact_ids": ["F-06"]}],
+                    "education": [{"text": "B.S. Informatics, Universidad de Deusto", "fact_ids": ["F-07"]}],
+                },
+            )
+            _write_json(
+                ws / "changes.json",
+                [
+                    {"type": "kept", "section": "Header", "before": "Mateo Ríos", "after": "Mateo Ríos"},
+                    {
+                        "type": "changed",
+                        "section": "ContactSep",
+                        "before": "mateo.rios@example.com | Bilbao, Spain",
+                        "after": "mateo.rios@example.com\nBilbao, Spain",
+                        "reason": "Split contact items",
+                        "fact_ids": ["F-02"],
+                    },
+                    {
+                        "type": "added",
+                        "section": "Summary",
+                        "before": "",
+                        "after": "Platform Lead\nOwned platform mesh across 4 clusters.",
+                        "reason": "Added headline and summary",
+                        "fact_ids": ["F-04", "F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "DateChange",
+                        "before": "Platform Lead / Vela Systems (2021 - 2024)",
+                        "after": "Platform Lead\nVela Systems\n2021 - 2025",
+                        "reason": "Updated end year to 2025",
+                        "fact_ids": ["F-04"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "BulletOnly",
+                        "before": "- Deployed internal mesh across 4 clusters",
+                        "after": "Deployed internal mesh across 4 clusters",
+                        "reason": "Removed markdown bullet",
+                        "fact_ids": ["F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "WrapOnly",
+                        "before": "Maintained platform uptime of 99.9% across\n   regional clusters",
+                        "after": "Maintained platform uptime of 99.9% across regional clusters",
+                        "reason": "Unwrapped line break",
+                        "fact_ids": ["F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "NumberChange",
+                        "before": "Automated backups for 8 services",
+                        "after": "Automated backups for 12 services",
+                        "reason": "Corrected service count",
+                        "fact_ids": ["F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "SignChange",
+                        "before": "Latency delta -5%",
+                        "after": "Latency delta +5%",
+                        "reason": "Corrected sign",
+                        "fact_ids": ["F-05"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "HeadingInline",
+                        "before": "Skills: Python, Go",
+                        "after": "Python, Go",
+                        "reason": "Removed inline section label",
+                        "fact_ids": ["F-06"],
+                    },
+                    {
+                        "type": "kept",
+                        "section": "Education",
+                        "before": "B.S. Informatics, Universidad de Deusto",
+                        "after": "B.S. Informatics, Universidad de Deusto",
+                    },
+                ],
+            )
+
+            self.assertEqual(cv.diff(ws), [])
+            doc_es = (ws / "mateo_rios_cv_changes.html").read_text(encoding="utf-8")
+            # Zero em dashes anywhere in the page's own labels (CV content also has none).
+            self.assertNotIn("\u2014", doc_es)
+            # 3 changed (DateChange, NumberChange, SignChange), 4 format only (ContactSep, BulletOnly, WrapOnly, HeadingInline),
+            # 1 added, 0 removed, 2 kept.
+            self.assertIn('<div class="stat"><b>3</b><span>Modificado</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>4</b><span>Solo formato</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>1</b><span>Añadido</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>0</b><span>Eliminado</span></div>', doc_es)
+            self.assertIn('<div class="stat"><b>2</b><span>Sin cambios</span></div>', doc_es)
+
+            for fmt_sec in ("ContactSep", "BulletOnly", "WrapOnly", "HeadingInline"):
+                card = doc_es.split(f"<h2>{fmt_sec}</h2>", 1)[1].split("</section>", 1)[0]
+                self.assertIn('<span class="badge">Solo formato</span>', card)
+                self.assertNotIn("<del>", card)
+                self.assertNotIn("<ins>", card)
+
+            for chg_sec, del_tok, ins_tok in (
+                ("DateChange", "<del>2024</del>", "<ins>2025</ins>"),
+                ("NumberChange", "<del>8</del>", "<ins>12</ins>"),
+                ("SignChange", "<del>-5%</del>", "<ins>+5%</ins>"),
+            ):
+                card = doc_es.split(f"<h2>{chg_sec}</h2>", 1)[1].split("</section>", 1)[0]
+                self.assertIn('<span class="badge">Modificado</span>', card)
+                self.assertIn(del_tok, card)
+                self.assertIn(ins_tok, card)
+
+            # Verify English 'Format only' label and absence of em dashes in English too.
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+            self.assertEqual(cv.diff(ws), [])
+            doc_en = (ws / "mateo_rios_cv_changes.html").read_text(encoding="utf-8")
+            self.assertNotIn("\u2014", doc_en)
+            self.assertIn('<div class="stat"><b>3</b><span>Changed</span></div>', doc_en)
+            self.assertIn('<div class="stat"><b>4</b><span>Format only</span></div>', doc_en)
+
+    def test_diff_word_tokenization_splits_punctuation_and_keeps_special_tokens_whole(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+
+            orig_extra = (
+                "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at elena.morales@example.com, https://example.com/elena/v1,\n"
+                "Rewrote legacy C++ daemon in Rust and tuned C# worker from 40% to 50% (ops@example.com, https://example.com/elena/v1)\n"
+            )
+            (ws / "original.md").write_text(
+                (ws / "original.md").read_text(encoding="utf-8") + orig_extra,
+                encoding="utf-8",
+            )
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-301",
+                        "text": "Built core engines in TypeScript, C++, C#, Node.js cutting 50% at elena.morales@example.com and https://example.com/elena/v1",
+                        "source": "cv",
+                        "status": "confirmed",
+                        "quote": "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at elena.morales@example.com, https://example.com/elena/v1,",
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-302",
+                        "text": "Rewrote legacy C daemon in Go and tuned Node.js worker from 40% to 60% (platform@example.org, https://example.com/elena/v2)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "pasamos de C++ a C y Go, de C# a Node.js, de 40% a 60%, platform@example.org y https://example.com/elena/v2",
+                        "role": "R-1",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+
+            cv_data = _make_passing_cv(ws)
+            after_punct = "Built core engines in TypeScript · C++ · C# · Node.js cutting 50% at elena.morales@example.com and https://example.com/elena/v1"
+            after_whole = "Rewrote legacy C daemon in Go and tuned Node.js worker from 40% to 60% (platform@example.org, https://example.com/elena/v2)"
+            cv_data["experience"][0]["bullets"].extend(
+                [
+                    {"text": after_punct, "fact_ids": ["F-301"]},
+                    {"text": after_whole, "fact_ids": ["F-302"]},
+                ]
+            )
+            _write_json(ws / "cv.json", cv_data)
+
+            changes = _make_passing_changes(ws)
+            changes.extend(
+                [
+                    {
+                        "type": "changed",
+                        "section": "PunctSplit",
+                        "before": "Built engines in TypeScript, C++, C#, Node.js, cutting 50%, at elena.morales@example.com, https://example.com/elena/v1,",
+                        "after": after_punct,
+                        "reason": "Added core qualifier and cleaned punctuation",
+                        "fact_ids": ["F-301"],
+                    },
+                    {
+                        "type": "changed",
+                        "section": "WholeTokens",
+                        "before": "Rewrote legacy C++ daemon in Rust and tuned C# worker from 40% to 50% (ops@example.com, https://example.com/elena/v1)",
+                        "after": after_whole,
+                        "reason": "Updated languages, percentage, email and URL",
+                        "fact_ids": ["F-302"],
+                    },
+                ]
+            )
+            _write_json(ws / "changes.json", changes)
+
+            self.assertEqual(cv.diff(ws), [])
+            doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+
+            punct_card = doc.split("<h2>PunctSplit</h2>", 1)[1].split("</section>", 1)[0]
+            # Only added words 'core' and 'and' are highlighted; unchanged tokens next to removed commas are unmarked.
+            self.assertNotIn("<del>", punct_card)
+            self.assertIn("<ins>core</ins>", punct_card)
+            self.assertIn("<ins>and</ins>", punct_card)
+            for token in ("TypeScript", "C++", "C#", "Node.js", "50%", "elena.morales@example.com", "https://example.com/elena/v1"):
+                self.assertNotIn(f"<ins>{token}", punct_card)
+                self.assertNotIn(f"<del>{token}", punct_card)
+
+            whole_card = doc.split("<h2>WholeTokens</h2>", 1)[1].split("</section>", 1)[0]
+            # C++ -> C marks whole <del>C++</del> (never C<del>++</del>); C#, Node.js, 50%, emails and URLs also stay whole.
+            self.assertIn("<del>C++</del>", whole_card)
+            self.assertIn("<ins>C</ins>", whole_card)
+            self.assertNotIn("<del>++</del>", whole_card)
+            self.assertIn("<del>C#</del>", whole_card)
+            self.assertIn("<ins>Node.js</ins>", whole_card)
+            self.assertIn("<del>50%</del>", whole_card)
+            self.assertIn("<ins>60%</ins>", whole_card)
+            self.assertIn("<del>ops@example.com</del>", whole_card)
+            self.assertIn("<ins>platform@example.org</ins>", whole_card)
+            self.assertIn("<del>https://example.com/elena/v1</del>", whole_card)
+            self.assertIn("<ins>https://example.com/elena/v2</ins>", whole_card)
+
+    def test_diff_user_quote_shows_gap_question_or_fact_text_never_bare_ok(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-401",
+                        "text": "Led on-call rotation across 3 European zones",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "ok",
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-402",
+                        "text": "Maintained 15 Terraform modules",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "ok",
+                        "role": "R-1",
+                    },
+                    {
+                        "id": "F-403",
+                        "text": "Archived 6 legacy clusters",
+                        "source": "file",
+                        "file": "notes.txt",
+                        "status": "confirmed",
+                        "quote": "6 legacy clusters archived",
+                        "role": "R-1",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+
+            gaps = json.loads((ws / "gaps.json").read_text(encoding="utf-8"))
+            gaps.append(
+                {
+                    "id": "G-401",
+                    "topic": "role_results",
+                    "role": "R-1",
+                    "question": "Did you lead the on-call rotation across 3 European zones?",
+                    "severity": "blocking",
+                    "status": "answered",
+                    "answer": "ok",
+                    "fact_ids": ["F-401"],
+                }
+            )
+            _write_json(ws / "gaps.json", gaps)
+
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["bullets"].extend(
+                [
+                    {"text": "Led on-call rotation across 3 European zones.", "fact_ids": ["F-401"]},
+                    {"text": "Maintained 15 Terraform modules.", "fact_ids": ["F-402"]},
+                    {"text": "Archived 6 legacy clusters.", "fact_ids": ["F-403"]},
+                ]
+            )
+            _write_json(ws / "cv.json", cv_data)
+
+            changes = _make_passing_changes(ws)
+            changes.extend(
+                [
+                    {
+                        "type": "added",
+                        "section": "GapAnsweredOk",
+                        "before": "",
+                        "after": "Led on-call rotation across 3 European zones.",
+                        "reason": "Confirmed in interview",
+                        "fact_ids": ["F-401"],
+                    },
+                    {
+                        "type": "added",
+                        "section": "FactFallbackOk",
+                        "before": "",
+                        "after": "Maintained 15 Terraform modules.",
+                        "reason": "Confirmed directly",
+                        "fact_ids": ["F-402"],
+                    },
+                    {
+                        "type": "added",
+                        "section": "FileKeptAsIs",
+                        "before": "",
+                        "after": "Archived 6 legacy clusters.",
+                        "reason": "From notes",
+                        "fact_ids": ["F-403"],
+                    },
+                ]
+            )
+            _write_json(ws / "changes.json", changes)
+
+            self.assertEqual(cv.diff(ws), [])
+            doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            self.assertNotIn("<blockquote>“ok”</blockquote>", doc)
+
+            gap_card = doc.split("<h2>GapAnsweredOk</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("<b>Did you lead the on-call rotation across 3 European zones?</b> “ok”", gap_card)
+
+            fallback_card = doc.split("<h2>FactFallbackOk</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("<b>Maintained 15 Terraform modules:</b> “ok”", fallback_card)
+
+            file_card = doc.split("<h2>FileKeptAsIs</h2>", 1)[1].split("</section>", 1)[0]
+            self.assertIn("De tus archivos", file_card)
+            self.assertIn("<b>notes.txt:</b> “6 legacy clusters archived”", file_card)
+
+    def test_diff_section_headings_kept_across_languages_and_excluded_from_counts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            cfg["cv_language"] = "es"
+            cfg["chat_language"] = "en"
+            _write_json(ws / "config.json", cfg)
+
+            orig = (ws / "original.md").read_text(encoding="utf-8")
+            (ws / "original.md").write_text(
+                "Experience\n"
+                + orig
+                + "Educación\n"
+                + "Certifications\n"
+                + "Expired Cloud Badge\n",
+                encoding="utf-8",
+            )
+            _make_passing_cv(ws)
+
+            # A dropped section's heading ('Certifications', absent from cv.json) cannot be 'kept'.
+            bad_changes = _make_passing_changes(ws) + [
+                {"type": "kept", "section": "Experience", "before": "Experience", "after": "EXPERIENCIA"},
+                {"type": "kept", "section": "Education", "before": "Educación", "after": "EDUCACIÓN"},
+                {"type": "kept", "section": "Certifications", "before": "Certifications", "after": "Certifications"},
+                {"type": "removed", "section": "Certifications", "before": "Expired Cloud Badge", "after": "", "reason": "Expired"},
+            ]
+            _write_json(ws / "changes.json", bad_changes)
+            probs = cv.diff(ws)
+            self.assertTrue(any("Certifications" in p and "cv.json" in p for p in probs), probs)
+
+            # Marking active headings 'kept' (matching rendered names in either language) and dropped heading 'removed'
+            # passes validation and excludes all three headings from Kept and Removed counts.
+            good_changes = _make_passing_changes(ws) + [
+                {"type": "kept", "section": "Experience", "before": "Experience", "after": "EXPERIENCIA"},
+                {"type": "kept", "section": "Education", "before": "Educación", "after": "EDUCATION"},
+                {"type": "removed", "section": "Certifications", "before": "Certifications", "after": "", "reason": "Section dropped"},
+                {"type": "removed", "section": "Certifications", "before": "Expired Cloud Badge", "after": "", "reason": "Expired"},
+            ]
+            _write_json(ws / "changes.json", good_changes)
+            self.assertEqual(cv.diff(ws), [])
+            doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            # Only the 1 real education item is counted in Kept; only 'Expired Cloud Badge' (1) is counted in Removed.
+            self.assertIn('<div class="stat"><b>1</b><span>Kept</span></div>', doc)
+            self.assertIn('<div class="stat"><b>1</b><span>Removed</span></div>', doc)
 
 
 class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
