@@ -220,8 +220,8 @@ STREET_ES_RE = re.compile(
 STREET_FR_RE = re.compile(
     r"\b\d+(?:\s*(?i:bis|ter))?\b,?[ \t\u00a0\u202f]+"
     r"(?:"
-    r"(?i:rue|avenue|boulevard|impasse)\b[ \t\u00a0\u202f]+[A-Za-zÀ-ÖØ-öø-ÿŒœŸ0-9]"
-    r"|(?i:cours|place|quai|chemin|all[eé]e)\b"
+    r"(?i:rue|boulevard|impasse)\b[ \t\u00a0\u202f]+[A-Za-zÀ-ÖØ-öø-ÿŒœŸ0-9]"
+    r"|(?i:avenue|cours|place|quai|chemin|all[eé]e)\b"
     r"(?:"
     r"[ \t\u00a0\u202f]+(?:(?i:(?:de[ \t\u00a0\u202f]+la|de|du|des|la)[ \t\u00a0\u202f]+|(?:de[ \t\u00a0\u202f]+)?l['\u2019][ \t\u00a0\u202f]*|d['\u2019][ \t\u00a0\u202f]*))?[A-ZÀ-ÖØ-ÞŒŸ]"
     r"|(?:[ \t\u00a0\u202f]+[^.;\n]{0,50}?)?(?:,[ \t\u00a0\u202f]*|[ \t\u00a0\u202f]+)\d{5}\b"
@@ -284,7 +284,7 @@ NUMBER_RE = re.compile(
         | \d+
     )
     (?:
-        \s*(?P<attached_mult>mds?|[mM]{{2}}|[bB][nN]|[kKmMbB])(?:(?={CURRENCY_CODES_RE}\b)|(?![A-Za-z0-9_&]))
+        \s*(?P<attached_mult>mds?(?=\s*(?:€|eur))|[mM]{{2}}|[bB][nN]|[kKmMbB])(?:(?={CURRENCY_CODES_RE}\b)|(?![A-Za-z0-9_&]))
         | \s+(?P<word_mult>
             mil\s+millones
             | millardos?

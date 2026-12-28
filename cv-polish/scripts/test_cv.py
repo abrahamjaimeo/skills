@@ -1567,6 +1567,23 @@ class RenderTests(unittest.TestCase):
                 self.assertEqual(cv._bold_sibling(Path(tmp) / "Tahoma.ttf", needed), Path(tmp) / "Tahomabd.ttf")
                 self.assertIsNone(cv._bold_sibling(Path(tmp) / "Arial.ttf", needed))
 
+    def test_french_patterns_leave_english_phrases_alone(self) -> None:
+        for fact, item in (
+            ("Managed 40 medical doctors", "Managed 40 MDs"),
+            ("Opened 3 avenue stores", "Opened 3 avenue stores"),
+        ):
+            with self.subTest(item=item), tempfile.TemporaryDirectory() as tmp:
+                ws = Path(tmp)
+                _make_passing_gate(ws)
+                _make_passing_cv(ws)
+                facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+                facts.append({"id": "F-900", "text": fact, "source": "user", "status": "confirmed", "quote": fact})
+                _write_json(ws / "facts.json", facts)
+                data = json.loads((ws / "cv.json").read_text(encoding="utf-8"))
+                data["experience"][0]["bullets"].append({"text": item, "fact_ids": ["F-900"]})
+                _write_json(ws / "cv.json", data)
+                self.assertEqual(cv.check(ws), [])
+
     def test_failed_render_keeps_a_copy_the_user_renamed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
