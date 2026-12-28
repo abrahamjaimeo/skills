@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 import cv
 
@@ -1468,6 +1469,34 @@ class RenderTests(unittest.TestCase):
                 idx = norm.find(token, cursor)
                 self.assertNotEqual(idx, -1, f"missing '{token}' after offset {cursor} in: {norm}")
                 cursor = idx + len(token)
+
+    def test_role_header_is_bold_with_comma_and_fonts_are_embedded_when_available(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
+            page = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf")).pages[0]
+            fonts_by_text: dict[str, str] = {}
+            page.extract_text(visitor_text=lambda text, _cm, _tm, font, _size: fonts_by_text.__setitem__(
+                text.strip(), str((font or {}).get("/BaseFont", ""))))
+            header = next(t for t in fonts_by_text if t.startswith("senior platform engineer, Northwind Labs"))
+            self.assertIn("Bold", fonts_by_text[header])
+            if cv._select_fonts("Elena", [])[0] != "Helvetica":
+                self.assertFalse([f for f in fonts_by_text.values() if "Helvetica" in f])
+
+    def test_warns_when_no_embeddable_bold_font_exists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            err = io.StringIO()
+            with mock.patch.object(cv, "TTF_SEARCH_DIRS", ()), contextlib.redirect_stderr(err):
+                self.assertEqual(cv.render(ws), [])
+            self.assertIn("warning: fonts:", err.getvalue())
+            self.assertTrue((ws / "elena_morales_cv.pdf").is_file())
 
     def test_overflow_fails_names_lines_to_cut_and_removes_older_pdf(self) -> None:
         import re as _re

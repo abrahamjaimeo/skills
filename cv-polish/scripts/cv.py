@@ -1193,7 +1193,7 @@ TTF_SEARCH_DIRS = (
     str(Path.home() / ".local" / "share" / "fonts"),
 )
 PREFERRED_TTF_NAMES = (
-    "arial.ttf", "dejavusans.ttf", "liberationsans-regular.ttf", "notosans-regular.ttf",
+    "arial.ttf", "liberationsans-regular.ttf", "dejavusans.ttf", "notosans-regular.ttf",
     "verdana.ttf", "tahoma.ttf", "trebuchet ms.ttf", "freesans.ttf", "arial unicode.ttf",
 )
 DEPRIORITIZED_TTF_TOKENS = ("italic", "oblique", "bold", "webdings", "wingdings", "zapf", "symbol", "ornament", "braille")
@@ -1315,8 +1315,7 @@ def _ttf_cmap(path: Path) -> frozenset[int] | None:
 def _select_fonts(all_text: str, problems: list[str]) -> tuple[str, str] | None:
     needed = {ord(ch) for ch in all_text if ch not in " \t\n\r"}
     helv_cps = _helvetica_cps()
-    if needed <= helv_cps:
-        return "Helvetica", "Helvetica-Bold"
+    helv_ok = needed <= helv_cps
     found, seen = [], set()
     for root_dir in TTF_SEARCH_DIRS:
         if Path(root_dir).is_dir():
@@ -1330,6 +1329,9 @@ def _select_fonts(all_text: str, problems: list[str]) -> tuple[str, str] | None:
         (0, PREFERRED_TTF_NAMES.index(p.name.lower()), p.name.lower()) if p.name.lower() in PREFERRED_TTF_NAMES
         else (2 if any(t in p.name.lower() for t in DEPRIORITIZED_TTF_TOKENS) else 1, 0, p.name.lower())
     ))
+    if helv_ok:
+        # Embed a real font when possible: built-in Helvetica is not embedded and some viewers drop its bold.
+        found = [p for p in found if p.name.lower() in PREFERRED_TTF_NAMES]
     cmaps: list[frozenset[int]] = []
     for ttf_path in found:
         cmap = _ttf_cmap(ttf_path)
@@ -1344,6 +1346,8 @@ def _select_fonts(all_text: str, problems: list[str]) -> tuple[str, str] | None:
             elif stem.endswith("-R"):
                 cands.append(ttf_path.with_name(f"{stem[:-2]}-B{sfx}"))
             bold_path = next((c for c in cands if c.is_file() and (_ttf_cmap(c) or frozenset()) >= needed), ttf_path)
+            if helv_ok and bold_path == ttf_path:
+                continue
             h_r, h_b = f"{abs(hash(str(ttf_path))) & 0xFFFFFF:06x}", f"{abs(hash(str(bold_path))) & 0xFFFFFF:06x}"
             reg_id = f"CVR_{h_r}_{h_b}"
             bold_id = reg_id if bold_path == ttf_path else f"CVB_{h_r}_{h_b}"
@@ -1357,6 +1361,8 @@ def _select_fonts(all_text: str, problems: list[str]) -> tuple[str, str] | None:
                 return reg_id, bold_id
             except Exception:
                 continue
+    if helv_ok:
+        return "Helvetica", "Helvetica-Bold"
     non_helv = needed - helv_cps
     unmatched = {cp for cp in needed if not any(cp in cm for cm in cmaps)}
     bad_cps = sorted((unmatched & non_helv) or unmatched or non_helv)
@@ -1384,13 +1390,13 @@ class _RoleHeader(Flowable):
 
     def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
         self._avail_w = availWidth
-        mid = f" — {self.employer}" + (f", {self.location}" if self.location else "")
-        total_w = pdfmetrics.stringWidth(self.title, self.bold_font, self.size) + pdfmetrics.stringWidth(mid, self.reg_font, self.size) + 14.0 + pdfmetrics.stringWidth(self.dates, self.reg_font, self.size)
+        loc_part = f", {self.location}" if self.location else ""
+        total_w = pdfmetrics.stringWidth(f"{self.title}, {self.employer}", self.bold_font, self.size) + pdfmetrics.stringWidth(loc_part, self.reg_font, self.size) + 14.0 + pdfmetrics.stringWidth(self.dates, self.reg_font, self.size)
         if total_w <= availWidth:
             self._fallback = None
             return availWidth, self.leading
         loc_html = f", <font color='#475569'>{_esc(self.location)}</font>" if self.location else ""
-        markup = f"<b>{_esc(self.title)}</b> — {_esc(self.employer)}{loc_html}  ·  <font color='#475569'>{_esc(self.dates)}</font>"
+        markup = f"<b>{_esc(self.title)}, {_esc(self.employer)}</b>{loc_html}  ·  <font color='#475569'>{_esc(self.dates)}</font>"
         self._fallback = Paragraph(markup, ParagraphStyle("RW", fontName=self.reg_font, fontSize=self.size, leading=self.leading, textColor=colors.HexColor("#111827")))
         return self._fallback.wrap(availWidth, availHeight)
 
@@ -1403,12 +1409,10 @@ class _RoleHeader(Flowable):
         c.saveState()
         c.setFillColor(colors.HexColor("#111827"))
         c.setFont(self.bold_font, self.size)
-        c.drawString(0, y, self.title)
-        x = pdfmetrics.stringWidth(self.title, self.bold_font, self.size)
+        heading = f"{self.title}, {self.employer}"
+        c.drawString(0, y, heading)
+        x = pdfmetrics.stringWidth(heading, self.bold_font, self.size)
         c.setFont(self.reg_font, self.size)
-        emp_part = f" — {self.employer}"
-        c.drawString(x, y, emp_part)
-        x += pdfmetrics.stringWidth(emp_part, self.reg_font, self.size)
         c.setFillColor(colors.HexColor("#475569"))
         if self.location:
             c.drawString(x, y, f", {self.location}")
@@ -1448,7 +1452,7 @@ def _build_flowables(cv_data: dict[str, object], headings: dict[str, str], reg_f
     _add_sec("experience")
     for idx, role in enumerate(cv_data["experience"]):  # type: ignore[arg-type]
         loc_txt = str(role["location"]["text"]) if "location" in role else None  # type: ignore[index,operator]
-        flow.append(_RoleHeader(str(role["title"]["text"]), str(role["employer"]["text"]), loc_txt, str(role["dates"]["text"]), reg_font, bold_font, base_size, leading, 0.5 * s if idx == 0 else 4.8 * s, 2.0 * s))  # type: ignore[index]
+        flow.append(_RoleHeader(str(role["title"]["text"]), str(role["employer"]["text"]), loc_txt, str(role["dates"]["text"]), reg_font, bold_font, base_size, leading, 0.5 * s if idx == 0 else 9.0 * s, 2.0 * s))  # type: ignore[index]
         for b in role["bullets"]:  # type: ignore[index]
             flow.append(_BulletParagraph(_esc(b["text"]), bullet_st))  # type: ignore[index]
     if "earlier_career" in cv_data:
@@ -1534,10 +1538,13 @@ def render(ws: str | os.PathLike[str]) -> list[str]:
     paper_size = pagesizes.A4 if cfg["paper"] == "A4" else pagesizes.LETTER
     expected_items = _iter_cv_items(cv_data)
     active_headings = [headings["summary"], headings["experience"]] + [headings[k] for k in ("impact", "earlier_career", "skills", "education", "certifications", "languages") if cv_data.get(k)]
-    font_pair = _select_fonts("\n".join(expected_items + active_headings) + " ·—,", problems)
+    font_pair = _select_fonts("\n".join(expected_items + active_headings) + " ·,", problems)
     if font_pair is None:
         _unlink_quiet(out_pdf)
         return problems
+
+    if font_pair[0] == "Helvetica" or font_pair[0] == font_pair[1]:
+        print("warning: fonts: no embeddable font with a real bold was found; bold may not show in every viewer. Install Liberation Sans or DejaVu Sans and render again", file=sys.stderr)
 
     chosen_bytes, last_pages, last_lines = None, 2, 1
     for step in FONT_STEPS:
