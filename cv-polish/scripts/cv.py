@@ -1312,6 +1312,14 @@ def _ttf_cmap(path: Path) -> frozenset[int] | None:
     return _TTF_CMAP_CACHE[key]
 
 
+def _bold_sibling(ttf_path: Path, needed: set[int]) -> Path | None:
+    stem = ttf_path.stem
+    base = stem[:-8] if stem.endswith("-Regular") else stem[:-2] if stem.endswith("-R") else stem
+    names = [f"{stem}{sep}" for sep in (" Bold", "-Bold", "_Bold", "Bold", "bd")] + [f"{base}-Bold", f"{base}-B"]
+    cands = (ttf_path.with_name(n + ttf_path.suffix) for n in names)
+    return next((c for c in cands if c.is_file() and (_ttf_cmap(c) or frozenset()) >= needed), None)
+
+
 def _select_fonts(all_text: str, problems: list[str]) -> tuple[str, str] | None:
     needed = {ord(ch) for ch in all_text if ch not in " \t\n\r"}
     helv_cps = _helvetica_cps()
@@ -1332,39 +1340,28 @@ def _select_fonts(all_text: str, problems: list[str]) -> tuple[str, str] | None:
     if helv_ok:
         # Embed a real font when possible: built-in Helvetica is not embedded and some viewers drop its bold.
         found = [p for p in found if p.name.lower() in PREFERRED_TTF_NAMES]
-    cmaps: list[frozenset[int]] = []
-    for ttf_path in found:
-        cmap = _ttf_cmap(ttf_path)
-        if cmap is None:
+    cmaps = [(p, cm) for p in found if (cm := _ttf_cmap(p)) is not None]
+    pairs = [(p, _bold_sibling(p, needed)) for p, cm in cmaps if needed <= cm]
+    # Fonts with a real bold first; a regular-only font only when Helvetica cannot write the text.
+    pairs = [(p, b) for p, b in pairs if b] + ([] if helv_ok else [(p, p) for p, b in pairs if not b])
+    for ttf_path, bold_path in pairs:
+        h_r, h_b = f"{abs(hash(str(ttf_path))) & 0xFFFFFF:06x}", f"{abs(hash(str(bold_path))) & 0xFFFFFF:06x}"
+        reg_id = f"CVR_{h_r}_{h_b}"
+        bold_id = reg_id if bold_path == ttf_path else f"CVB_{h_r}_{h_b}"
+        try:
+            reg_names = set(pdfmetrics.getRegisteredFontNames())
+            if reg_id not in reg_names:
+                pdfmetrics.registerFont(ttfonts.TTFont(reg_id, str(ttf_path)))
+            if bold_id not in reg_names:
+                pdfmetrics.registerFont(ttfonts.TTFont(bold_id, str(bold_path)))
+            pdfmetrics.registerFontFamily(reg_id, normal=reg_id, bold=bold_id, italic=reg_id, boldItalic=bold_id)
+            return reg_id, bold_id
+        except Exception:
             continue
-        cmaps.append(cmap)
-        if needed <= cmap:
-            stem, sfx = ttf_path.stem, ttf_path.suffix
-            cands = [ttf_path.with_name(f"{stem} Bold{sfx}"), ttf_path.with_name(f"{stem}-Bold{sfx}"), ttf_path.with_name(f"{stem}Bold{sfx}")]
-            if stem.endswith("-Regular"):
-                cands.append(ttf_path.with_name(f"{stem[:-8]}-Bold{sfx}"))
-            elif stem.endswith("-R"):
-                cands.append(ttf_path.with_name(f"{stem[:-2]}-B{sfx}"))
-            bold_path = next((c for c in cands if c.is_file() and (_ttf_cmap(c) or frozenset()) >= needed), ttf_path)
-            if helv_ok and bold_path == ttf_path:
-                continue
-            h_r, h_b = f"{abs(hash(str(ttf_path))) & 0xFFFFFF:06x}", f"{abs(hash(str(bold_path))) & 0xFFFFFF:06x}"
-            reg_id = f"CVR_{h_r}_{h_b}"
-            bold_id = reg_id if bold_path == ttf_path else f"CVB_{h_r}_{h_b}"
-            try:
-                reg_names = set(pdfmetrics.getRegisteredFontNames())
-                if reg_id not in reg_names:
-                    pdfmetrics.registerFont(ttfonts.TTFont(reg_id, str(ttf_path)))
-                if bold_id not in reg_names:
-                    pdfmetrics.registerFont(ttfonts.TTFont(bold_id, str(bold_path)))
-                pdfmetrics.registerFontFamily(reg_id, normal=reg_id, bold=bold_id, italic=reg_id, boldItalic=bold_id)
-                return reg_id, bold_id
-            except Exception:
-                continue
     if helv_ok:
         return "Helvetica", "Helvetica-Bold"
     non_helv = needed - helv_cps
-    unmatched = {cp for cp in needed if not any(cp in cm for cm in cmaps)}
+    unmatched = {cp for cp in needed if not any(cp in cm for _, cm in cmaps)}
     bad_cps = sorted((unmatched & non_helv) or unmatched or non_helv)
     _add(problems, "cv.json", "no available font can encode characters: " + ", ".join(f"'{chr(c)}' (U+{c:04X})" for c in bad_cps))
     return None

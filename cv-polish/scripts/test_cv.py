@@ -1511,6 +1511,20 @@ class RenderTests(unittest.TestCase):
         long_skill = "Design of internal platforms for many product teams"
         self.assertTrue(any(ln.startswith(f"{long_skill} \u00b7 Python") for ln in lines([long_skill, "Python"])))
 
+    def test_font_with_real_bold_wins_over_regular_only_font(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("Arial.ttf", "Verdana.ttf", "Verdana_Bold.ttf", "Tahoma.ttf", "Tahomabd.ttf"):
+                (Path(tmp) / name).write_bytes(b"")
+            needed = {ord(ch) for ch in "\u0141ukasz"}
+            with mock.patch.object(cv, "TTF_SEARCH_DIRS", (tmp,)), mock.patch.object(cv, "_ttf_cmap", return_value=frozenset(needed)), \
+                    mock.patch.object(cv.ttfonts, "TTFont") as font, mock.patch.object(cv.pdfmetrics, "registerFont"), \
+                    mock.patch.object(cv.pdfmetrics, "registerFontFamily"):
+                self.assertIsNotNone(cv._select_fonts("\u0141ukasz", []))
+            self.assertEqual([Path(c.args[1]).name for c in font.call_args_list], ["Verdana.ttf", "Verdana_Bold.ttf"])
+            with mock.patch.object(cv, "_ttf_cmap", return_value=frozenset(needed)):
+                self.assertEqual(cv._bold_sibling(Path(tmp) / "Tahoma.ttf", needed), Path(tmp) / "Tahomabd.ttf")
+                self.assertIsNone(cv._bold_sibling(Path(tmp) / "Arial.ttf", needed))
+
     def test_warns_when_no_embeddable_bold_font_exists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
