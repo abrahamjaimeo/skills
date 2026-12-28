@@ -102,14 +102,39 @@ CONTACT_MARITAL_RE = re.compile(
     re.IGNORECASE,
 )
 
+NATIONAL_ID_LABEL_RE = (
+    r"(?:ssn|dni|curp|rfc|nie|nif|nss"
+    r"|national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social"
+    r"|c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?"
+    r"|documento\s+(?:nacional\s+)?de\s+identidad"
+    r"|passport|pasaporte)"
+)
+
 NATIONAL_ID_TEXT_RE = re.compile(
-    r"\b(?:ssn|dni|curp|nie|nif|nss)\b"
-    r"|\brfc\s*(?:[:=#]|(?:n\.?[oº°](?:\.|\b)|n[uú]m(?:ero)?\.?\b)|[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{2,3}\b|\d{6,}\b)"
+    rf"\b{NATIONAL_ID_LABEL_RE}\s*[:=#]\s*\S"
+    rf"|\b{NATIONAL_ID_LABEL_RE}\s+"
+    r"(?:no(?:\.|\b)|n\.?[º°o](?:\.|\b)|num(?:ber)?(?:\.|\b)|n[uú]m(?:ero)?(?:\.|\b)|id\b)"
+    r"\s*(?:[:=#]\s*\S|[-#]?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
+    r"|\b(?:n[uú]mero|n\.?[oº°]\.?|num\.?)\s+de\s+"
+    r"(?:pasaporte|seguridad\s+social|seguro\s+social|documento\s+de\s+identidad|"
+    r"identidad|c[eé]dula|dni|nie|nif|nss|rfc|curp)\b"
+    r"\s*(?:[:=#]\s*\S|[-#]?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+)"
+    r"|\b(?:ssn|dni|curp|nie|nif|nss)\s+#?\s*(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]+\b"
+    r"|\brfc\s+#?\s*(?:[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{2,3}|\d{6,})\b"
+    r"|\b(?:passport|pasaporte)\s+#?\s*(?=[A-Z0-9-]*\d)[A-Z0-9-]{5,}\b"
     r"|\b(?:national\s+id(?:entity)?|social\s+security|seguridad\s+social|seguro\s+social|"
-    r"c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?|documento\s+(?:nacional\s+)?de\s+identidad)\b"
-    r"|\b(?:passport|pasaporte)\s*(?:[:=#]|(?:no(?:\.|\b)|n\.?[º°]\.?|num(?:ber)?\.?|n[uú]mero|id\b)|"
-    r"(?=[A-Z0-9]*\d)[A-Z0-9-]{5,}\b)"
-    r"|\b(?:n[uú]mero|n\.?[oº°]\.?)\s+de\s+pasaporte\b",
+    r"c[eé]dula(?:\s+de\s+(?:identidad|ciudadan[ií]a))?|documento\s+(?:nacional\s+)?de\s+identidad)"
+    r"\s+#?\s*(?!(?:19|20)\d{2}\b\s+[A-Za-z])(?=[A-Za-z0-9./-]*\d)[A-Za-z0-9./-]{2,}\b",
+    re.IGNORECASE,
+)
+
+CONTACT_NATIONAL_ID_RE = re.compile(
+    rf"^\s*(?:{NATIONAL_ID_LABEL_RE}(?:\b.*)?|"
+    r"\d{3}-\d{2}-\d{4}|"
+    r"\d{8}[-\s]?[A-HJ-NP-TV-Z]|"
+    r"[XYZ][-\s]?\d{7}[-\s]?[A-Z]|"
+    r"[A-ZÑ&]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d|"
+    r"[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})\s*$",
     re.IGNORECASE,
 )
 
@@ -138,7 +163,7 @@ EMAIL_OR_URL_RE = re.compile(
 )
 
 STREET_APT_RE = re.compile(
-    r"\b(?:p\.?\s*o\.?\s*box|apt\.?|apartment|suite|ste\.?|unit)\s*#?\s*[A-Za-z0-9-]+\b",
+    r"\b(?:p\.?\s*o\.?\s*box|apt\.?|apartment|suite|ste\.?|unit)(?:\s+#?\s*|#\s*)[A-Za-z0-9-]+\b",
     re.IGNORECASE,
 )
 STREET_EN_RE = re.compile(
@@ -150,18 +175,19 @@ STREET_EN_RE = re.compile(
     re.IGNORECASE,
 )
 STREET_ES_RE = re.compile(
-    r"(?:\b(?:calle|avenida|av\.?|avda\.?|paseo|plaza|carrera|camino|pasaje|carretera)\b|(?:^|\s)c/)"
-    r"\s*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.' -]{1,40}?(?:,?\s*(?:n\.?[º°]?|#)?\s*\d+)\b",
+    r"(?:\b(?:calle|avenida|avda|av|bulevar|boulevard|blvd|paseo|plaza|carrera|camino|pasaje|carretera|calzada|calz|prolongaci[oó]n|prol|rambla|ronda|traves[ií]a)\.?(?=\s)|(?:^|\s)c/)"
+    r"\s*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.' -]{1,60}?(?:,?\s*(?:n\.?[º°o]?|n[uú]m\.?|#)?\s*\d+)\b",
     re.IGNORECASE,
 )
 
 EDU_YEAR_RE = re.compile(
     r"(?<!\d)(?:19|20)\d{2}(?!\d)"
-    r"|\b(?:class\s+of|graduated|promoci[oó]n\s+de)\s+['\u2019]?\d{2}\b",
+    r"|(?<!\w)['\u2018\u2019]\d{2}\b"
+    r"|\b(?:class(?:\s+of)?|graduated(?:\s+in)?|promoci[oó]n(?:\s+del?)?|generaci[oó]n(?:\s+del?)?)\s+['\u2018\u2019]?\d{2}\b",
     re.IGNORECASE,
 )
 
-CONTACT_DIGITS_RE = re.compile(r"[+(]*\d(?:[\d\s().+\-/\u2013\u2014]*\d)?")
+CONTACT_DIGITS_RE = re.compile(r"(?:[+(][ \t]*)*\d(?:[\d \t().\-\u2013\u2014]*\d)?")
 
 PHONE_SPAN_RE = re.compile(
     r"(?:\+\d{1,3}[\s.-]*)?\(\d{2,4}\)[\s.-]*\d{2,4}(?:[\s.-]*\d{2,4}){1,3}"
@@ -170,31 +196,52 @@ PHONE_SPAN_RE = re.compile(
     r"|\b\d{3}[-\s]\d{2}[-\s]\d{2}[-\s]\d{2}\b"
 )
 
-# Guard against alphanumeric tokens like S3, EC2, B2B, k8s while allowing currency codes.
+CURRENCY_CODES_RE = r"(?:USD|EUR|GBP|MXN|CAD|AUD|CHF|JPY|CNY|BRL|INR|ARS|CLP|COP|PEN|SGD|HKD|NZD)"
+
+# Numeronyms like i18n, k8s, B2B embed digits between letters without stating a numeric quantity.
+ALNUM_SANDWICH_RE = re.compile(
+    rf"\b(?!{CURRENCY_CODES_RE}\d)[A-Za-z_]+\d+[A-Za-z_][A-Za-z0-9_]*\b",
+    re.IGNORECASE,
+)
+
+DATE_DOT_RE = re.compile(
+    r"(?<![\d$€£¥])(?<!\d[.,])"
+    r"(?:"
+    r"(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:19|20)\d{2}"
+    r"|(?:0?[1-9]|1[0-2])\.(?:19|20)\d{2}"
+    r"|(?:19|20)\d{2}\.(?:0[1-9]|1[0-2])"
+    r")"
+    r"(?!(?:\d|[.,]\d|\s*%))"
+)
+
+AMBIGUOUS_COMMA_RE = re.compile(r"[1-9]\d{0,2},\d{3}")
+AMBIGUOUS_DOT_RE = re.compile(r"[1-9]\d{0,2}\.\d{3}")
+
 NUMBER_RE = re.compile(
-    r"""
+    rf"""
     (?:
-        \b(?:USD|EUR|GBP|MXN|CAD|AUD|CHF|JPY|CNY|BRL|INR|ARS|CLP|COP|PEN|SGD|HKD|NZD)\s*
-        | (?<![A-Za-z_])(?:(?:US|CA|AU|NZ|HK|SG)?[$€£¥]\s*)?
+        \b{CURRENCY_CODES_RE}\s*
+        | (?:(?:US|CA|AU|NZ|HK|SG)?[$€£¥]\s*)?
     )
+    (?<!\d)
     (?P<num>
-        \d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)
-        | \d{1,3}(?:\.\d{3}){2,}(?:,\d+)?(?!\d)
-        | \d{1,3}\.\d{3},\d+(?!\d)
-        | \d{1,3}\.\d{3}(?![.\d])
-        | \d+,\d+(?![,\d])
+        \d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?(?!\d)
+        | \d{{1,3}}(?:\.\d{{3}}){{2,}}(?:,\d+)?(?!\d)
+        | \d{{1,3}}\.\d{{3}},\d+(?!\d)
+        | \d{{1,3}}\.\d{{3}}(?!(?:\.\d|\d))
+        | \d+,\d+(?!(?:,\d|\d))
         | \d+\.\d+(?!\d)
         | \d+
     )
     (?:
-        (?P<attached_mult>[mM]{2}|[bB][nN]|[kKmMbB])(?![A-Za-z0-9_])
+        \s*(?P<attached_mult>[mM]{{2}}|[bB][nN]|[kKmMbB])(?:(?={CURRENCY_CODES_RE}\b)|(?![A-Za-z0-9_&]))
         | \s+(?P<word_mult>
             mil\s+millones
             | millardos?
             | millones|mill[oó]n
             | mil
             | trillions?
-            | billions?|bn
+            | billions?
             | millions?|mln|mn
             | thousands?
         )\b
@@ -310,48 +357,70 @@ def _check_config(ws: Path, problems: list[str]) -> None:
         _add(problems, "config.json (readback_quote)", "readback_quote is empty; read back the facts and record the user's confirmation words")
 
 
-def _parse_decimal(num_str: str, has_mult_or_pct: bool) -> Decimal | None:
+def _preprocess_number_text(text: str) -> str:
+    masked = ALNUM_SANDWICH_RE.sub(lambda m: " " * (m.end() - m.start()), text)
+    return DATE_DOT_RE.sub(lambda m: m.group(0).replace(".", " "), masked)
+
+
+def _parse_decimals(num_str: str) -> set[Decimal]:
+    out: set[Decimal] = set()
     try:
         if "," in num_str and "." in num_str:
             if num_str.rfind(",") > num_str.rfind("."):
                 cleaned = num_str.replace(".", "").replace(",", ".")
             else:
                 cleaned = num_str.replace(",", "")
-            return Decimal(cleaned)
-        if "," in num_str:
-            if re.fullmatch(r"\d{1,3}(?:,\d{3})+", num_str):
-                return Decimal(num_str.replace(",", ""))
-            return Decimal(num_str.replace(",", "."))
-        if "." in num_str:
+            out.add(Decimal(cleaned))
+        elif "," in num_str:
+            if num_str.count(",") >= 2:
+                out.add(Decimal(num_str.replace(",", "")))
+            elif AMBIGUOUS_COMMA_RE.fullmatch(num_str):
+                out.add(Decimal(num_str.replace(",", "")))
+                out.add(Decimal(num_str.replace(",", ".")))
+            else:
+                out.add(Decimal(num_str.replace(",", ".")))
+        elif "." in num_str:
             if num_str.count(".") >= 2:
-                return Decimal(num_str.replace(".", ""))
-            # In Spanish/EU CVs '1.500' means 1500, whereas '$1.250M' or '99.999%' uses a decimal point.
-            if not has_mult_or_pct and re.fullmatch(r"\d{1,3}\.\d{3}", num_str):
-                return Decimal(num_str.replace(".", ""))
-            return Decimal(num_str)
-        return Decimal(num_str)
+                out.add(Decimal(num_str.replace(".", "")))
+            elif AMBIGUOUS_DOT_RE.fullmatch(num_str):
+                out.add(Decimal(num_str.replace(".", "")))
+                out.add(Decimal(num_str))
+            else:
+                out.add(Decimal(num_str))
+        else:
+            out.add(Decimal(num_str))
     except InvalidOperation:
-        return None
+        return set()
+    return out
 
 
-def _iter_numbers(text: str) -> list[tuple[re.Match[str], str, Decimal]]:
-    results: list[tuple[re.Match[str], str, Decimal]] = []
-    for match in NUMBER_RE.finditer(text):
-        num_str = match.group("num")
-        mult_raw = match.group("attached_mult") or match.group("word_mult")
-        pct_raw = match.group("pct")
-        base = _parse_decimal(num_str, bool(mult_raw or pct_raw))
-        if base is None:
+def _multiplier_values(attached_raw: str | None, word_raw: str | None) -> set[Decimal]:
+    if attached_raw is not None:
+        if attached_raw == "m":
+            return {Decimal("1"), Decimal("1000000")}
+        return {MULTIPLIERS[attached_raw.casefold()]}
+    if word_raw is not None:
+        mult_key = " ".join(word_raw.casefold().split())
+        return {MULTIPLIERS[mult_key]}
+    return {Decimal("1")}
+
+
+def _iter_numbers(text: str) -> list[tuple[re.Match[str], str, set[Decimal]]]:
+    cleaned = _preprocess_number_text(text)
+    results: list[tuple[re.Match[str], str, set[Decimal]]] = []
+    for match in NUMBER_RE.finditer(cleaned):
+        bases = _parse_decimals(match.group("num"))
+        if not bases:
             continue
-        if mult_raw:
-            mult_key = " ".join(mult_raw.casefold().split())
-            base = base * MULTIPLIERS[mult_key]
-        results.append((match, match.group(0).strip(), base))
+        mults = _multiplier_values(match.group("attached_mult"), match.group("word_mult"))
+        vals = {b * m for b in bases for m in mults}
+        raw = text[match.start() : match.end()].strip()
+        results.append((match, raw, vals))
     return results
 
 
-def _extract_numbers(text: str) -> list[tuple[str, Decimal]]:
-    return [(raw, val) for _, raw, val in _iter_numbers(text)]
+def _extract_numbers(text: str) -> list[tuple[str, set[Decimal]]]:
+    return [(raw, vals) for _, raw, vals in _iter_numbers(text)]
 
 
 def _extract_contact_digits(text: str) -> list[tuple[str, str]]:
@@ -364,17 +433,38 @@ def _extract_contact_digits(text: str) -> list[tuple[str, str]]:
     return groups
 
 
-def _extract_fact_tokens(text: str, is_contact: bool) -> list[tuple[str, object]]:
+def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool) -> None:
     if is_contact:
-        return [(raw, ("digits", digits)) for raw, digits in _extract_contact_digits(text)]
-    tokens: list[tuple[str, object]] = []
+        quote_digits = {digits for _, digits in _extract_contact_digits(quote)}
+        warned_digits: set[str] = set()
+        for raw, digits in _extract_contact_digits(text):
+            if digits not in quote_digits and digits not in warned_digits:
+                warned_digits.add(digits)
+                msg = " ".join(
+                    f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
+                )
+                print(msg, file=sys.stderr)
+        return
+
+    quote_digits = {digits for _, digits in _extract_contact_digits(quote)}
+    quote_nums: set[Decimal] = set()
+    for _, vals in _extract_numbers(quote):
+        quote_nums |= vals
+
     spans: list[tuple[int, int]] = []
+    warned_digits = set()
     for match in PHONE_SPAN_RE.finditer(text):
         raw = match.group(0).strip()
         digits = "".join(ch for ch in raw if ch.isdigit())
         if digits:
-            tokens.append((raw, ("digits", digits)))
             spans.append(match.span())
+            if digits not in quote_digits and digits not in warned_digits:
+                warned_digits.add(digits)
+                msg = " ".join(
+                    f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
+                )
+                print(msg, file=sys.stderr)
+
     if spans:
         chars = list(text)
         for start, end in spans:
@@ -383,19 +473,12 @@ def _extract_fact_tokens(text: str, is_contact: bool) -> list[tuple[str, object]
         remainder = "".join(chars)
     else:
         remainder = text
-    for raw, val in _extract_numbers(remainder):
-        tokens.append((raw, ("num", val)))
-    return tokens
 
-
-def _warn_fact_numbers(fid: str, text: str, quote: str, is_contact: bool) -> None:
-    quote_vals = {val for _, val in _extract_fact_tokens(quote, is_contact)}
-    if not is_contact:
-        quote_vals |= {("digits", d) for _, d in _extract_contact_digits(quote)}
-    warned: set[object] = set()
-    for raw, val in _extract_fact_tokens(text, is_contact):
-        if val not in quote_vals and val not in warned:
-            warned.add(val)
+    warned_nums: set[frozenset[Decimal]] = set()
+    for raw, vals in _extract_numbers(remainder):
+        key = frozenset(vals)
+        if not (vals & quote_nums) and key not in warned_nums:
+            warned_nums.add(key)
             msg = " ".join(
                 f"warning: {fid}: number '{raw}' in fact text is absent from quote; verify the number against the quote".splitlines()
             )
@@ -763,7 +846,10 @@ def _check_personal_data_text(text_str: str, loc: str, is_contact: bool, problem
         _add(problems, loc, "date of birth in CV item is refused; remove personal birth data")
     if MARITAL_TEXT_RE.search(text_str) or (is_contact and CONTACT_MARITAL_RE.match(text_str)):
         _add(problems, loc, "marital status in CV item is refused; remove personal marital status")
-    if NATIONAL_ID_TEXT_RE.search(text_str) or (is_contact and re.search(r"\brfc\b", text_str, re.IGNORECASE)):
+    scrubbed_contact = EMAIL_OR_URL_RE.sub("", text_str) if is_contact else ""
+    if NATIONAL_ID_TEXT_RE.search(text_str) or (
+        is_contact and scrubbed_contact.strip() and CONTACT_NATIONAL_ID_RE.match(scrubbed_contact)
+    ):
         _add(problems, loc, "national ID in CV item is refused; remove personal identification numbers")
 
 
@@ -834,7 +920,9 @@ def _check_cv_item(
         ftext = fact.get("text")
         if isinstance(ftext, str):
             cited_texts.append(ftext)
-            fnums = {val for _, val in _extract_numbers(ftext)}
+            fnums: set[Decimal] = set()
+            for _, vals in _extract_numbers(ftext):
+                fnums |= vals
             if fact.get("approximate"):
                 approx_nums |= fnums
             else:
@@ -863,22 +951,22 @@ def _check_cv_item(
                 )
     else:
         cited_nums = exact_nums | approx_nums
-        approx_only_nums = approx_nums - exact_nums
-        seen_nums: set[Decimal] = set()
-        seen_unmarked_approx: set[Decimal] = set()
-        for match, raw, val in _iter_numbers(text_str):
-            if val not in cited_nums:
-                if val not in seen_nums:
-                    seen_nums.add(val)
+        seen_nums: set[frozenset[Decimal]] = set()
+        seen_unmarked_approx: set[frozenset[Decimal]] = set()
+        for match, raw, vals in _iter_numbers(text_str):
+            key = frozenset(vals)
+            if not (vals & cited_nums):
+                if key not in seen_nums:
+                    seen_nums.add(key)
                     _add(
                         problems,
                         loc,
                         f"number '{raw}' does not appear in cited facts {fact_ids}; cite the fact holding '{raw}' or remove the unverified number",
                     )
-            elif val in approx_only_nums:
+            elif not (vals & exact_nums):
                 prefix = text_str[: match.start()]
-                if not APPROX_MARKER_PREFIX_RE.search(prefix) and val not in seen_unmarked_approx:
-                    seen_unmarked_approx.add(val)
+                if not APPROX_MARKER_PREFIX_RE.search(prefix) and key not in seen_unmarked_approx:
+                    seen_unmarked_approx.add(key)
                     _add(
                         problems,
                         loc,
