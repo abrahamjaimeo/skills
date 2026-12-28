@@ -198,17 +198,48 @@ class InitTests(unittest.TestCase):
             cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
             self.assertEqual(
                 cfg,
-                {"paper": "A4", "cv_language": "en", "chat_language": "es", "readback_quote": ""},
+                {"paper": "", "cv_language": "", "chat_language": "", "readback_quote": ""},
             )
             self.assertEqual((ws / "original.md").read_text(encoding="utf-8"), "")
             self.assertEqual(json.loads((ws / "facts.json").read_text(encoding="utf-8")), [])
             self.assertEqual(json.loads((ws / "gaps.json").read_text(encoding="utf-8")), [])
 
-            # Starter workspace must fail the gate.
+            # Starter workspace must fail the gate on each empty config setting as well as empty intake files.
             problems = cv.check(ws)
-            self.assertTrue(any("readback_quote" in p for p in problems))
+            for key in ("paper", "cv_language", "chat_language", "readback_quote"):
+                self.assertTrue(any(key in p for p in problems), f"missing problem for {key}: {problems}")
             self.assertTrue(any("facts.json" in p for p in problems))
             self.assertTrue(any("gaps.json" in p for p in problems))
+
+    def test_init_empty_settings_block_gate_until_each_is_set(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "gate_cfg"
+            cv.init(ws)
+            starter_cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+            _make_passing_gate(ws)
+            starter_cfg["readback_quote"] = "Confirmado."
+            _write_json(ws / "config.json", starter_cfg)
+
+            p0 = cv.check(ws)
+            self.assertEqual(len(p0), 3, p0)
+            for key in ("paper", "cv_language", "chat_language"):
+                self.assertTrue(any(key in p for p in p0), p0)
+
+            starter_cfg["paper"] = "A4"
+            _write_json(ws / "config.json", starter_cfg)
+            p1 = cv.check(ws)
+            self.assertEqual(len(p1), 2, p1)
+            self.assertFalse(any("paper" in p for p in p1), p1)
+
+            starter_cfg["cv_language"] = "en"
+            _write_json(ws / "config.json", starter_cfg)
+            p2 = cv.check(ws)
+            self.assertEqual(len(p2), 1, p2)
+            self.assertTrue(any("chat_language" in p for p in p2), p2)
+
+            starter_cfg["chat_language"] = "es"
+            _write_json(ws / "config.json", starter_cfg)
+            self.assertEqual(cv.check(ws), [])
 
     def test_init_never_overwrites_existing_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1525,6 +1556,19 @@ class RenderTests(unittest.TestCase):
                 self.assertEqual(cv._bold_sibling(Path(tmp) / "Tahoma.ttf", needed), Path(tmp) / "Tahomabd.ttf")
                 self.assertIsNone(cv._bold_sibling(Path(tmp) / "Arial.ttf", needed))
 
+    def test_failed_render_keeps_a_copy_the_user_renamed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
+            made = ws / "elena_morales_cv.pdf"
+            (ws / "final.pdf").write_bytes(made.read_bytes())
+            (ws / "cv.json").write_text("{", encoding="utf-8")
+            self.assertTrue(cv.render(ws))
+            self.assertFalse(made.exists())
+            self.assertTrue((ws / "final.pdf").is_file())
+
     def test_warns_when_no_embeddable_bold_font_exists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp)
@@ -1543,8 +1587,9 @@ class RenderTests(unittest.TestCase):
             ws = Path(tmp)
             _make_passing_gate(ws)
             cv_data = _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
             stale_pdf = ws / "elena_morales_cv.pdf"
-            stale_pdf.write_bytes(b"%PDF-1.4 stale\n")
+            self.assertTrue(stale_pdf.is_file())
 
             cv_data["experience"][0]["bullets"] = [
                 {
@@ -1631,11 +1676,11 @@ class RenderTests(unittest.TestCase):
             )
             _write_json(ws / "facts.json", facts)
             cv_data = _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
+            stale_pdf = ws / "elena_morales_cv.pdf"
+            self.assertTrue(stale_pdf.is_file())
             cv_data["summary"] = {"text": "Launched rocket \U0001F680 platform", "fact_ids": ["F-026"]}
             _write_json(ws / "cv.json", cv_data)
-
-            stale_pdf = ws / "elena_morales_cv.pdf"
-            stale_pdf.write_bytes(b"%PDF-1.4 old\n")
 
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
@@ -1684,10 +1729,11 @@ class RenderTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("cv.json", err.getvalue())
 
-            # Now write cv.json + an older PDF, then break check (empty readback_quote).
+            # Now write cv.json + render an older PDF, then break check (empty readback_quote).
             _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
             stale_pdf = ws / "elena_morales_cv.pdf"
-            stale_pdf.write_bytes(b"%PDF-1.4 old\n")
+            self.assertTrue(stale_pdf.is_file())
             cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
             cfg["readback_quote"] = ""
             _write_json(ws / "config.json", cfg)
@@ -1882,10 +1928,11 @@ class DiffTests(unittest.TestCase):
             # cv.json missing
             self.assertEqual(cv.main(["diff", str(ws)]), 1)
 
-            # cv.json present, stale HTML present, check fails
+            # cv.json present, stale HTML rendered by cv.py present, check fails
             _make_passing_cv(ws)
+            self.assertEqual(cv.diff(ws), [])
             stale_html = ws / "elena_morales_cv_changes.html"
-            stale_html.write_text("<html>stale</html>", encoding="utf-8")
+            self.assertTrue(stale_html.is_file())
             cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
             cfg["readback_quote"] = "  "
             _write_json(ws / "config.json", cfg)
@@ -1896,6 +1943,532 @@ class DiffTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("readback_quote", err.getvalue())
             self.assertFalse(stale_html.exists())
+
+
+class CareerBreakAboutPublicationsAndGatePolishTests(unittest.TestCase):
+    def test_career_break_validation_one_page_pdf_and_diff(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-200",
+                        "text": "Career break for family caregiving from 2020 to 2021",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "parón laboral por cuidado familiar de 2020 a 2021",
+                    },
+                    {
+                        "id": "F-201",
+                        "text": "Worked as Platform Engineer at IberCloud from 2018 to 2020",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Platform Engineer en IberCloud de 2018 a 2020",
+                        "topics": ["role_identity"],
+                        "role": "R-0",
+                    },
+                    {
+                        "id": "F-202",
+                        "text": "Automated Kubernetes provisioning for 6 clusters at IberCloud",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "automaticé 6 clústeres de Kubernetes en IberCloud",
+                        "topics": ["role_results"],
+                        "role": "R-0",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+
+            # Reject disallowed keys, missing dates, and item rule violations on a career break.
+            for bad_break, token in (
+                ({"break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]}}, "dates"),
+                (
+                    {
+                        "break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                        "role": "R-BRK",
+                    },
+                    "role",
+                ),
+                (
+                    {
+                        "break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                        "employer": {"text": "Northwind Labs", "fact_ids": ["F-004"]},
+                    },
+                    "employer",
+                ),
+                (
+                    {
+                        "break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                        "bullets": [{"text": "Cut latency 30%.", "fact_ids": ["F-005"]}],
+                    },
+                    "bullets",
+                ),
+                (
+                    {
+                        "break": {"text": "Career break for 9 months", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                    },
+                    "9",
+                ),
+            ):
+                cv_bad = _make_passing_cv(ws)
+                cv_bad["experience"].append(bad_break)
+                _write_json(ws / "cv.json", cv_bad)
+                probs = cv.check(ws)
+                self.assertTrue(any(token in p for p in probs), (token, probs))
+                self.assertFalse(any("R-BRK" in p and "coverage" in p for p in probs), probs)
+
+            # Valid career break between R-1 and R-0 renders on one line with its dates in order, 1-page PDF.
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"].extend(
+                [
+                    {
+                        "break": {"text": "Career break — family caregiving", "fact_ids": ["F-200"]},
+                        "dates": {"text": "2020 – 2021", "fact_ids": ["F-200"]},
+                    },
+                    {
+                        "role": "R-0",
+                        "title": {"text": "Platform Engineer", "fact_ids": ["F-201"]},
+                        "employer": {"text": "IberCloud", "fact_ids": ["F-201"]},
+                        "dates": {"text": "2018 – 2020", "fact_ids": ["F-201"]},
+                        "bullets": [
+                            {"text": "Automated Kubernetes provisioning for 6 clusters.", "fact_ids": ["F-202"]}
+                        ],
+                    },
+                ]
+            )
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.check(ws), [])
+            self.assertEqual(cv.render(ws), [])
+
+            reader = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf"))
+            self.assertEqual(len(reader.pages), 1)
+            spans: list[tuple[float, str]] = []
+            reader.pages[0].extract_text(
+                visitor_text=lambda text, cm, tm, _font, _sz: spans.append((round(float(cm[5]) + float(tm[5]), 2), " ".join(text.split())))
+                if text and text.strip()
+                else None
+            )
+            r1_y = next(y for y, t in spans if "Northwind Labs" in t)
+            brk_y = next(y for y, t in spans if "Career break — family caregiving" in t)
+            brk_dates_y = next(y for y, t in spans if t == "2020 – 2021")
+            r0_y = next(y for y, t in spans if "IberCloud" in t)
+            self.assertEqual(brk_y, brk_dates_y)
+            self.assertGreater(r1_y, brk_y)
+            self.assertGreater(brk_y, r0_y)
+
+            # Break items must be covered in changes.json for diff to pass.
+            changes = _make_passing_changes(ws)
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "Experience",
+                    "before": "",
+                    "after": "Platform Engineer\nIberCloud\n2018 – 2020\nAutomated Kubernetes provisioning for 6 clusters.",
+                    "reason": "Added earlier IberCloud role",
+                    "fact_ids": ["F-201", "F-202"],
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+            diff_probs = cv.diff(ws)
+            self.assertTrue(any("Career break — family caregiving" in p for p in diff_probs), diff_probs)
+            self.assertTrue(any("2020 – 2021" in p for p in diff_probs), diff_probs)
+
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "Experience",
+                    "before": "",
+                    "after": "Career break — family caregiving\n2020 – 2021",
+                    "reason": "Documented confirmed caregiving career break on timeline",
+                    "fact_ids": ["F-200"],
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+            self.assertEqual(cv.diff(ws), [])
+            diff_doc = (ws / "elena_morales_cv_changes.html").read_text(encoding="utf-8")
+            self.assertIn("Career break — family caregiving", diff_doc)
+            self.assertIn("2020 – 2021", diff_doc)
+
+    def test_employer_about_renders_one_line_under_role_header_before_bullets(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.append(
+                {
+                    "id": "F-210",
+                    "text": "Northwind Labs is a European cloud analytics SaaS; hired to unify multi-region infrastructure",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "SaaS europeo de analítica cloud; me contrataron para unificar infraestructura multirregión",
+                    "role": "R-1",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+
+            # Invalid number in 'about' is rejected by normal item rules.
+            cv_bad = _make_passing_cv(ws)
+            cv_bad["experience"][0]["about"] = {
+                "text": "Cloud SaaS serving 99 countries; hired to unify multi-region infra.",
+                "fact_ids": ["F-210"],
+            }
+            _write_json(ws / "cv.json", cv_bad)
+            self.assertTrue(any("about" in p and "99" in p for p in cv.check(ws)))
+
+            about_line = "European cloud analytics SaaS; hired to unify multi-region infrastructure."
+            cv_data = _make_passing_cv(ws)
+            cv_data["experience"][0]["about"] = {"text": about_line, "fact_ids": ["F-210"]}
+            _write_json(ws / "cv.json", cv_data)
+            self.assertEqual(cv.render(ws), [])
+
+            reader = pypdf.PdfReader(str(ws / "elena_morales_cv.pdf"))
+            self.assertEqual(len(reader.pages), 1)
+            spans: list[tuple[float, str]] = []
+            reader.pages[0].extract_text(
+                visitor_text=lambda text, cm, tm, _font, _sz: spans.append((round(float(cm[5]) + float(tm[5]), 2), " ".join(text.split())))
+                if text and text.strip()
+                else None
+            )
+            hdr_y = next(y for y, t in spans if "senior platform engineer, Northwind Labs" in t)
+            about_ys = [y for y, t in spans if t == about_line]
+            bullet_y = next(y for y, t in spans if "Oversaw 1.200.000 USD cloud budget" in t)
+            self.assertEqual(len(about_ys), 1)
+            self.assertGreater(hdr_y, about_ys[0])
+            self.assertGreater(about_ys[0], bullet_y)
+            between_ys = {y for y, _ in spans if bullet_y < y < hdr_y}
+            self.assertEqual(between_ys, {about_ys[0]})
+
+            changes = _make_passing_changes(ws)
+            self.assertTrue(any(about_line in p for p in cv.diff(ws)))
+            changes.append(
+                {
+                    "type": "added",
+                    "section": "Experience",
+                    "before": "",
+                    "after": about_line,
+                    "reason": "Added employer context and hiring mandate",
+                    "fact_ids": ["F-210"],
+                }
+            )
+            _write_json(ws / "changes.json", changes)
+            self.assertEqual(cv.diff(ws), [])
+
+    def test_multiple_unconfirmed_facts_summarized_after_gaps_and_quote_warnings_deduped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            base_facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+
+            # 3 unconfirmed facts -> one summary line without ellipsis, placed after gap lines.
+            facts_3 = list(base_facts) + [
+                {
+                    "id": f"F-30{i}",
+                    "text": f"Pending claim {i}",
+                    "source": "user",
+                    "status": "unconfirmed",
+                    "quote": f"pendiente {i}",
+                }
+                for i in range(1, 4)
+            ]
+            _write_json(ws / "facts.json", facts_3)
+            gaps = json.loads((ws / "gaps.json").read_text(encoding="utf-8"))
+            gaps[0]["status"] = "open"
+            gaps[0]["answer"] = ""
+            _write_json(ws / "gaps.json", gaps)
+
+            probs_3 = cv.check(ws)
+            unconf_3 = [p for p in probs_3 if "unconfirmed" in p]
+            self.assertEqual(len(unconf_3), 1, probs_3)
+            self.assertIn("3 facts are still unconfirmed (F-301, F-302, F-303)", unconf_3[0])
+
+            # 42 unconfirmed facts + open gap + uncovered topic -> single summary line with '...' after all gap lines.
+            facts_42 = [dict(f) for f in base_facts]
+            for f in facts_42:
+                if f.get("topics") == ["current_tools"]:
+                    f["topics"] = []
+            facts_42.extend(
+                {
+                    "id": f"F-{400 + i:03d}",
+                    "text": f"Pending claim {i}",
+                    "source": "user",
+                    "status": "unconfirmed",
+                    "quote": f"pendiente {i}",
+                }
+                for i in range(1, 43)
+            )
+            _write_json(ws / "facts.json", facts_42)
+            probs_42 = cv.check(ws)
+            unconf_42 = [p for p in probs_42 if "unconfirmed" in p]
+            self.assertEqual(len(unconf_42), 1, probs_42)
+            self.assertIn("42 facts are still unconfirmed (F-401, F-402, F-403, ...)", unconf_42[0])
+            gap_indices = [i for i, p in enumerate(probs_42) if p.startswith("G-") or p.startswith("gaps.json")]
+            self.assertTrue(gap_indices, probs_42)
+            self.assertGreater(probs_42.index(unconf_42[0]), max(gap_indices), probs_42)
+
+        # Quote-number warning printed once per run even with ambiguous repeats and duplicate fact ids.
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            dup_fact = {
+                "id": "F-077",
+                "text": "Scaled 1,000 services (1000 total) across 8 teams and 8 squads",
+                "source": "user",
+                "status": "confirmed",
+                "quote": "escalé mil servicios en ocho equipos",
+            }
+            facts.extend([dup_fact, dict(dup_fact)])
+            _write_json(ws / "facts.json", facts)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                cv.check(ws)
+            warn_lines = [ln for ln in err.getvalue().splitlines() if ln.startswith("warning:")]
+            self.assertEqual(len(warn_lines), 2, warn_lines)
+            self.assertEqual(len(set(warn_lines)), 2, warn_lines)
+
+    def test_failed_render_and_diff_remove_only_marked_outputs_and_preserve_user_files(self) -> None:
+        import pypdf
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.platypus import Paragraph as RLParagraph, SimpleDocTemplate as RLDoc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            _make_passing_cv(ws)
+            _make_passing_changes(ws)
+            self.assertEqual(cv.render(ws), [])
+            self.assertEqual(cv.diff(ws), [])
+
+            own_pdf = ws / "elena_morales_cv.pdf"
+            own_html = ws / "elena_morales_cv_changes.html"
+            self.assertEqual(pypdf.PdfReader(str(own_pdf)).metadata.creator, "cv-polish")
+            self.assertIn('<meta name="generator" content="cv-polish">', own_html.read_text(encoding="utf-8"))
+
+            # Create a real user PDF named x_cv.pdf without the cv-polish Creator marker, plus a stub PDF and user HTML.
+            buf = io.BytesIO()
+            RLDoc(buf).build([RLParagraph("User original CV", getSampleStyleSheet()["Normal"])])
+            user_pdf_bytes = buf.getvalue()
+            x_pdf = ws / "x_cv.pdf"
+            x_pdf.write_bytes(user_pdf_bytes)
+            stub_pdf = ws / "draft_cv.pdf"
+            stub_pdf.write_bytes(b"%PDF-1.4 user draft\n")
+            x_html = ws / "x_cv_changes.html"
+            x_html.write_text("<!DOCTYPE html><html><head><title>User notes</title></head><body>Hi</body></html>\n", encoding="utf-8")
+            other_file = ws / "notes.txt"
+            other_file.write_text("keep me\n", encoding="utf-8")
+
+            # Change name in cv.json and break validation -> old elena_morales_cv.pdf is removed, user files & own_html survive.
+            cv_data = json.loads((ws / "cv.json").read_text(encoding="utf-8"))
+            cv_data["name"] = {"text": "Ana Ruiz", "fact_ids": ["F-001"]}
+            _write_json(ws / "cv.json", cv_data)
+
+            err_r = io.StringIO()
+            with contextlib.redirect_stderr(err_r):
+                self.assertEqual(cv.main(["render", str(ws)]), 1)
+            self.assertNotIn("EOF marker", err_r.getvalue())
+            self.assertFalse(own_pdf.exists())
+            self.assertEqual(x_pdf.read_bytes(), user_pdf_bytes)
+            self.assertTrue(stub_pdf.is_file())
+            self.assertTrue(own_html.is_file())
+            self.assertTrue(x_html.is_file())
+            self.assertTrue(other_file.is_file())
+
+            # Failed diff when cv.json is malformed removes own_html, while user's x_cv_changes.html and x_cv.pdf survive.
+            _make_passing_cv(ws)
+            self.assertEqual(cv.render(ws), [])
+            # Now replace elena_morales_cv.pdf with user's own PDF (same slug filename!) while keeping an older cv-polish PDF.
+            older_own_pdf = ws / "previous_name_cv.pdf"
+            older_own_pdf.write_bytes((ws / "elena_morales_cv.pdf").read_bytes())
+            (ws / "elena_morales_cv.pdf").write_bytes(user_pdf_bytes)
+            (ws / "cv.json").write_text("{malformed json\n", encoding="utf-8")
+
+            self.assertTrue(cv.render(ws))
+            self.assertFalse(older_own_pdf.exists())
+            self.assertEqual((ws / "elena_morales_cv.pdf").read_bytes(), user_pdf_bytes)
+
+            self.assertTrue(cv.diff(ws))
+            self.assertFalse(own_html.exists())
+            self.assertTrue(x_html.is_file())
+            self.assertEqual(x_pdf.read_bytes(), user_pdf_bytes)
+            self.assertTrue(other_file.is_file())
+
+    def test_gap_topic_with_entry_problem_not_reported_again_as_uncovered(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            for f in facts:
+                f.pop("topics", None)
+            facts.append(
+                {
+                    "id": "F-250",
+                    "text": "Earlier role at Halcyon Systems",
+                    "source": "user",
+                    "status": "confirmed",
+                    "quote": "trabajé en Halcyon Systems",
+                    "role": "R-3",
+                }
+            )
+            _write_json(ws / "facts.json", facts)
+            _write_json(
+                ws / "gaps.json",
+                [
+                    {
+                        "id": "G-001",
+                        "topic": "employment_gaps",
+                        "question": "Any employment gaps?",
+                        "severity": "blocking",
+                        "status": "open",
+                        "answer": "",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-002",
+                        "topic": "contradictions",
+                        "question": "Confirm timeline?",
+                        "severity": "blocking",
+                        "status": "declined",
+                        "answer": "Prefiero no responder.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-003",
+                        "topic": "target_role",
+                        "question": "Target role?",
+                        "severity": "blocking",
+                        "status": "open",
+                        "answer": "",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-004",
+                        "topic": "contact",
+                        "question": "Contact details?",
+                        "severity": "blocking",
+                        "status": "declined",
+                        "answer": "No doy contacto.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-005",
+                        "topic": "role_identity",
+                        "role": "R-1",
+                        "question": "Confirm R-1 title and dates?",
+                        "severity": "blocking",
+                        "status": "declined",
+                        "answer": "No respondo.",
+                        "fact_ids": [],
+                    },
+                    {
+                        "id": "G-006",
+                        "topic": "role_results",
+                        "role": "R-1",
+                        "question": "R-1 results?",
+                        "severity": "blocking",
+                        "status": "open",
+                        "answer": "",
+                        "fact_ids": [],
+                    },
+                ],
+            )
+            problems = cv.check(ws)
+            for gid in ("G-001", "G-002", "G-003", "G-004", "G-005", "G-006"):
+                self.assertTrue(any(p.startswith(f"{gid}:") for p in problems), (gid, problems))
+            for already_reported in (
+                "gaps.json (employment_gaps):",
+                "gaps.json (contradictions):",
+                "gaps.json (target_role):",
+                "gaps.json (contact):",
+                "gaps.json (role_identity / R-1):",
+                "gaps.json (role_results / R-1):",
+            ):
+                self.assertFalse(any(p.startswith(already_reported) for p in problems), (already_reported, problems))
+            # Topics and roles with no gap entry at all are still reported as uncovered.
+            for still_uncovered in (
+                "gaps.json (target_market):",
+                "gaps.json (education):",
+                "gaps.json (current_tools):",
+                "gaps.json (role_identity / R-3):",
+                "gaps.json (role_results / R-3):",
+            ):
+                self.assertTrue(any(p.startswith(still_uncovered) for p in problems), (still_uncovered, problems))
+
+    def test_publications_validation_and_rendering_after_certifications(self) -> None:
+        import pypdf
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            _make_passing_gate(ws)
+            facts = json.loads((ws / "facts.json").read_text(encoding="utf-8"))
+            facts.extend(
+                [
+                    {
+                        "id": "F-260",
+                        "text": "Certified Kubernetes Administrator (CKA)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "Certified Kubernetes Administrator (CKA)",
+                    },
+                    {
+                        "id": "F-261",
+                        "text": "Published 'Zero-Downtime Control Planes' in USENIX ;login:, 2024",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "publiqué Zero-Downtime Control Planes en USENIX ;login: en 2024",
+                    },
+                    {
+                        "id": "F-262",
+                        "text": "Spanish (Native) and English (Fluent)",
+                        "source": "user",
+                        "status": "confirmed",
+                        "quote": "español nativo e inglés fluido",
+                    },
+                ]
+            )
+            _write_json(ws / "facts.json", facts)
+
+            # Unverified number in publications fails item validation.
+            cv_bad = _make_passing_cv(ws)
+            cv_bad["publications"] = [
+                {"text": "'Zero-Downtime Control Planes', USENIX ;login:, 2023", "fact_ids": ["F-261"]}
+            ]
+            _write_json(ws / "cv.json", cv_bad)
+            self.assertTrue(any("publications[0]" in p and "2023" in p for p in cv.check(ws)))
+
+            pub_text = "'Zero-Downtime Control Planes', USENIX ;login:, 2024"
+            cv_data = _make_passing_cv(ws)
+            cv_data["certifications"] = [
+                {"text": "Certified Kubernetes Administrator (CKA)", "fact_ids": ["F-260"]}
+            ]
+            cv_data["publications"] = [{"text": pub_text, "fact_ids": ["F-261"]}]
+            cv_data["languages"] = [{"text": "Spanish (Native), English (Fluent)", "fact_ids": ["F-262"]}]
+            _write_json(ws / "cv.json", cv_data)
+
+            for lang, cert_h, pub_h, lang_h in (
+                ("en", "CERTIFICATIONS", "PUBLICATIONS", "LANGUAGES"),
+                ("es", "CERTIFICACIONES", "PUBLICACIONES", "IDIOMAS"),
+            ):
+                cfg = json.loads((ws / "config.json").read_text(encoding="utf-8"))
+                cfg["cv_language"] = lang
+                _write_json(ws / "config.json", cfg)
+                self.assertEqual(cv.render(ws), [])
+                norm = " ".join((pypdf.PdfReader(str(ws / "elena_morales_cv.pdf")).pages[0].extract_text() or "").split())
+                cursor = 0
+                for token in (cert_h, "Certified Kubernetes Administrator (CKA)", pub_h, pub_text, lang_h):
+                    idx = norm.find(token, cursor)
+                    self.assertNotEqual(idx, -1, (lang, token, norm))
+                    cursor = idx + len(token)
 
 
 if __name__ == "__main__":
