@@ -4,6 +4,136 @@ An agent skill that turns your coding agent into a coordinator of other agents. 
 
 **Cost warning.** One task means a worker run, a reviewer run and often a fix round. A council is five more runs. Expect many times the tokens of a single agent. The proposal report states a run budget before anything starts; read it.
 
+## How it works
+
+The coordinator talks to you, plans and decides. Other agents read the code, write it and review it. Yellow is a step where you decide, green is a file.
+
+```mermaid
+flowchart TB
+    goal["Your goal"] --> scouts["<b>Understand</b><br/>Read-only scouts answer one question each"]
+    scouts --> plan["<b>Plan and size</b><br/>Small tasks, each with a score, a model and acceptance criteria"]
+    plan --> hard{"A hard decision, difficult to reverse?"}
+    hard -->|"Yes"| council["<b>Council</b><br/>Five independent votes"]
+    hard -->|"No"| proposal
+    council --> proposal[/"Proposal report<br/>Tasks, risks and run budget"/]
+    proposal --> approve{"You approve?"}
+    approve -->|"Change it"| plan
+    approve -->|"Yes"| build["<b>Delegate</b><br/>One agent per task, in its own git worktree"]
+    build --> review["<b>Review</b><br/>A different model checks every criterion"]
+    review -->|"Changes needed"| build
+    review -->|"Pass"| left{"Tasks left?"}
+    left -->|"Yes"| build
+    left -->|"No"| module["<b>Module review</b><br/>A second look at each finished module"]
+    module --> sweep["<b>Gap sweep</b><br/>Tests, security, observability, performance, docs"]
+    sweep -->|"Gaps found: fix them"| build
+    sweep -->|"Nothing found, or budget reached"| delivery[/"Delivery report<br/>What is true, what is not verified"/]
+    delivery --> merge{"You push and merge"}
+
+    classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
+    classDef you fill:#fef3c7,stroke:#d97706,color:#111827
+    class proposal,delivery file
+    class approve,merge you
+```
+
+If your request already approves the work, it skips the wait and still writes the plan first.
+
+### One task, step by step
+
+Agents never talk to each other. They read their page from the ledger and reply to the coordinator, and the ledger refuses a step that breaks the rules.
+
+```mermaid
+sequenceDiagram
+    participant C as Coordinator
+    participant L as Ledger
+    participant W as Worker
+    participant R as Reviewer (another model)
+    C->>L: Add task: context, criteria, size
+    C->>W: Do T-014 in this worktree
+    W->>L: Read its one-page brief
+    W->>W: Change, test, commit
+    W-->>C: DONE, with commits and evidence
+    C->>L: Record the evidence, move to in-review
+    C->>R: Review T-014 at that commit
+    R->>L: Read the criteria and evidence
+    R->>R: Run the checks again
+    R-->>C: Pass or changes, per criterion
+    C->>L: Record the verdict
+    alt Pass
+        C->>L: Move to done
+        Note over C,W: A worker merges it into the working branch<br/>and runs the project's checks
+    else Changes
+        C->>W: A fresh worker gets the findings
+        Note over C,W: After two failed rounds,<br/>one model tier up
+    end
+```
+
+### The states of a task
+
+```mermaid
+flowchart TB
+    todo(["todo"]) -->|"Blockers done, and your yes if the size is over 85"| doing(["doing"])
+    doing -->|"Evidence recorded"| review(["in-review"])
+    review -->|"Evidence and review passed"| done(["done"])
+    review -->|"Reviewer finds a problem"| changes(["changes-requested"])
+    changes -->|"Fresh agent"| doing
+    todo -->|"Dropped, with a reason"| parked(["parked"])
+
+    classDef good fill:#dcfce7,stroke:#16a34a,color:#111827
+    classDef off fill:#f3f4f6,stroke:#6b7280,color:#111827
+    class done good
+    class parked off
+```
+
+A task can be parked from any state, always with a reason. After a failed review it needs new evidence before it can pass.
+
+A gap goes from `open` to `fixing` to `closed`, and closing it needs evidence. Only you can defer one.
+
+### Which model gets a task
+
+Each task gets a score from 0 to 100. The score sets the tier, and the task goes to the cheapest enabled model in it.
+
+| Score | Tier | Typical work |
+|---|---|---|
+| 0 to 20 | Small | Find callers, rename, summarize a log |
+| 21 to 55 | Mid | A standard feature, a bug with a reproduction |
+| 56 to 85 | Top | Design, hard debugging, work across modules |
+| 86 to 100 | Top, with your explicit yes | Schema changes, production data, sign-in |
+
+A task goes one tier up when it cannot be undone, touches sign-in, money or personal data, has no test that can check it, or already failed twice in a lower tier.
+
+### How a council decides
+
+It is used only when two or more options are viable and the choice is hard to reverse or affects several modules. Voters do not see each other's scores.
+
+```mermaid
+flowchart TB
+    decision["Decision and its options"] --> votes["Five voters, each with one perspective: security, architecture, user value, operations and a skeptic"]
+    votes --> clear{"4 of 5 agree, and it leads by 1 point or more?"}
+    clear -->|"Yes"| decided["Decided, with the dissent recorded"]
+    clear -->|"No"| third{"Third council?"}
+    third -->|"No"| again["New voters and any new evidence"]
+    again --> votes
+    third -->|"Yes"| reversible{"Reversible and low risk?"}
+    reversible -->|"Yes"| leading["Takes the leading option and flags it in the report"]
+    reversible -->|"No"| you{"You decide, with its recommendation"}
+
+    classDef you fill:#fef3c7,stroke:#d97706,color:#111827
+    class you you
+```
+
+### What is in the ledger
+
+| File or folder | Holds |
+|---|---|
+| `PROJECT.md` | Autonomy, check commands, limits and lessons |
+| `MODELS.md` | Models it may use, and notes from past runs |
+| `LEDGER.md` | A dated log of every change, with your approvals quoted |
+| `ARCHITECTURE.md` | How the system is built, updated when it changes |
+| `tasks/`, `gaps/`, `decisions/` | One markdown file for each |
+| `reports/`, `traces/` | HTML reports and usage figures |
+
+The ledger is what lets it continue in a new session: it reads its state from there and not from the conversation.
+
 ## Requirements
 
 | | |

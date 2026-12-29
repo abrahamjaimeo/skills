@@ -2,6 +2,84 @@
 
 An agent skill that makes roadmaps. Give it the roadmap you want plus your guidelines, or tell it to explore and it proposes ideas and decides what matters most. Either way you get a `roadmap.json` and an HTML report with the schedule computed from it. It plans only: it does not build, create tickets or publish.
 
+## How it works
+
+The agent decides what goes in and why. A script computes every date, so the schedule follows from the data and the same file always gives the same result. Yellow is a step where you take part, green is a file.
+
+```mermaid
+flowchart TB
+    ask{"What do you give it?"}
+    ask -->|"Your items and order"| given["<b>Given</b><br/>Keeps your items and priorities, adds missing prerequisites"]
+    ask -->|"A project to explore"| explore["<b>Explore</b><br/>Finds candidates with evidence, scores them and cuts"]
+    given --> questions{"Asks you at most once: horizon, capacity, hard dates"}
+    explore --> questions
+    questions --> write["Chooses items, prerequisites, priorities and milestones"]
+    write --> json[/"roadmap.json"/]
+    json --> check["Script: <b>check</b><br/>Validates and computes the schedule"]
+    check --> ok{"Valid, and the plan makes sense?"}
+    ok -->|"No: fix the plan"| write
+    ok -->|"Yes"| render["Script: <b>render</b>"]
+    render --> html[/"v1.html, v2.html, ..."/]
+    html --> deliver["Recommendation, end date, late milestones, open questions"]
+    deliver -.->|"You report progress or a slip"| write
+
+    classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
+    classDef you fill:#fef3c7,stroke:#d97706,color:#111827
+    class json,html file
+    class ask,questions you
+```
+
+You can mix both ways in: your guidelines become limits for what it explores. Items you named are marked `given` and items it found are marked `proposed`.
+
+### How it explores
+
+It only reads. In a large project it can send up to eight small agents, each with one question about one source.
+
+```mermaid
+flowchart TB
+    sources["<b>Sources, in this order</b><br/>Your words, docs, code, TODO comments, tests, git history, issues, web"]
+    sources --> candidates["<b>At least ten candidates</b><br/>Value, risk, debt and growth, each with its evidence"]
+    candidates --> score["<b>Score</b><br/>impact × confidence ÷ effort"]
+    score --> cut{"Fits the horizon and capacity?"}
+    cut -->|"Yes, 5 to 15 items"| challenge["<b>Argue against the first item</b><br/>What would make it wrong?"]
+    cut -->|"No"| later[/"later<br/>Each with a specific reason"/]
+    challenge --> items[/"items in roadmap.json"/]
+
+    classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
+    class later,items file
+```
+
+The score orders the discussion, it does not decide. A prerequisite or a risk of losing data can go ahead of a higher score, and the roadmap says why.
+
+### How the schedule is computed
+
+```mermaid
+flowchart TB
+    input[/"Items: duration, priority, needs<br/>Plan: start, unit, capacity"/]
+    input --> pins["1. Reserve the slots of items pinned to a date with <code>at</code>"]
+    pins --> inherit["2. A prerequisite takes the best priority of anything that depends on it"]
+    inherit --> place["3. Of the items whose prerequisites are placed, put the most important in the earliest free slot"]
+    place --> more{"Items left?"}
+    more -->|"Yes"| place
+    more -->|"No"| results["4. Compute slack, the critical items and each milestone's date"]
+    results --> late{"Milestone after its due date?"}
+    late -->|"Yes"| flagged["Marked as late"]
+    late -->|"No"| fine["On time"]
+
+    classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
+    class input file
+```
+
+An example with one developer. Sharing is your first priority, but it needs accounts, which you put last:
+
+| Item | Your priority | Needs | Scheduled |
+|---|---|---|---|
+| Sharing | 1 | Accounts | Weeks 4 and 5 |
+| Export | 2 | | Weeks 6 and 7 |
+| Accounts | 3 | | Weeks 1 to 3, because it inherits priority 1 from Sharing |
+
+Your priorities stay as you wrote them. The reply tells you which item has to wait and for what.
+
 ## Requirements
 
 - Claude Code. Other agents that load `SKILL.md` skills may work.
