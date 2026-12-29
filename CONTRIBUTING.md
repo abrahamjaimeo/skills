@@ -31,7 +31,7 @@ claude --plugin-dir /path/to/skills/foresight
    ```
 
    ```bash
-   uv run --with "reportlab<5" --with pypdf python -m unittest discover -s cv-polish/scripts -p 'test_*.py'
+   uv run --with "reportlab==4.5.1" --with "pypdf==6.21.4" python -m unittest discover -s cv-polish/scripts -p 'test_*.py'
    ```
 
 2. Check the plugin files:

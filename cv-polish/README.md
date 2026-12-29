@@ -72,7 +72,7 @@ For example, if you say "I led 12 engineers", the CV can say "Led 12 engineers".
 ## Requirements
 
 - Claude Code. Other agents that load `SKILL.md` skills may work.
-- Python 3.9 or newer, with `reportlab` (`reportlab<5` on Python 3.9) and `pypdf`. Run via `uv` without touching system Python, or in a virtual environment.
+- Python 3.9 or newer, with `reportlab` 4.5.1 and `pypdf` 6.21.4. Run via `uv` without touching system Python, or in a virtual environment.
 - Optional: `pdftoppm` (from Poppler) to convert the rendered PDF to a PNG for visual review when the host has no built-in PDF viewer.
 
 ## What it runs, writes and sends
@@ -116,10 +116,10 @@ It creates a workspace folder outside any git repository, extracts your CV verba
 The script can also be run by hand without touching the system Python:
 
 ```bash
-uv run --with "reportlab<5" --with pypdf python scripts/cv.py init /path/to/workspace
-uv run --with "reportlab<5" --with pypdf python scripts/cv.py check /path/to/workspace
-uv run --with "reportlab<5" --with pypdf python scripts/cv.py render /path/to/workspace
-uv run --with "reportlab<5" --with pypdf python scripts/cv.py diff /path/to/workspace
+uv run --with "reportlab==4.5.1" --with "pypdf==6.21.4" python scripts/cv.py init /path/to/workspace
+uv run --with "reportlab==4.5.1" --with "pypdf==6.21.4" python scripts/cv.py check /path/to/workspace
+uv run --with "reportlab==4.5.1" --with "pypdf==6.21.4" python scripts/cv.py render /path/to/workspace
+uv run --with "reportlab==4.5.1" --with "pypdf==6.21.4" python scripts/cv.py diff /path/to/workspace
 ```
 
 The workspace file contract is in [references/workspace-files.md](references/workspace-files.md). The senior CV guidelines are in [references/best-practices.md](references/best-practices.md).
@@ -134,7 +134,7 @@ The workspace file contract is in [references/workspace-files.md](references/wor
 ## Development
 
 ```bash
-uv run --with "reportlab<5" --with pypdf python -m unittest discover -s scripts -p 'test_*.py'
+uv run --with "reportlab==4.5.1" --with "pypdf==6.21.4" python -m unittest discover -s scripts -p 'test_*.py'
 ```
 
 ## License

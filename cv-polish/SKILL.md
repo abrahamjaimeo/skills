@@ -27,13 +27,13 @@ Outputs in the user's workspace folder:
 
 The script is `scripts/cv.py` beside this file, written below as `$CV`. Resolve it once to an absolute path from where this `SKILL.md` was loaded, and call it by full path. Its commands are `init <ws>`, `check <ws>`, `render <ws>` and `diff <ws>`.
 
-It requires Python 3.9+ with `reportlab` (`reportlab<5` on Python 3.9) and `pypdf`. Run it without modifying the system Python, so you leave the user's environment clean:
+It requires Python 3.9+ with `reportlab` 4.5.1 and `pypdf` 6.21.4. Run it without modifying the system Python, so you leave the user's environment clean:
 
 ```bash
-uv run --with "reportlab<5" --with pypdf python $CV <command> <ws>
+uv run --with "reportlab==4.5.1" --with "pypdf==6.21.4" python $CV <command> <ws>
 ```
 
-Without `uv`, create a disposable venv (for example `python3 -m venv <ws>/.venv && <ws>/.venv/bin/pip install "reportlab<5" pypdf`) and run `<ws>/.venv/bin/python $CV <command> <ws>`.
+Without `uv`, create a disposable venv (for example `python3 -m venv <ws>/.venv && <ws>/.venv/bin/pip install "reportlab==4.5.1" "pypdf==6.21.4"`) and run `<ws>/.venv/bin/python $CV <command> <ws>`.
 
 ## Golden rules
 
