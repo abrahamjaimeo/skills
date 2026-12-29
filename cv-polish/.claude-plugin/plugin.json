@@ -1,0 +1,22 @@
+{
+  "name": "cv-polish",
+  "displayName": "CV Polish",
+  "version": "1.0.0",
+  "description": "Audits a senior CV, confirms every claim with you in an interview, and produces a one-page PDF with a list of every change. Never invents numbers.",
+  "author": {
+    "name": "abrahamjaimeo",
+    "url": "https://github.com/abrahamjaimeo"
+  },
+  "homepage": "https://github.com/abrahamjaimeo/skills/tree/main/cv-polish",
+  "repository": "https://github.com/abrahamjaimeo/skills",
+  "license": "MIT",
+  "keywords": [
+    "cv",
+    "resume",
+    "ats",
+    "career",
+    "pdf"
+  ],
+  "documentationUrl": "https://github.com/abrahamjaimeo/skills/blob/main/cv-polish/README.md",
+  "supportUrl": "https://github.com/abrahamjaimeo/skills/issues"
+}

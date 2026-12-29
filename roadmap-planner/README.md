@@ -86,10 +86,23 @@ Your priorities stay as you wrote them. The reply tells you which item has to wa
 - Optional: to explore with Gemini, the [coordinator](../coordinator/) skill installed next to this one and Google's `agy` CLI.
 - Python 3.9 or newer, standard library only.
 
+## What it runs, writes and sends
+
+- **Runs:** `scripts/roadmap.py`, Python standard library only, no network.
+- **Writes:** only in the roadmap folder, `roadmap/` by default.
+- **Sends:** when it explores, it may do web searches for market facts, without private project details. If you ask for Gemini, it passes small questions to Google's `agy` CLI through the coordinator skill. Nothing else leaves Claude Code.
+
 ## Install
 
 ```bash
 npx -y skills add abrahamjaimeo/skills --skill roadmap-planner --agent claude-code
+```
+
+Or as a Claude Code plugin:
+
+```
+/plugin marketplace add abrahamjaimeo/skills
+/plugin install roadmap-planner@abrahamjaimeo-skills
 ```
 
 Or copy the `roadmap-planner/` folder of [abrahamjaimeo/skills](https://github.com/abrahamjaimeo/skills) into `~/.claude/skills/`.

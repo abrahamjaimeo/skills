@@ -1,0 +1,22 @@
+{
+  "name": "coordinator",
+  "displayName": "Coordinator",
+  "version": "1.0.0",
+  "description": "Plans multi-task engineering work, delegates it to other agents, has a different model review every result, and reports. Uses many times the tokens of a single agent.",
+  "author": {
+    "name": "abrahamjaimeo",
+    "url": "https://github.com/abrahamjaimeo"
+  },
+  "homepage": "https://github.com/abrahamjaimeo/skills/tree/main/coordinator",
+  "repository": "https://github.com/abrahamjaimeo/skills",
+  "license": "MIT",
+  "keywords": [
+    "orchestration",
+    "delegation",
+    "multi-agent",
+    "code-review",
+    "subagents"
+  ],
+  "documentationUrl": "https://github.com/abrahamjaimeo/skills/blob/main/coordinator/README.md",
+  "supportUrl": "https://github.com/abrahamjaimeo/skills/issues"
+}

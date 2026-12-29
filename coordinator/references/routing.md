@@ -76,7 +76,7 @@ Leave out the plan, the other tasks, the history and anything the agent does not
 - **Other vendors**: `python3 $CO/ledger.py brief T-014 > <scratch folder>/T-014.md`, then `models.py run --brief` with that file. Its name is the label in the trace.
 - **Scouts, voters and sweep reviewers** have no task. Put the one question, the exact places to look and "answer in at most 10 lines" in the prompt, and nothing else.
 
-**Use the leanest agent type.** What an agent loads before it starts is paid again on every step, and a general agent with every tool loads several times more than one with a short tool list. Use `coordinator-worker` for workers and reviewers and `coordinator-reader` for scouts if the Agent tool lists them (see "Lean agents" in the README). If not, take the type with the fewest tools that can do the job. A task that needs a connector or a browser tool takes a type that has it.
+**Use the leanest agent type.** What an agent loads before it starts is paid again on every step, and a general agent with every tool loads several times more than one with a short tool list. Use `coordinator-worker` for workers and reviewers and `coordinator-reader` for scouts if the Agent tool lists them, also as `coordinator:coordinator-worker` and `coordinator:coordinator-reader` in a plugin install (see "Lean agents" in the README). If not, take the type with the fewest tools that can do the job. A task that needs a connector or a browser tool takes a type that has it.
 
 ## Limits
 

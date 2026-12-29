@@ -1,0 +1,22 @@
+{
+  "name": "roadmap-planner",
+  "displayName": "Roadmap Planner",
+  "version": "1.0.0",
+  "description": "Turns a backlog or a project into a prioritized roadmap with prerequisites, milestones and an HTML report with a Gantt chart.",
+  "author": {
+    "name": "abrahamjaimeo",
+    "url": "https://github.com/abrahamjaimeo"
+  },
+  "homepage": "https://github.com/abrahamjaimeo/skills/tree/main/roadmap-planner",
+  "repository": "https://github.com/abrahamjaimeo/skills",
+  "license": "MIT",
+  "keywords": [
+    "roadmap",
+    "planning",
+    "prioritization",
+    "gantt",
+    "milestones"
+  ],
+  "documentationUrl": "https://github.com/abrahamjaimeo/skills/blob/main/roadmap-planner/README.md",
+  "supportUrl": "https://github.com/abrahamjaimeo/skills/issues"
+}

@@ -103,10 +103,23 @@ It never says "safe" or "ready". The worst flag that stands sets the verdict.
 
 Claude Code. Other agents that load `SKILL.md` skills and can start subagents may work. No scripts, no dependencies. Optional: to run the agents on Gemini, install the [coordinator](../coordinator/) skill next to this one and Google's `agy` CLI.
 
+## What it runs, writes and sends
+
+- **Runs:** no scripts of its own. It starts at most 10 read-only agents in your Claude Code session.
+- **Writes:** only inside `foresight/` in your project.
+- **Sends:** it may do a web search when an outside fact decides a flag, without secrets or personal data. If you ask for Gemini, it passes one section of the design at a time to Google's `agy` CLI through the coordinator skill. Nothing else leaves Claude Code.
+
 ## Install
 
 ```bash
 npx -y skills add abrahamjaimeo/skills --skill foresight --agent claude-code
+```
+
+Or as a Claude Code plugin:
+
+```
+/plugin marketplace add abrahamjaimeo/skills
+/plugin install foresight@abrahamjaimeo-skills
 ```
 
 Or copy the `foresight/` folder of [abrahamjaimeo/skills](https://github.com/abrahamjaimeo/skills) into `~/.claude/skills/`.

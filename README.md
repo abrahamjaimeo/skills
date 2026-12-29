@@ -58,9 +58,22 @@ npx -y skills add abrahamjaimeo/skills --skill foresight --agent claude-code
 npx -y skills add abrahamjaimeo/skills --skill coordinator --agent claude-code
 ```
 
+Or as Claude Code plugins, one per skill:
+
+```
+/plugin marketplace add abrahamjaimeo/skills
+/plugin install foresight@abrahamjaimeo-skills
+```
+
+Use one method or the other. Installing the same skill both ways lists it twice.
+
 ## Also in this repository
 
 [cv-polish](cv-polish/) is a separate skill that does not work with the others. It audits and polishes a senior CV through a fact-checking interview. Its [README](cv-polish/README.md) explains how it works and how to install it.
+
+## Contributing
+
+Ideas, bug reports and small fixes are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

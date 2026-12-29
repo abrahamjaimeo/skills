@@ -1,0 +1,22 @@
+{
+  "name": "foresight",
+  "displayName": "Foresight",
+  "version": "1.0.0",
+  "description": "Premortem for a design, feature or roadmap before you build it: small agents work out how it could fail and return risks ranked critical, high, medium or low.",
+  "author": {
+    "name": "abrahamjaimeo",
+    "url": "https://github.com/abrahamjaimeo"
+  },
+  "homepage": "https://github.com/abrahamjaimeo/skills/tree/main/foresight",
+  "repository": "https://github.com/abrahamjaimeo/skills",
+  "license": "MIT",
+  "keywords": [
+    "premortem",
+    "design-review",
+    "risk",
+    "planning",
+    "subagents"
+  ],
+  "documentationUrl": "https://github.com/abrahamjaimeo/skills/blob/main/foresight/README.md",
+  "supportUrl": "https://github.com/abrahamjaimeo/skills/issues"
+}

@@ -156,12 +156,26 @@ Vendor CLI flags change between releases. The adapters in `scripts/models.py` we
 
 `python3 scripts/models.py probe --write <ledger>/MODELS.md` asks each CLI to answer and marks the ones that do not (not installed, not logged in, no network) as disabled in that project. The ledger refuses to give work to a disabled row, and `ledger.py status` lists `models_enabled` and `models_disabled`. The delivery report shows a "Providers used" figure taken from who worked on and reviewed each task. `opencode` and `aider` are detected and listed in the registry as "(no adapter)": the coordinator cannot run them yet.
 
+## What it runs, writes and sends
+
+- **Runs:** the Python scripts in `scripts/`, `git`, your project's own test commands, Claude subagents and, if you have them, the `codex`, `gemini`, `agy` and `cursor-agent` CLIs.
+- **Writes:** the ledger, reports, and code in git worktrees.
+- **Sends:** a brief and the files a worker reads go to the vendor whose CLI runs it. Remove a row from `MODELS.md` to forbid a model. A report loads fonts from Google Fonts and Mermaid from cdnjs when you open it.
+- **Reads:** this session's Claude Code transcripts on your machine, to count tokens. It saves numbers, agent labels and model names only.
+
 ## Install
 
 With the [`skills` CLI](https://skills.sh):
 
 ```bash
 npx -y skills add abrahamjaimeo/skills --skill coordinator --agent claude-code
+```
+
+Or as a Claude Code plugin:
+
+```
+/plugin marketplace add abrahamjaimeo/skills
+/plugin install coordinator@abrahamjaimeo-skills
 ```
 
 Or copy the `coordinator/` folder of [abrahamjaimeo/skills](https://github.com/abrahamjaimeo/skills) into `~/.claude/skills/`.
@@ -187,7 +201,7 @@ Each agent gets one small task and reads one page: that task's section of the le
 
 ### Lean agents
 
-An agent pays for its tool list again on every step. With many connectors installed, a general agent can start at several times the size of one with a short tool list. This skill includes two agent types with only the basic tools. Copy them once, then start a new session:
+An agent pays for its tool list again on every step. With many connectors installed, a general agent can start at several times the size of one with a short tool list. This skill includes two agent types with only the basic tools. The plugin install loads them for you. With any other install, copy them once, then start a new session:
 
 ```bash
 mkdir -p ~/.claude/agents && cp ~/.claude/skills/coordinator/agents/*.md ~/.claude/agents/

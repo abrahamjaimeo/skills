@@ -1,0 +1,26 @@
+{
+  "name": "abrahamjaimeo-skills",
+  "description": "Agent skills for planning, checking and carrying out work with Claude Code.",
+  "owner": {
+    "name": "abrahamjaimeo",
+    "url": "https://github.com/abrahamjaimeo"
+  },
+  "plugins": [
+    {
+      "name": "foresight",
+      "source": "./foresight"
+    },
+    {
+      "name": "roadmap-planner",
+      "source": "./roadmap-planner"
+    },
+    {
+      "name": "coordinator",
+      "source": "./coordinator"
+    },
+    {
+      "name": "cv-polish",
+      "source": "./cv-polish"
+    }
+  ]
+}

@@ -75,10 +75,23 @@ For example, if you say "I led 12 engineers", the CV can say "Led 12 engineers".
 - Python 3.9 or newer, with `reportlab` (`reportlab<5` on Python 3.9) and `pypdf`. Run via `uv` without touching system Python, or in a virtual environment.
 - Optional: `pdftoppm` (from Poppler) to convert the rendered PDF to a PNG for visual review when the host has no built-in PDF viewer.
 
+## What it runs, writes and sends
+
+- **Runs:** `scripts/cv.py`, on your machine. `uv` or `pip` downloads `reportlab` and `pypdf` from PyPI the first time.
+- **Writes:** only in a workspace folder outside any repository, such as `~/cv-polish/<name>`.
+- **Sends:** the script sends nothing. Your CV is read by Claude in your own session, like any file you open there.
+
 ## Install
 
 ```bash
 npx -y skills add abrahamjaimeo/skills --skill cv-polish --agent claude-code
+```
+
+Or as a Claude Code plugin:
+
+```
+/plugin marketplace add abrahamjaimeo/skills
+/plugin install cv-polish@abrahamjaimeo-skills
 ```
 
 Or copy the `cv-polish/` folder of [abrahamjaimeo/skills](https://github.com/abrahamjaimeo/skills) into `~/.claude/skills/`.
