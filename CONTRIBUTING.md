@@ -5,7 +5,7 @@ Thanks for helping. Bug reports, ideas and small fixes are all welcome, in Engli
 ## Where to start
 
 - **Found a bug, or a skill did something odd?** [Open an issue](https://github.com/abrahamjaimeo/skills/issues) with the skill's name, your Claude Code version, what you asked and what happened. Remove private data first: skill output often quotes your project.
-- **Want to write code or text?** Look for issues labelled `good first issue`.
+- **Want to fix something small?** Open a pull request directly.
 - **Want to add a skill or change how one behaves?** Open an issue before you write it, so nobody works for nothing.
 
 ## Try your change
