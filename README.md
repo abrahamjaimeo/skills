@@ -5,7 +5,7 @@ Agent skills for Claude Code.
 | Skill | What it does |
 |---|---|
 | [roadmap-planner](roadmap-planner/) | Decides what to build and in what order. Give it your roadmap and guidelines, or ask it to explore, and it returns an HTML roadmap with a Gantt chart, execution order, prerequisites and milestones. |
-| [foresight](foresight/) | Runs a premortem on a design, feature or roadmap before you build it. Small agents work out how it could fail, and you get risks ranked critical, high, medium or low. |
+| [foresight-premortem](foresight-premortem/) | Runs a premortem on a design, feature or roadmap before you build it. Small agents work out how it could fail, and you get risks ranked critical, high, medium or low. |
 | [coordinator](coordinator/) | Carries out multi-task work through other agents: plans, delegates, reviews every result and reports. Uses many times the tokens of a single agent. |
 
 ## Which one to use
@@ -13,7 +13,7 @@ Agent skills for Claude Code.
 | You have | You want | Use | You get |
 |---|---|---|---|
 | An idea, a backlog or a project | To know what to build first | roadmap-planner | `roadmap.json` and an HTML report with a Gantt chart |
-| A design or roadmap, not built yet | To know how it could fail | foresight | `report.md` with ranked risks |
+| A design or roadmap, not built yet | To know how it could fail | foresight-premortem | `report.md` with ranked risks |
 | Approved work with several tasks | It built, reviewed and reported | coordinator | Reviewed commits on a branch and an HTML delivery report |
 
 ## How they fit together
@@ -24,7 +24,7 @@ The three skills can follow one another. Each also installs and works alone, and
 flowchart TB
     idea["Idea, backlog or project"] --> planner["<b>roadmap-planner</b><br/>What to build, in what order"]
     planner --> roadmap[/"roadmap.json<br/>HTML report with Gantt chart"/]
-    roadmap --> foresight["<b>foresight</b><br/>How could this fail?"]
+    roadmap --> foresight["<b>foresight-premortem</b><br/>How could this fail?"]
     design["A design you already have"] --> foresight
     foresight --> risks[/"report.md<br/>Risks, critical to low"/]
     risks --> choose{"You choose what to act on"}
@@ -51,7 +51,7 @@ npx -y skills add abrahamjaimeo/skills --skill roadmap-planner --agent claude-co
 ```
 
 ```bash
-npx -y skills add abrahamjaimeo/skills --skill foresight --agent claude-code
+npx -y skills add abrahamjaimeo/skills --skill foresight-premortem --agent claude-code
 ```
 
 ```bash

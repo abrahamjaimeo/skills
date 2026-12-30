@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "foresight-premortem",
-      "source": "./foresight"
+      "source": "./foresight-premortem"
     },
     {
       "name": "roadmap-planner",

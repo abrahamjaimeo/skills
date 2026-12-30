@@ -1,11 +1,11 @@
 ---
-name: foresight
+name: foresight-premortem
 description: >-
   Runs a premortem on a design, feature, roadmap or project that is not built yet: assumes it is months later and it failed in production, sends subagents to find how (security, database, performance, observability and more), and returns flags ranked critical, high, medium or low. Use whenever the user says "foresight", asks for a "premortem", "what could go wrong with this design", "poke holes in this plan before we build it", or says "haz un premortem", "qué puede salir mal con este diseño", "encuentra huecos en este diseño". Do not use it to create or reorder a roadmap, build or fix anything, or review code that already exists.
 license: MIT
 ---
 
-# Foresight
+# Foresight Premortem
 
 A premortem: value your design while it is still alive.
 

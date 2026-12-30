@@ -13,14 +13,14 @@ Thanks for helping. Bug reports, ideas and small fixes are all welcome, in Engli
 Clone the repository, then start Claude Code in any test project with your copy of the skill:
 
 ```bash
-claude --plugin-dir /path/to/skills/foresight
+claude --plugin-dir /path/to/skills/foresight-premortem
 ```
 
 `--plugin-dir` lasts for that session only. If you already have the skill installed, turn that copy off first, so you know which one answers.
 
 ## Before you open a pull request
 
-1. Run the unit tests of the skill you touched. foresight has none.
+1. Run the unit tests of the skill you touched. foresight-premortem has none.
 
    ```bash
    python3 -m unittest discover -s roadmap-planner/scripts -p 'test_*.py'
@@ -37,14 +37,14 @@ claude --plugin-dir /path/to/skills/foresight
 2. Check the plugin files:
 
    ```bash
-   claude plugin validate ./foresight --strict --profile directory
+   claude plugin validate ./foresight-premortem --strict --profile directory
    ```
 
-3. If you changed a `SKILL.md`, say in the pull request what you asked Claude and what it did before and after. The eval cases help (in each skill's `evals/`, and in `evals/foresight/` for foresight), but they start real agent runs and cost tokens, so running them is optional.
+3. If you changed a `SKILL.md`, say in the pull request what you asked Claude and what it did before and after. The eval cases help (in each skill's `evals/`, and in `evals/foresight-premortem/` for foresight-premortem), but they start real agent runs and cost tokens, so running them is optional.
 
 ## Rules
 
-- **One skill, one job.** A skill must not overlap with another one here. If you change a `description`, check the messages in [evals/foresight/triggers.md](evals/foresight/triggers.md): the right skill must still start.
+- **One skill, one job.** A skill must not overlap with another one here. If you change a `description`, check the messages in [evals/foresight-premortem/triggers.md](evals/foresight-premortem/triggers.md): the right skill must still start.
 - **No real people and no private data**, in examples and tests too. Use placeholders such as John Doe and `example.com`.
 - **No new dependencies** without an issue first. The roadmap-planner and coordinator scripts use only the Python standard library.
 - **Keep the README true.** If a skill starts to run, write or send something new, add it under "What it runs, writes and sends". Update the diagrams when the flow changes.

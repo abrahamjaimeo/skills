@@ -1,4 +1,4 @@
-# foresight
+# foresight-premortem
 
 **Value your design while it is still alive.**
 
@@ -38,7 +38,7 @@ No agent sees the conversation, the whole design or another agent's answer. A ch
 ```mermaid
 sequenceDiagram
     participant You
-    participant F as foresight
+    participant F as foresight-premortem
     participant L as Lens agents
     participant C as Challengers
     You->>F: Premortem of docs/passkey.md
@@ -112,7 +112,7 @@ Claude Code. Other agents that load `SKILL.md` skills and can start subagents ma
 ## Install
 
 ```bash
-npx -y skills add abrahamjaimeo/skills --skill foresight --agent claude-code
+npx -y skills add abrahamjaimeo/skills --skill foresight-premortem --agent claude-code
 ```
 
 Or as a Claude Code plugin:
@@ -122,13 +122,13 @@ Or as a Claude Code plugin:
 /plugin install foresight-premortem@abrahamjaimeo-skills
 ```
 
-Or copy the `foresight/` folder of [abrahamjaimeo/skills](https://github.com/abrahamjaimeo/skills) into `~/.claude/skills/`.
+Or copy the `foresight-premortem/` folder of [abrahamjaimeo/skills](https://github.com/abrahamjaimeo/skills) into `~/.claude/skills/`.
 
 ## First use
 
 > Haz un premortem de docs/passkey.md
 
-> Use foresight on docs/passkey.md
+> Use foresight-premortem on docs/passkey.md
 
 > What could go wrong with the share-links item in roadmap/roadmap.json?
 
@@ -139,10 +139,10 @@ You get `foresight/<name>/report.md`: the verdict, each flag with its category, 
 | Question | Skill |
 |---|---|
 | What do we build, and in what order? | [roadmap-planner](../roadmap-planner/) |
-| How will this design fail? | foresight |
+| How will this design fail? | foresight-premortem |
 | Build it and review it | [coordinator](../coordinator/) |
 
-Each installs and works alone. foresight reads a roadmap but never edits it, and never starts another skill.
+Each installs and works alone. foresight-premortem reads a roadmap but never edits it, and never starts another skill.
 
 ## What it costs
 
@@ -156,7 +156,7 @@ At most 4 agents for a small feature, 7 for one that touches login, money, data 
 
 ## Development
 
-Behaviour evals are in the repository's [evals/foresight](https://github.com/abrahamjaimeo/skills/tree/main/evals/foresight) folder, in the format of Claude Code's plugin eval runner. Copy that folder into a scratch copy of the plugin as `evals/` to run them. They start real agent runs and cost tokens. Its `triggers.md` lists messages to check which skill starts when all three are installed.
+Behaviour evals are in the repository's [evals/foresight-premortem](https://github.com/abrahamjaimeo/skills/tree/main/evals/foresight-premortem) folder, in the format of Claude Code's plugin eval runner. Copy that folder into a scratch copy of the plugin as `evals/` to run them. They start real agent runs and cost tokens. Its `triggers.md` lists messages to check which skill starts when all three are installed.
 
 ## License
 
