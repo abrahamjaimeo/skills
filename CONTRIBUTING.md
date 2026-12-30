@@ -42,7 +42,7 @@ claude --plugin-dir /path/to/skills/foresight-premortem
 
    For foresight-premortem, the warning about a missing icon is expected: its icon is kept in the directory's portal.
 
-3. If you changed a `SKILL.md`, say in the pull request what you asked Claude and what it did before and after. The eval cases help (in each skill's `evals/`, and in `evals/foresight-premortem/` for foresight-premortem), but they start real agent runs and cost tokens, so running them is optional.
+3. If you changed a `SKILL.md`, say in the pull request what you asked Claude and what it did before and after. The eval cases help (in each skill's `evals/`, and in `evals/foresight-premortem/` for foresight-premortem), but they start real agent runs and cost tokens, so running them is optional. To run the foresight-premortem ones, copy that folder into a scratch copy of the plugin as `evals/`.
 
 ## Rules
 

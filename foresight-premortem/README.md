@@ -101,28 +101,17 @@ It never says "safe" or "ready". The worst flag that stands sets the verdict.
 
 ## Requirements
 
-Claude Code. Other agents that load `SKILL.md` skills and can start subagents may work. No scripts, no dependencies.
+Claude Code. No scripts, no dependencies.
 
 ## What it runs, writes and sends
 
-- **Runs:** no scripts of its own. It starts at most 10 read-only agents in your Claude Code session.
+- **Runs:** no scripts of its own. It uses at most 10 read-only subagents inside your session.
 - **Writes:** only inside `foresight/` in your project.
 - **Sends:** it may do a web search when an outside fact decides a flag, without secrets or personal data. Nothing else leaves Claude Code. See [PRIVACY.md](PRIVACY.md).
 
 ## Install
 
-```bash
-npx -y skills add abrahamjaimeo/skills --skill foresight-premortem --agent claude-code
-```
-
-Or as a Claude Code plugin:
-
-```
-/plugin marketplace add abrahamjaimeo/skills
-/plugin install foresight-premortem@abrahamjaimeo-skills
-```
-
-Or copy the `foresight-premortem/` folder of [abrahamjaimeo/skills](https://github.com/abrahamjaimeo/skills) into `~/.claude/skills/`.
+The steps are on the [repository page](https://github.com/abrahamjaimeo/skills#install).
 
 ## First use
 
@@ -153,10 +142,6 @@ At most 4 agents for a small feature, 7 for one that touches login, money, data 
 - Flags are hypotheses about something that does not exist yet.
 - It examines only the lenses it lists. No critical flags does not mean the design is safe.
 - Medium and low flags are not challenged by a second agent unless they started higher.
-
-## Development
-
-Behaviour evals are in the repository's [evals/foresight-premortem](https://github.com/abrahamjaimeo/skills/tree/main/evals/foresight-premortem) folder, in the format of Claude Code's plugin eval runner. Copy that folder into a scratch copy of the plugin as `evals/` to run them. They start real agent runs and cost tokens. Its `triggers.md` lists messages to check which skill starts when all three are installed.
 
 ## License
 

@@ -26,7 +26,7 @@ May open: src/session.js lines 1-40
 - "May open" names at most three files, with line ranges. Often none.
 - Repeat a fact in two sections when both need it. Never write "see the section above".
 
-Find the line range of each section with `grep -n '^## ' context.md`.
+To get the line range of each section, search the file for the lines that start with `## `.
 
 ## Round 1 brief
 
