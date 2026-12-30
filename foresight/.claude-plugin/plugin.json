@@ -1,5 +1,5 @@
 {
-  "name": "foresight",
+  "name": "foresight-premortem",
   "displayName": "Foresight",
   "version": "1.0.0",
   "description": "Premortem for a design, feature or roadmap before you build it: small agents work out how it could fail and return risks ranked critical, high, medium or low.",

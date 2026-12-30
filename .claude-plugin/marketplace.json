@@ -7,7 +7,7 @@
   },
   "plugins": [
     {
-      "name": "foresight",
+      "name": "foresight-premortem",
       "source": "./foresight"
     },
     {

@@ -119,7 +119,7 @@ Or as a Claude Code plugin:
 
 ```
 /plugin marketplace add abrahamjaimeo/skills
-/plugin install foresight@abrahamjaimeo-skills
+/plugin install foresight-premortem@abrahamjaimeo-skills
 ```
 
 Or copy the `foresight/` folder of [abrahamjaimeo/skills](https://github.com/abrahamjaimeo/skills) into `~/.claude/skills/`.
@@ -156,7 +156,7 @@ At most 4 agents for a small feature, 7 for one that touches login, money, data 
 
 ## Development
 
-Behaviour evals are in `evals/`, in the format of Claude Code's plugin eval runner. They start real agent runs and cost tokens. `evals/triggers.md` lists messages to check which skill starts when all three are installed.
+Behaviour evals are in the repository's [evals/foresight](https://github.com/abrahamjaimeo/skills/tree/main/evals/foresight) folder, in the format of Claude Code's plugin eval runner. Copy that folder into a scratch copy of the plugin as `evals/` to run them. They start real agent runs and cost tokens. Its `triggers.md` lists messages to check which skill starts when all three are installed.
 
 ## License
 

@@ -40,11 +40,11 @@ claude --plugin-dir /path/to/skills/foresight
    claude plugin validate ./foresight --strict --profile directory
    ```
 
-3. If you changed a `SKILL.md`, say in the pull request what you asked Claude and what it did before and after. The cases in `evals/` help, but they start real agent runs and cost tokens, so running them is optional.
+3. If you changed a `SKILL.md`, say in the pull request what you asked Claude and what it did before and after. The eval cases help (in each skill's `evals/`, and in `evals/foresight/` for foresight), but they start real agent runs and cost tokens, so running them is optional.
 
 ## Rules
 
-- **One skill, one job.** A skill must not overlap with another one here. If you change a `description`, check the messages in [foresight/evals/triggers.md](foresight/evals/triggers.md): the right skill must still start.
+- **One skill, one job.** A skill must not overlap with another one here. If you change a `description`, check the messages in [evals/foresight/triggers.md](evals/foresight/triggers.md): the right skill must still start.
 - **No real people and no private data**, in examples and tests too. Use placeholders such as John Doe and `example.com`.
 - **No new dependencies** without an issue first. The roadmap-planner and coordinator scripts use only the Python standard library.
 - **Keep the README true.** If a skill starts to run, write or send something new, add it under "What it runs, writes and sends". Update the diagrams when the flow changes.

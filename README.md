@@ -62,7 +62,7 @@ Or as Claude Code plugins, one per skill:
 
 ```
 /plugin marketplace add abrahamjaimeo/skills
-/plugin install foresight@abrahamjaimeo-skills
+/plugin install foresight-premortem@abrahamjaimeo-skills
 ```
 
 Use one method or the other. Installing the same skill both ways lists it twice.
