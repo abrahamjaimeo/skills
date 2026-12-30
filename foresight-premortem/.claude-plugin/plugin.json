@@ -1,7 +1,7 @@
 {
   "name": "foresight-premortem",
   "displayName": "Foresight Premortem",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Premortem for a design, feature or roadmap before you build it: small agents work out how it could fail and return risks ranked critical, high, medium or low.",
   "author": {
     "name": "abrahamjaimeo",

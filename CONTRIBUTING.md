@@ -37,8 +37,10 @@ claude --plugin-dir /path/to/skills/foresight-premortem
 2. Check the plugin files:
 
    ```bash
-   claude plugin validate ./foresight-premortem --strict --profile directory
+   claude plugin validate ./foresight-premortem --profile directory
    ```
+
+   For foresight-premortem, the warning about a missing icon is expected: its icon is kept in the directory's portal.
 
 3. If you changed a `SKILL.md`, say in the pull request what you asked Claude and what it did before and after. The eval cases help (in each skill's `evals/`, and in `evals/foresight-premortem/` for foresight-premortem), but they start real agent runs and cost tokens, so running them is optional.
 
