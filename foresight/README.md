@@ -101,13 +101,13 @@ It never says "safe" or "ready". The worst flag that stands sets the verdict.
 
 ## Requirements
 
-Claude Code. Other agents that load `SKILL.md` skills and can start subagents may work. No scripts, no dependencies. Optional: to run the agents on Gemini, install the [coordinator](../coordinator/) skill next to this one and Google's `agy` CLI.
+Claude Code. Other agents that load `SKILL.md` skills and can start subagents may work. No scripts, no dependencies.
 
 ## What it runs, writes and sends
 
 - **Runs:** no scripts of its own. It starts at most 10 read-only agents in your Claude Code session.
 - **Writes:** only inside `foresight/` in your project.
-- **Sends:** it may do a web search when an outside fact decides a flag, without secrets or personal data. If you ask for Gemini, it passes one section of the design at a time to Google's `agy` CLI through the coordinator skill. Nothing else leaves Claude Code.
+- **Sends:** it may do a web search when an outside fact decides a flag, without secrets or personal data. Nothing else leaves Claude Code. See [PRIVACY.md](PRIVACY.md).
 
 ## Install
 
