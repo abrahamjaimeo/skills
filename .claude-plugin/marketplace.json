@@ -22,5 +22,8 @@
       "name": "cv-polish",
       "source": "./cv-polish"
     }
-  ]
+  ],
+  "renames": {
+    "foresight": "foresight-premortem"
+  }
 }
