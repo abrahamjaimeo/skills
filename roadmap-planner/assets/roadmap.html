@@ -556,8 +556,8 @@ function drawGraph() {
 
 const MARKS = {added: "+", changed: "~", same: ""}, STATES = {added: T.newPart, changed: T.changedPart, same: T.oldPart};
 /**
- * Give every node of a Why Map a column and every edge a kind of route. A node stands one column after what leads to it,
- * or right below or above it when that is the next lane, which keeps the map narrow. An edge back to an earlier step does not push it.
+ * Give every node of a Why Map a column and every edge a kind of route. A node stands after what leads to it in its own lane,
+ * and as near as it can to what leads to it from other lanes, which keeps the map narrow. An edge back to an earlier step does not move it.
  */
 function readMap(map) {
   let count = 0;
@@ -578,8 +578,10 @@ function readMap(map) {
   nodes.forEach(n => seen.has(n) || visit(n));
   const taken = new Map(), cell = (row, col) => taken.get(row + "," + col);
   order.forEach(n => {
-    edges.filter(e => e.b === n && !e.back).forEach(({a}) => { n.col = Math.max(n.col, a.col + (Math.abs(a.row - n.row) === 1 ? 0 : 1)); });
-    while (cell(n.row, n.col)) n.col++;
+    const before = edges.filter(e => e.b === n && !e.back).map(e => e.a), first = Math.max(0, ...before.filter(a => a.row === n.row).map(a => a.col + 1));
+    const near = before.filter(a => a.row !== n.row).map(a => a.col + (Math.abs(a.row - n.row) === 1 ? 0 : 1)).sort((a, b) => a - b), want = Math.max(first, near[near.length >> 1] || 0);
+    const free = nodes.map((_, i) => first + i).filter(col => !cell(n.row, col));
+    n.col = free.reduce((best, col) => Math.abs(col - want) < Math.abs(best - want) ? col : best);
     taken.set(n.row + "," + n.col, n);
   });
   edges.forEach(e => {
