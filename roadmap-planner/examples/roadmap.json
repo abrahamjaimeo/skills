@@ -6,8 +6,8 @@
   "lang": "en",
   "mode": "explore",
   "overview": {
-    "headline": "Notes that a small team can **share, edit and pay for**, built on the accounts it already has.",
-    "fits": "Acme Notes is a single-user notes app today. This roadmap adds team sharing and billing on top of the editor and its note store.",
+    "headline": "Notes that a small team can **share, edit and pay for**, built on the editor and note store it already has.",
+    "fits": "Acme Notes is a single-user notes app today. This roadmap adds accounts, sync, team sharing and billing on top of the editor and its note store.",
     "use_cases": ["Sign in on a second device and find every note", "Share a note with a teammate and control who edits", "Restore a note deleted by mistake", "Pay for a team plan"],
     "parts": [
       {"id": "editor", "label": "Note editor"},

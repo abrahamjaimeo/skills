@@ -189,6 +189,12 @@
   .node.part .chip { display: table; margin: 0 0 4px; border: 1px solid var(--accent); }
   .key.new { background: var(--accent-soft); border: 2px dashed var(--accent); } .key.old { background: var(--surface); border: 1px solid var(--line-strong); border-left: 5px solid var(--line-strong); }
   .hl #overview .edge-line { opacity: .55; } .hl #overview .edge-tip { opacity: .7; }
+  /* phone: parts stack in wave order; the arrows give way to the "← source" lines in each card */
+  @media (max-width: 600px) {
+    #overview .gwrap:not(.paper) { flex-direction: column; align-items: stretch; width: auto; gap: 12px; }
+    #overview .gwrap:not(.paper) .wcol { width: auto; }
+    #overview .gwrap:not(.paper) :is(svg, .pass, h4) { display: none; }
+  }
   .date { white-space: nowrap; }
   .node.done { background: var(--surface-alt); } .node.doing { border-style: dashed; }
 
@@ -657,7 +663,7 @@ function wireDrawing() {
     $$(".slice", gantt).forEach(slice => slice.remove());
     drawGantt();
     drawGraph();
-    if (map) { map.style.zoom = ""; drawOverview(); if (on) map.style.zoom = Math.min(1, 690 / map.scrollWidth); }
+    if (map) { map.style.zoom = ""; map.classList.toggle("paper", on); drawOverview(); if (on) map.style.zoom = Math.min(1, 690 / map.scrollWidth); }
     if (on && gantt.offsetHeight > 780) sliceGantt(gantt);
     if (on) wrap.style.zoom = Math.min(1, 690 / wrap.scrollWidth);
   };
