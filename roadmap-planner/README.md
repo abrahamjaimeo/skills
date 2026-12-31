@@ -53,6 +53,8 @@ flowchart TB
     class later,items file
 ```
 
+The same evidence first feeds the outline, grouped into 3 to 7 blocks. The cut to 5 to 15 items happens in the detail stage, after you confirm the outline.
+
 The score orders the discussion, it does not decide. A prerequisite or a risk of losing data can go ahead of a higher score, and the roadmap says why.
 
 ### How the schedule is computed
