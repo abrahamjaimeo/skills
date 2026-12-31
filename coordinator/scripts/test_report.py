@@ -42,6 +42,52 @@ def base_report():
             "sections": [{"id": "s-flow", "title": "Flow", "mermaid": "graph LR; A-->B"}]}
 
 
+def why_map():
+    """A small Why Map: two lanes, one box of each state, and one line back."""
+    return {"why": "Anyone with the link could read a private note.", "lanes": ["API", "Store"],
+            "nodes": [{"id": "ask", "title": "Open a link", "lane": "API"},
+                      {"id": "check", "title": "Check the owner", "note": "before reading", "lane": "API", "state": "added", "why": "Nothing checked it."},
+                      {"id": "read", "title": "Read the note", "lane": "Store", "state": "changed", "why": "It now needs the owner."},
+                      {"id": "cache", "title": "Public cache", "lane": "Store", "state": "removed", "why": "It kept private notes."}],
+            "edges": [{"from": "ask", "to": "check", "label": "each time"}, {"from": "check", "to": "read", "label": "owner"},
+                      {"from": "ask", "to": "cache"}, {"from": "read", "to": "ask", "label": "note"}]}
+
+
+class WhyMapTest(unittest.TestCase):
+    def errors(self, **changes):
+        return "; ".join(report.why_map_errors("s", {**why_map(), **changes}))
+
+    def test_a_valid_map_passes_and_a_malformed_one_says_what_to_fix(self):
+        self.assertEqual(self.errors(), "")
+        nodes, edges = why_map()["nodes"], why_map()["edges"]
+        for changes, message in (
+                ({"why": " "}, "missing 'why'"),
+                ({"lanes": "API"}, "needs 'lanes'"),
+                ({"lanes": ["API", "Store", "Web"]}, "lane 'Web' has no node"),
+                ({"lanes": ["API"]}, "nodes[2] lane must be one of"),
+                ({"nodes": [{**nodes[0], "title": 5}]}, "must be text"),
+                ({"nodes": [*nodes, nodes[0]]}, "must not repeat"),
+                ({"nodes": [nodes[0], {**nodes[1], "why": ""}, *nodes[2:]]}, "nodes[1] is added, so it needs 'why'"),
+                ({"nodes": [{**nodes[0], "state": "new"}, *nodes[1:]]}, "nodes[0] state must be one of"),
+                ({"nodes": [{**node, "state": "same"} for node in nodes]}, "no node is added"),
+                ({"nodes": [{**nodes[1], "id": str(i)} for i in range(13)]}, "at most 12 nodes; got 13"),
+                ({"edges": [{"from": "ask", "to": "nowhere"}]}, "edges[0] must join two different nodes"),
+                ({"edges": [{"from": "ask", "to": "ask"}]}, "edges[0] must join two different nodes"),
+                ({"edges": [{**edges[0], "state": "new"}]}, "edges[0] state must be one of"),
+                ({"edges": [edges[0], edges[0]]}, "merge their labels")):
+            with self.subTest(message=message):
+                self.assertIn(message, self.errors(**changes))
+        self.assertIn("must be an object", report.why_map_errors("s", None)[0])
+
+    def test_a_delivery_with_finished_tasks_and_no_map_is_warned_about(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "report.json"
+            for change, warned in (({}, True), ({"kind": "proposal"}, False), ({"items": []}, False),
+                                   ({"sections": [{"id": "s", "title": "Why", "why_map": why_map()}]}, False)):
+                path.write_text(json.dumps({**base_report(), **change}), encoding="utf-8")
+                self.assertEqual("warning" in report.render(path), warned, change)
+
+
 class RenderTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

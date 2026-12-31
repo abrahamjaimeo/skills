@@ -163,6 +163,33 @@
   .shots figure { margin: 0; min-width: 0; } .shots figcaption { margin-bottom: 6px; font: 600 12px var(--font-mono); color: var(--accent-text); }
   .shots img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 4px; } .full .shots img { width: 100%; }
 
+  .map-why { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; margin-bottom: 16px; }
+  .map-why > b, .map-why > p { display: block; } .map-why > b { font-family: var(--font-display); color: var(--accent-text); }
+  .map { overflow-x: auto; } .map-stage { position: relative; }
+  .map-stage svg { position: absolute; inset: 0; overflow: visible; }
+  .lane { position: absolute; left: 0; right: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); }
+  .lane span, .cell-lane { font: 600 12px/1.4 var(--font-mono); color: var(--muted); }
+  .lane span { position: absolute; z-index: 1; top: 10px; left: 16px; padding-right: 6px; background: var(--bg); white-space: nowrap; }
+  .added { --tone: var(--ok-ink); --fill: var(--ok-bg); } .changed { --tone: var(--warn-ink); --fill: var(--warn-bg); }
+  .removed-part { --tone: var(--danger-ink); --fill: var(--danger-bg); } .same { --tone: var(--muted); --fill: var(--surface); }
+  .cell { position: absolute; z-index: 2; }
+  .node { position: relative; display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 14px 16px; border: 1.5px solid var(--tone); border-radius: 10px; background: var(--fill); font-size: 13px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+  .node.same { border-color: var(--line-strong); } .node.removed-part { border-style: dashed; } .node.removed-part b { text-decoration: line-through; }
+  .node b { font-family: var(--font-display); font-size: 15px; line-height: 1.3; color: var(--ink); }
+  .badge { display: inline-block; padding: 2px 7px; border: 1.5px solid var(--tone); border-radius: 5px; background: var(--fill); color: var(--tone); font: 700 11px/1.3 var(--font-mono); white-space: nowrap; }
+  .node .badge { position: absolute; top: -10px; right: 12px; }
+  .pill { position: absolute; z-index: 2; width: max-content; max-width: 116px; padding: 3px 8px; border: 1px solid var(--tone); border-radius: 12px; background: var(--surface); color: var(--ink); font: 500 11.5px/1.35 var(--font-mono); text-align: center; text-wrap: balance; transform: translate(-50%, -50%); }
+  .link { color: var(--tone); fill: none; stroke: currentColor; stroke-width: 1.8; } .link.removed-part { stroke-dasharray: 5 4; } .link .solid { fill: currentColor; stroke: none; }
+  .exits { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); list-style: none; } .cell-lane { display: none; }
+  .map.list .lane, .map.list .pill, .map.list svg { display: none; }
+  .map.list .cell { position: static; width: auto !important; height: auto !important; margin-top: 14px; } .map.list .cell-lane { display: block; margin: 0 0 12px; }
+  .map.list .exits { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font: 500 12px/1.5 var(--font-mono); color: var(--tone); }
+  .map.list .exits li { margin: 8px 0 0 16px; color: var(--tone); } .map.list .exits .next { margin-left: 0; text-align: center; } .map.list .exits .next i { display: block; font-size: 18px; line-height: 1; }
+  .exits i { font-style: normal; } .map.list .exits .next .to { display: none; }
+  .node-why, .map.list + .reasons { display: none; } .map.list .node-why { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tone); font-size: 14px; line-height: 1.5; color: var(--ink); }
+  .reasons { list-style: none; max-width: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px 28px; }
+  .reasons li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; } .reasons .badge { justify-self: start; margin-top: 2px; } .reasons b { font-family: var(--font-display); }
+
   .search { position: relative; display: flex; align-items: center; } .search svg { position: absolute; left: 10px; }
   .search input { height: 32px; width: 224px; padding: 0 12px 0 32px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: var(--ink); font: 12px var(--font-body); }
   .search input::placeholder { color: var(--muted); opacity: 1; }
@@ -200,7 +227,7 @@ const ICONS = {expand: "M15 3h6v6M21 3l-7 7M3 21l7-7M9 21H3v-6", close: "M14 10l
   play: "M6 3l14 9-14 9z", pause: "M7 4v16M17 4v16", code: "M18 16l4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16", check: "M20 6L9 17l-5-5",
   search: "M21 21l-4.3-4.3M19 11a8 8 0 11-16 0 8 8 0 0116 0z", moon: "M12 3a6 6 0 009 9 9 9 0 11-9-9z",
   sun: "M16 12a4 4 0 11-8 0 4 4 0 018 0zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"};
-const CHARTS = [], SEQUENCES = [];
+const CHARTS = [], SEQUENCES = [], MAPS = [];
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
@@ -472,6 +499,136 @@ function wireChart(box) {
   });
 }
 
+const MARKS = {added: "+", changed: "~", removed: "−", same: ""}, STATES = {added: "Added", changed: "Changed", removed: "Removed", same: "Unchanged"};
+const tone = state => state === "removed" ? "removed-part" : state; // .removed is the list of dropped entries
+/**
+ * Give every node of a Why Map a column and every edge a kind of route. A node stands one column after what leads to it,
+ * or right below or above it when that is the next lane, which keeps the map narrow. An edge back to an earlier step does not push it.
+ */
+function readMap(map) {
+  let count = 0;
+  const nodes = map.nodes.map(n => ({...n, state: n.state || "same", row: map.lanes.indexOf(n.lane), col: 0, out: []})), at = new Map(nodes.map(n => [n.id, n]));
+  nodes.forEach(n => { n.mark = n.state === "same" ? "" : `${MARKS[n.state]} ${++count}`; });
+  const edges = (map.edges || []).map(e => {
+    const a = at.get(e.from), b = at.get(e.to), either = state => a.state === state || b.state === state;
+    const edge = {a, b, label: e.label || "", state: e.state || (either("removed") ? "removed" : either("added") ? "added" : "same")};
+    a.out.push(edge);
+    return edge;
+  });
+  const order = [], open = new Set(), seen = new Set();
+  const visit = n => {
+    seen.add(n); open.add(n);
+    n.out.forEach(e => { e.back = open.has(e.b); if (!seen.has(e.b)) visit(e.b); });
+    open.delete(n); order.unshift(n);
+  };
+  nodes.forEach(n => seen.has(n) || visit(n));
+  const taken = new Map(), cell = (row, col) => taken.get(row + "," + col);
+  order.forEach(n => {
+    edges.filter(e => e.b === n && !e.back).forEach(({a}) => { n.col = Math.max(n.col, a.col + (Math.abs(a.row - n.row) === 1 ? 0 : 1)); });
+    while (cell(n.row, n.col)) n.col++;
+    taken.set(n.row + "," + n.col, n);
+  });
+  edges.forEach(e => {
+    const {a, b} = e;
+    e.route = a.row === b.row && b.col === a.col + 1 ? "straight" : a.col === b.col && Math.abs(a.row - b.row) === 1 && !edges.some(o => o.a === b && o.b === a && o.route === "drop") ? "drop" : "around";
+    e.up = b.row < a.row;
+    if (e.route === "around" && b.col !== a.col + 1) e.gutter = e.up ? a.row - 1 : a.row; // the space between lanes it runs along
+  });
+  return {lanes: map.lanes, nodes, edges, cell, cols: Math.max(...nodes.map(n => n.col)) + 1};
+}
+/** Lines run only between columns and between lanes, one track each, so none crosses a box or hides another. */
+function drawMap(box) {
+  const {lanes, nodes, edges, cell, cols} = MAPS[box.dataset.map], stage = box.firstElementChild, cells = $$(".cell", box), pills = $$(".pill", box), panels = $$(".lane", box);
+  const width = box.clientWidth, list = width < 640 && !box.closest(".full");
+  box.classList.toggle("list", list);
+  stage.style.cssText = "";
+  if (list) return;
+  const sum = numbers => numbers.reduce((a, b) => a + b, 0), most = numbers => Math.max(0, ...numbers), TRACK = 12, PAD = 18;
+  edges.forEach((e, i) => { e.pill = e.label ? pills[i] : null; e.w = e.pill?.offsetWidth || 0; e.h = e.pill?.offsetHeight || 0; });
+  const side = edges.filter(e => e.route !== "drop"), around = edges.filter(e => e.route === "around"), beside = side.filter(e => e.gutter == null), step = Math.max(28, most(beside.map(e => e.h)) + 6);
+  // where lines leave on the right and arrive on the left of each box: half a step apart, so the two never overlap
+  const spread = (own, key, shift, above) => {
+    const used = {true: 0, false: 0}, centred = !shift && !own.some(e => e.route === "straight");
+    own.forEach((e, i) => { e[key] = e.route === "straight" || centred && !i ? 0 : (above(e) ? -1 : 1) * (++used[above(e)] * step - shift); });
+  };
+  nodes.forEach(n => {
+    spread(side.filter(e => e.a === n), "y1", 0, e => e.up);
+    spread(side.filter(e => e.b === n), "y2", cell(n.row, n.col - 1) ? step / 2 : 0, e => e.b.row > e.a.row);
+  });
+  const gaps = Array.from({length: cols + 1}, (_, g) => {
+    const label = most(beside.filter(e => e.a.col + 1 === g).map(e => e.w)); // a line along a gutter carries its label there
+    const tracks = around.flatMap(e => [e.a.col + 1 === g && [e, "t1", e.y1], e.gutter != null && e.b.col === g && [e, "t2", e.y2]].filter(Boolean)).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
+    tracks.forEach(([e, key], i) => { e[key] = i; });
+    const last = g === cols, zone = label ? label + 24 : 14;
+    return {zone, w: g === 0 || last ? PAD + (tracks.length ? (last ? zone : 0) + tracks.length * TRACK + (last ? 0 : 14) : 0) : Math.max(44, zone + tracks.length * TRACK + 16)};
+  });
+  const nodeW = Math.min(270, Math.max(168, (width - sum(gaps.map(g => g.w)) - 2) / cols)), total = nodeW * cols + sum(gaps.map(g => g.w));
+  const left = col => sum(gaps.slice(0, col + 1).map(g => g.w)) + col * nodeW;
+  cells.forEach(el => { el.style.cssText = `width:${nodeW}px`; });
+  const rows = lanes.map((_, r) => most(nodes.map((n, i) => n.row === r ? Math.max(cells[i].offsetHeight, 2 * most(side.flatMap(e => [e.a === n ? Math.abs(e.y1) : 0, e.b === n ? Math.abs(e.y2) : 0])) + 28) : 0)));
+  const gutters = lanes.map((_, r) => {
+    const label = most(edges.filter(e => e.route === "drop" && Math.min(e.a.row, e.b.row) === r).map(e => e.h)), inside = around.filter(e => e.gutter === r);
+    let used = label ? label + 12 : 0;
+    inside.forEach(e => { const h = Math.max(TRACK, e.h + 8); e.track = used + h / 2; used += h; });
+    return {label: label ? label + 12 : 0, h: Math.max(r < lanes.length - 1 ? 22 : 0, used)};
+  });
+  const top = r => sum(rows.slice(0, r).map(h => h + 40 + PAD)) + sum(gutters.slice(0, r).map(g => g.h)), mid = r => top(r) + 40 + rows[r] / 2;
+  panels.forEach((el, r) => { el.style.cssText = `top:${top(r)}px;height:${rows[r] + 40 + PAD}px`; });
+  nodes.forEach((n, i) => { cells[i].style.cssText = `width:${nodeW}px;height:${rows[n.row]}px;left:${left(n.col)}px;top:${top(n.row) + 40}px`; });
+  const lines = edges.map(e => {
+    const {a, b} = e, trackX = (g, t) => (g ? left(g - 1) + nodeW + (g === cols || gaps[g].zone ? gaps[g].zone : 0) : PAD / 2) + t * TRACK;
+    let points, px, py;
+    if (e.route === "drop") {
+      const x = left(a.col) + nodeW / 2, upper = Math.min(a.row, b.row), low = top(upper) + 40 + rows[upper], high = top(upper + 1) + 40;
+      points = e.up ? [[x, high], [x, low + 2]] : [[x, low], [x, high - 2]];
+      [px, py] = [x, low + PAD + gutters[upper].label / 2];
+    } else {
+      const x1 = left(a.col) + nodeW, y1 = mid(a.row) + e.y1, x2 = left(b.col) - 2, y2 = mid(b.row) + e.y2;
+      points = [[x1, y1]];
+      if (e.route === "around") {
+        const t1 = trackX(a.col + 1, e.t1);
+        points.push([t1, y1]);
+        if (e.gutter == null) points.push([t1, y2]);
+        else {
+          const y = top(e.gutter) + 40 + rows[e.gutter] + PAD + e.track, t2 = trackX(b.col, e.t2);
+          points.push([t1, y], [t2, y], [t2, y2]);
+          [px, py] = [t1 + Math.sign(t2 - t1) * (e.w / 2 + 16), y];
+        }
+      }
+      points.push([x2, y2]);
+      if (e.gutter == null) [px, py] = [x1 + 6 + gaps[a.col + 1].zone / 2, y1];
+    }
+    if (e.pill) e.pill.style.cssText = `left:${px}px;top:${py}px`;
+    const [[sx, sy]] = points, [ex, ey] = points[points.length - 1], [bx, by] = points[points.length - 2], dx = Math.sign(ex - bx), dy = Math.sign(ey - by);
+    const path = points.map(([x, y], i) => {
+      const from = points[i - 1], to = points[i + 1];
+      if (!from || !to) return `${i ? "L" : "M"}${x} ${y}`;
+      const near = ([px, py]) => { const d = Math.hypot(px - x, py - y) || 1, r = Math.min(9, d / 2); return `${x + (px - x) / d * r} ${y + (py - y) / d * r}`; };
+      return `L${near(from)}Q${x} ${y} ${near(to)}`;
+    }).join("");
+    return `<g class="link ${tone(e.state)}"><path d="${path}"/><circle class="solid" cx="${sx}" cy="${sy}" r="3.5"/><path class="solid" stroke-dasharray="none" d="M${ex} ${ey}L${ex - dx * 9 - dy * 5} ${ey - dy * 9 - dx * 5}L${ex - dx * 9 + dy * 5} ${ey - dy * 9 + dx * 5}z"/></g>`;
+  });
+  const height = top(lanes.length - 1) + rows[lanes.length - 1] + 40 + PAD + gutters[lanes.length - 1].h;
+  stage.style.cssText = `width:${Math.max(total, 0)}px;height:${height + 2}px`;
+  box.querySelector("svg").outerHTML = `<svg width="${total}" height="${height}" aria-hidden="true">${lines.join("")}</svg>`;
+}
+/** A Why Map: the reason, the map of what changed, and one numbered reason per changed box. On a phone the map becomes a list of steps. */
+function whyMap(map, title) {
+  const model = readMap(map), {lanes, nodes, edges} = model, used = Object.keys(STATES).filter(state => [...nodes, ...edges].some(one => one.state === state));
+  const cells = nodes.map((n, i) => `<div class="cell">${n.lane === nodes[i - 1]?.lane ? "" : `<div class="cell-lane">${esc(n.lane)}</div>`}<div class="node ${tone(n.state)}">${n.mark && `<span class="badge">${n.mark}</span>`}<b>${fmt(n.title)}</b>${n.note ? `<span>${fmt(n.note)}</span>` : ""}${n.mark && `<div class="node-why">${prose(n.why)}</div>`}</div>
+    <ul class="exits">${[...n.out].sort((a, b) => (a.b === nodes[i + 1]) - (b.b === nodes[i + 1])).map(e => { const next = e.b === nodes[i + 1]; return `<li class="${tone(e.state)}${next ? " next" : ""}">${next ? "" : "<i>↳</i> "}${esc(e.label)}<span class="to">${e.label ? " → " : ""}${esc(e.b.title)}</span>${next ? "<i>↓</i>" : ""}</li>`; }).join("")}</ul></div>`).join("");
+  return panel(title, `<div class="map-why"><b>Why this change</b>${prose(map.why)}</div>
+    <div class="map" tabindex="0" role="group" aria-label="${esc(title)}" data-map="${MAPS.push(model) - 1}"><div class="map-stage">${lanes.map(lane => `<div class="lane"><span>${esc(lane)}</span></div>`).join("")}<svg></svg>${cells}${edges.map(e => `<span class="pill ${tone(e.state)}" aria-hidden="true"${e.label ? "" : " hidden"}>${esc(e.label)}</span>`).join("")}</div></div>
+    <ol class="reasons">${nodes.filter(n => n.mark).map(n => `<li class="${tone(n.state)}"><span class="badge">${n.mark}</span><div><b>${fmt(n.title)}</b>${prose(n.why)}</div></li>`).join("")}</ol>`, {
+    actions: `<div class="legend">${used.map(state => `<span class="${tone(state)}"><i style="background:var(--fill);border:1.5px solid var(--tone)"></i>${MARKS[state]} ${STATES[state]}</span>`).join("")}</div>`});
+}
+function wireMap(box) {
+  const redraw = () => { if (isShown(box)) drawMap(box); };
+  let width = 0;
+  new ResizeObserver(() => { if (box.clientWidth !== width) { width = box.clientWidth; redraw(); } }).observe(box); // also fires once at the start
+  document.fonts.addEventListener("loadingdone", redraw); // the boxes are measured, and the real fonts have other widths
+}
+
 const isShown = node => node.getClientRects().length > 0;
 /** Draw the stale diagrams in the page's own colours. Mermaid measures the page, so a hidden one stays stale until it is shown. */
 async function drawDiagrams() {
@@ -525,7 +682,7 @@ function section(sec, index) {
   const shots = (sec.shots || []).map(shot => panel(shot.label || title, `<div class="shots">${["before", "after"].filter(side => /^data:image\//.test(shot[side])).map(side =>
     `<figure><figcaption>${side}</figcaption><img src="${esc(shot[side])}" alt="${esc(`${shot.label || title}, ${side}`)}"></figure>`).join("")}</div>`)).join("");
   return band("section-" + index, fmt(title), prose(sec.text) + was(sec) + (model ? sequence(model, "Sequence: " + title) : sec.mermaid ? panel("Diagram: " + title, `<pre class="mermaid">${esc(sec.mermaid)}</pre>`) : "") +
-    (sec.chart ? chart(sec.chart, sec.chart.title || "Chart: " + title) : "") + shots, {sub: stamp(sec), entry: sec});
+    (sec.why_map ? whyMap(sec.why_map, "Why Map: " + title) : "") + (sec.chart ? chart(sec.chart, sec.chart.title || "Chart: " + title) : "") + shots, {sub: stamp(sec), entry: sec});
 }
 /** The kit's ranked matrix. A column nobody filled in is left out. */
 function matrix(items) {
@@ -583,7 +740,7 @@ function render() {
   const work = items.length ? band("matrix", "Ranked matrix", matrix(items), {side: `${items.length} ${items.length === 1 ? "entry" : "entries"}`}) : "";
   const gone = removed.length ? band("removed", "Removed since earlier versions", `<ul class="removed">${removed.map(r => `<li><span class="num">${esc(r.id)}</span> ${esc(r.title)} · removed in v${esc(r.removed)}</li>`).join("")}</ul>`) : "";
   const first = test => { const i = sections.findIndex(test); return i >= 0 && "section-" + i; };
-  const nav = [["outcome", "Outcome"], [figures && "figures", "Figures"], [first(s => s.mermaid && parseSequence(s.mermaid)), "Sequence"], [first(s => s.mermaid && !parseSequence(s.mermaid)), "Diagrams"],
+  const nav = [["outcome", "Outcome"], [figures && "figures", "Figures"], [first(s => s.why_map), "Why Map"], [first(s => s.mermaid && parseSequence(s.mermaid)), "Sequence"], [first(s => s.mermaid && !parseSequence(s.mermaid)), "Diagrams"],
     [first(s => s.chart), "Charts"], [first(s => s.shots?.length), "Screens"], [work && "matrix", "Matrix"], [gone && "removed", "Removed"]].filter(([id]) => id);
   document.getElementById("app").innerHTML = `<header class="topbar"><div class="wrap"><a class="brand" href="#top">Coordinator</a>
     <nav aria-label="Page sections">${nav.map(([id, label]) => `<a href="#${id}">${label}</a>`).join("")}</nav><span class="num">${esc(d.id)} · v${esc(d.version)}</span></div></header>
@@ -598,6 +755,7 @@ function render() {
   wireFilters();
   $$(".sequence").forEach(wireSequence);
   $$(".plot").forEach(wireChart);
+  $$(".map").forEach(wireMap);
   $$("pre.mermaid").forEach(wireDiagram);
   wireTheme();
   document.addEventListener("DOMContentLoaded", queueDiagrams); // Mermaid loads deferred, so the page never waits for it

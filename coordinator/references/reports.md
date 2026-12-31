@@ -13,7 +13,7 @@ You never write report HTML. You write `report.json` and run the generator. The 
 | `asks` | Decisions the manager must make to start | Only what is the manager's alone to do or allow. Usually empty |
 | `items` | Proposed tasks, known gaps, decisions | Tasks with worker, reviewer and rounds; gaps and how each ended; decisions; rulings |
 | `stats` | Tasks, runs budgeted, sweep cap | Only numbers that pass the test under "What goes in" |
-| `sections` | Plan diagram, risks, out of scope | Before and after screenshots and the architecture change (always in); any other diagram or chart that passes that test |
+| `sections` | Plan diagram, risks, out of scope | Why Map first, before and after screenshots and the architecture change (always in); any other diagram or chart that passes that test |
 
 In both kinds, `asks` never asks whether to close a gap. In a proposal, known gaps are listed as work included in the plan, not under out of scope.
 
@@ -55,6 +55,14 @@ Edit the same `report.json` and render again. Do not start a new folder. The gen
     {"id": "D-007", "kind": "ruling", "title": "Kept the existing date helper", "priority": 4, "detail": "Cost if wrong: one helper to swap later."}
   ],
   "sections": [
+    {"id": "s-why", "title": "Why a private note no longer leaks", "why_map": {
+      "why": "Anyone with the link could read a private note, because nothing checked the owner.",
+      "lanes": ["API", "Store"],
+      "nodes": [
+        {"id": "open", "title": "Open a link", "lane": "API"},
+        {"id": "check", "title": "Check the owner", "note": "before reading", "lane": "API", "state": "added", "why": "The route returned any note it found."},
+        {"id": "read", "title": "Read the note", "lane": "Store", "state": "changed", "why": "It now takes the owner, so it cannot return another user's note."}],
+      "edges": [{"from": "open", "to": "check", "label": "every time"}, {"from": "check", "to": "read", "label": "owner matches"}]}},
     {"id": "s-flow", "title": "How a note is shared now", "text": "One paragraph of context.",
      "mermaid": "sequenceDiagram\n  User->>API: share note\n  API->>Store: write share link"},
     {"id": "s-latency", "title": "Listing notes no longer slows down as notes grow",
@@ -75,6 +83,18 @@ Rules:
 - Charts: `type` is `bar` or `line`; `labels` and each `values` list have the same length. Labels times series is at most 1000. Charts go in sections only.
 - When very many asks change at once, the version diff may list some rewordings as removed and added, and it says so.
 
+## Why Map
+
+The Why Map proves each change with its reason: a diagram of the parts involved, what was added, changed or removed, and why. **Every delivery that changed something has one, as its first section**; `report.py` prints a `warning` when it is missing. A proposal may use one to show what would change.
+
+- `why` (required): the problem that made the change necessary, in the manager's terms. Say what went wrong or was missing, not what you built.
+- `lanes`: 1 to 5 areas, top to bottom (a service, a screen, a role). Each holds at least one node.
+- `nodes`: at most 12, in reading order, because a phone shows them as a list in that order. `title` is two to four words, `note` a few more. `state` is `added`, `changed`, `removed` or `same` (the default). Every node that is not `same` needs its own `why`: one or two sentences with the fact behind it, taken from the task, gap or decision in the ledger. Never invent a reason; if the ledger has none, write "reason not recorded".
+- `edges`: at most 24. `label` is one to three words. Leave `state` out: a line to or from an added or removed node takes that state. Set it only when that is wrong.
+- Show only the parts that changed and what they touch. Several unrelated changes get one map each, highest impact first.
+
+You give no positions. The page places the boxes and draws the lines.
+
 ## How it looks
 
 The template is the "Coordinator Design Kit" in its Iris & Sakura style: up to 1920px wide, numbered bands with the title above the content, Light and Dark buttons that override the system theme. The order is fixed: outcome and asks, key figures, your sections in the order you wrote them, then one ranked matrix with all items, then removed entries. A field you leave out leaves no band and no column. Status is always a glyph with its text.
@@ -94,7 +114,7 @@ The generator adds a "Providers used" stat from every item's `owner` and `review
 
 The report is top down and short. Every stat, section, diagram and chart must change what the manager decides or trusts. If one sentence or one stat says it, write that and stop. When in doubt, leave it out.
 
-Two things are always in and skip this test: before and after **screenshots** of every screen that changed, and the **architecture diagram**, before and after, for any infrastructure or structural change.
+Three things are always in and skip this test: the **Why Map** of what changed, before and after **screenshots** of every screen that changed, and the **architecture diagram**, before and after, for any infrastructure or structural change.
 
 - A **chart** only when the shape across several points is the message: a trend, a spike, a comparison a sentence cannot hold. "Review findings by round" with 3 then 0 is not a chart; write "Review found 3 problems, all fixed."
 - A **sequence diagram** when the order of calls is the point.

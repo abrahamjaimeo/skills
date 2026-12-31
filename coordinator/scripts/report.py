@@ -47,6 +47,9 @@ CHART_POINTS_MAX = 1000
 ASK_WORK_MAX = 30_000_000  # characters compared, over all pairs of asks
 ASK_PAIR_WORK = 100  # what looking at one pair costs, however short it is
 CHART_VALUE_MAX = 1e300
+MAP_STATES = ("added", "changed", "removed", "same")
+MAP_LANES_MAX, MAP_NODES_MAX, MAP_EDGES_MAX = 5, 12, 24
+NO_WHY_MAP = "this delivery has finished tasks and no Why Map: add a section with 'why_map' (references/reports.md)"
 SHOT_BYTES_MAX = 20 * 1024 * 1024
 PNG_START, PNG_END = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", b"\0\0\0\0IEND\xaeB`\x82"
 JPEG_FRAMES = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
@@ -189,6 +192,8 @@ def validate(report):
     for section in report.get("sections", []):
         if "chart" in section:
             errors.extend(chart_errors(section.get("id"), section["chart"]))
+        if "why_map" in section:
+            errors.extend(why_map_errors(section.get("id"), section["why_map"]))
     for index, stat in enumerate(report.get("stats", [])):
         if not stat.get("label"):
             errors.append(f"stats[{index}] needs 'label'")
@@ -236,6 +241,55 @@ def chart_errors(section_id, chart):
         if not numeric or len(values) != len(labels):
             errors.append(f"{where}: series[{index}] needs {len(labels)} numeric values")
     return errors
+
+
+def why_map_errors(section_id, why_map):
+    """Check a Why Map here: a missing reason defeats its purpose, and a broken link would draw a wrong map."""
+    where = f"why_map in section {section_id}"
+    if not isinstance(why_map, dict):
+        return [f"{where}: must be an object"]
+    lanes, nodes, edges = why_map.get("lanes"), why_map.get("nodes"), why_map.get("edges", [])
+    if not (is_list_of(str, lanes) and is_list_of(dict, nodes) and is_list_of(dict, edges)):
+        return [f"{where}: needs 'lanes' (texts), 'nodes' and 'edges' (objects)"]
+    texts = [why_map.get("why"), *(node.get(key) for node in nodes for key in ("id", "title", "note", "why", "lane", "state")),
+             *(edge.get(key) for edge in edges for key in ("from", "to", "label", "state"))]
+    if not all(value is None or isinstance(value, str) for value in texts):
+        return [f"{where}: every field of the map, its nodes and its edges must be text"]
+    errors = [] if (why_map.get("why") or "").strip() else [f"{where}: missing 'why', the reason for the whole change"]
+    for name, found, most in (("lanes", lanes, MAP_LANES_MAX), ("nodes", nodes, MAP_NODES_MAX), ("edges", edges, MAP_EDGES_MAX)):
+        if len(found) > most:
+            errors.append(f"{where}: at most {most} {name}; got {len(found)}")
+    ids = [node.get("id") for node in nodes]
+    if len(set(ids)) != len(ids) or len(set(lanes)) != len(lanes):
+        errors.append(f"{where}: node ids and lanes must not repeat")
+    for index, node in enumerate(nodes):
+        state = node.get("state", "same")
+        if not node.get("id") or not node.get("title"):
+            errors.append(f"{where}: nodes[{index}] needs 'id' and 'title'")
+        if node.get("lane") not in lanes:
+            errors.append(f"{where}: nodes[{index}] lane must be one of 'lanes'")
+        if state not in MAP_STATES:
+            errors.append(f"{where}: nodes[{index}] state must be one of {MAP_STATES}")
+        elif state != "same" and not (node.get("why") or "").strip():
+            errors.append(f"{where}: nodes[{index}] is {state}, so it needs 'why'")
+    errors.extend(f"{where}: lane {lane!r} has no node" for lane in lanes if lane not in [node.get("lane") for node in nodes])
+    if all(node.get("state", "same") == "same" for node in nodes):
+        errors.append(f"{where}: no node is added, changed or removed")
+    pairs = [(edge.get("from"), edge.get("to")) for edge in edges]
+    for index, (start, end) in enumerate(pairs):
+        if start not in ids or end not in ids or start == end:
+            errors.append(f"{where}: edges[{index}] must join two different nodes")
+        if edges[index].get("state", "same") not in MAP_STATES:
+            errors.append(f"{where}: edges[{index}] state must be one of {MAP_STATES}")
+    if len(set(pairs)) != len(pairs):
+        errors.append(f"{where}: two edges join the same nodes in the same direction; merge their labels")
+    return errors
+
+
+def lacks_why_map(report):
+    """Tell whether a delivery reports finished tasks without showing what changed and why."""
+    return (report["kind"] == "delivery" and any(item.get("kind", "task") == "task" and item.get("status") == "done" for item in report["items"])
+            and not any(section.get("why_map") for section in report["sections"]))
 
 
 def field_changes(prepared, previous, version):
@@ -479,7 +533,7 @@ def render(report_path, out_dir=None):
     write_whole(json_path, json.dumps(data, ensure_ascii=False, indent=1))
     write_whole(html_path, page)
     return {"version": data["version"], "unchanged": data is previous,
-            "json": str(json_path), "html": str(html_path)}
+            "json": str(json_path), "html": str(html_path), **({"warning": NO_WHY_MAP} if lacks_why_map(data) else {})}
 
 
 def main(argv=None):

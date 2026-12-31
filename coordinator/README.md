@@ -274,6 +274,8 @@ Read this before you run it on a repository you care about.
 
 `scripts/report.py` fills `assets/report.html` from a `report.json` and writes a versioned, single-file HTML report. Screenshots are embedded. Two things load from the network when the report is opened: the JetBrains Mono, Plus Jakarta Sans and Public Sans fonts from Google Fonts, and Mermaid 10.9.1 from cdnjs (pinned with an integrity hash). Offline, the report still reads: plain sequence diagrams stay drawn and interactive, other diagrams show as their Mermaid source.
 
+Every delivery opens with a **Why Map**: a diagram of the parts involved, with what was added, changed or removed and the reason for each. The coordinator writes the facts and the page draws the map; on a phone it becomes a list of steps.
+
 In Claude Code the coordinator publishes the report as a private artifact. Elsewhere it gives you the file path.
 
 ## Development

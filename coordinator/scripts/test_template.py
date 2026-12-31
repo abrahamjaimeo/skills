@@ -21,7 +21,7 @@ import unittest.mock
 from pathlib import Path
 
 import report
-from test_report import JPEG, OTHER_PNG, PNG
+from test_report import JPEG, OTHER_PNG, PNG, why_map
 
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome",
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -601,12 +601,46 @@ class TemplateTest(unittest.TestCase):
                 self.assertLessEqual(js("return document.documentElement.scrollWidth - innerWidth"), 0)
                 self.assertLessEqual(js("return document.querySelector('main').getBoundingClientRect().width"), 1920)
 
+    def test_why_map_lines_reach_their_boxes_and_never_cross_another(self):
+        ring = {"why": "x", "lanes": ["A", "B", "C"], "nodes": [{"id": str(i), "title": f"Step {i}", "lane": "ABC"[i * i % 3 if i % 4 else 2], "state": "changed", "why": "x"} for i in range(12)],
+                "edges": [{"from": str(i), "to": str((i + jump) % 12), "label": "on failure, retry" if i % 2 else ""} for i in range(12) for jump in (1, 5)]}
+        for data in (why_map(), ring):
+            js = self.open(self.report({"sections": [{"id": "s-why", "title": "Why", "why_map": data}]}))
+            found = js("""const boxes = $$('.map .node').map(n => n.getBoundingClientRect()), base = document.querySelector('.map-stage svg').getBoundingClientRect();
+                return $$('.map .link').map(g => { const line = g.querySelector('path'), all = line.getTotalLength(), hits = [], at = d => { const p = line.getPointAtLength(d); return [p.x + base.x, p.y + base.y]; };
+                  for (let d = 0; d <= all; d += 3) { const [x, y] = at(d); boxes.forEach((b, i) => { if (x > b.left + 2 && x < b.right - 2 && y > b.top + 2 && y < b.bottom - 2) hits.push(i); }); }
+                  const near = ([x, y]) => boxes.findIndex(b => x > b.left - 5 && x < b.right + 5 && y > b.top - 5 && y < b.bottom + 5);
+                  return {hits, from: near(at(0)), to: near(at(all))}; })""")
+            ids = [node["id"] for node in data["nodes"]]
+            self.assertEqual(found, [{"hits": [], "from": ids.index(edge["from"]), "to": ids.index(edge["to"])} for edge in data["edges"]])
+            self.assertEqual(self.browser.errors, [])
+
+    def test_why_map_gives_every_change_its_reason_and_becomes_a_list_on_a_phone(self):
+        js = self.open(self.report({"sections": [{"id": "s-why", "title": "Why", "why_map": why_map()}]}))
+        self.assertEqual(js("return $$('.reasons .badge').map(b => b.innerText)"), ["+ 1", "~ 2", "− 3"])
+        self.assertEqual(js("return $$('.reasons p').map(p => p.innerText)"), ["Nothing checked it.", "It now needs the owner.", "It kept private notes."])
+        self.assertIn("Anyone with the link", js("return document.querySelector('.map-why').innerText"))
+        self.browser.call("Emulation.setDeviceMetricsOverride", width=390, height=800, deviceScaleFactor=1, mobile=False)
+        js("await new Promise(done => setTimeout(done, 200))")
+        self.assertEqual(js("return [isShown(document.querySelector('.map-stage svg')), isShown(document.querySelector('.reasons')), $$('.node-why').every(isShown), document.documentElement.scrollWidth <= innerWidth]"),
+                         [False, False, True, True])
+        js("document.querySelector('.map').closest('.panel').querySelector('.expand').click(); await new Promise(done => setTimeout(done, 200))")
+        self.assertTrue(js("return isShown(document.querySelector('.map-stage svg'))"), "expanded, the phone shows the whole map")
+
+    def test_why_map_text_never_runs_as_markup(self):
+        data = why_map()
+        data.update(why=ATTACK, lanes=["API", ATTACK])
+        data["nodes"] = [{**node, "title": ATTACK, "note": ATTACK, "why": ATTACK, "lane": ATTACK if node["lane"] == "Store" else "API"} for node in data["nodes"]]
+        data["edges"] = [{**edge, "label": ATTACK} for edge in data["edges"]]
+        js = self.open(self.report({"sections": [{"id": "s-why", "title": "Why", "why_map": data}]}))
+        self.assertEqual(js("return [window.PWNED ?? null, $$('.map img, .map script, .reasons img').length, $$('.map .node').length]"), [None, 0, 4])
+
     def test_colours_are_the_sakura_tokens_and_pass_contrast_in_both_themes(self):
         js = self.open()
         text = [("ink", "bg", 7), ("ink", "surface", 7), ("ink", "surface-alt", 4.5), ("ink", "accent-soft", 4.5), ("muted", "bg", 4.5), ("muted", "surface", 4.5),
                 ("muted", "surface-alt", 4.5), ("muted", "accent-soft", 4.5), ("accent-text", "bg", 4.5), ("accent-text", "surface", 4.5), ("accent-text", "surface-alt", 4.5),
                 ("accent-text", "accent-soft", 4.5), ("accent-ink", "accent", 4.5), ("ok-ink", "surface", 4.5), ("ok-ink", "bg", 4.5), ("warn-ink", "surface", 4.5),
-                ("warn-ink", "bg", 4.5), ("warn-ink", "warn-bg", 4.5), ("warn-ink", "accent-soft", 4.5), ("danger-ink", "danger-bg", 4.5), ("code-ink", "code-bg", 4.5), ("accent", "bg", 3)]
+                ("warn-ink", "bg", 4.5), ("warn-ink", "warn-bg", 4.5), ("warn-ink", "accent-soft", 4.5), ("danger-ink", "danger-bg", 4.5), ("ok-ink", "ok-bg", 4.5), ("muted", "ok-bg", 4.5), ("muted", "warn-bg", 4.5), ("muted", "danger-bg", 4.5), ("code-ink", "code-bg", 4.5), ("accent", "bg", 3)]
         pairs = text + [(f"series-{n}", "surface", 3) for n in (1, 2, 3, 4)]
         for theme, spec in SAKURA.items():
             tokens = dict(zip(spec.split()[::2], spec.split()[1::2]))
