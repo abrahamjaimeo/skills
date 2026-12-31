@@ -625,30 +625,32 @@ class TemplateTest(unittest.TestCase):
                 self.assertLessEqual(js("return document.documentElement.scrollWidth - innerWidth"), 0)
                 self.assertLessEqual(js("return document.querySelector('main').getBoundingClientRect().width"), 1920)
 
-    def test_changing_the_width_of_a_roadmap_raises_no_script_error(self):
+    def test_changing_the_width_raises_no_script_error(self):
         agents = {"agents": [{"id": "m", "name": "coordinator", "kind": "coordinator"}, {"id": "b", "name": "T-1 build", "kind": "build", "parent": "m", "from": ["m"], "task": "T-1"}],
                   "tasks": [{"id": "T-1", "title": "Export"}]}
+        chart = {"type": "line", "labels": ["a", "b"], "series": [{"values": [1, 2]}]}
+        pages = [Path(self.report({"agents": agents, "sections": [{"id": "s-why", "title": "Why", "why_map": why_map(), "chart": chart}]}))]
         other = report.TEMPLATE.parents[2] / "roadmap-planner"
-        if not other.is_dir():
-            self.skipTest("roadmap-planner is not installed beside this skill")
-        data = json.loads((other / "examples" / "roadmap.json").read_text(encoding="utf-8"))
-        folder = Path(tempfile.mkdtemp(dir=self.tmp))
-        (folder / "roadmap.json").write_text(json.dumps({**data, "agents": agents}), encoding="utf-8")
-        subprocess.run([sys.executable, str(other / "scripts" / "roadmap.py"), "render", str(folder / "roadmap.json")], check=True, capture_output=True)
-        page = folder / "v1.html"
-        for dialog in (False, True):
-            with self.subTest(dialog=dialog):
-                self.browser.call("Page.navigate", url="about:blank")
-                self.browser.call("Page.navigate", url=page.as_uri())
-                deadline = time.monotonic() + TIMEOUT
-                while not self.browser.js("return document.readyState === 'complete' && !!document.getElementById('open-agents')"):
-                    self.assertLess(time.monotonic(), deadline, "page load")
-                    time.sleep(.05)
-                self.browser.js("window.seen = []; addEventListener('error', e => seen.push(e.message))" + ("; document.getElementById('open-agents').click()" if dialog else ""))
-                for width in (1400, 1000, 700, 390, 820, 1280):
-                    self.browser.call("Emulation.setDeviceMetricsOverride", width=width, height=900, deviceScaleFactor=1, mobile=False)
-                    self.browser.js("await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
-                self.assertEqual(self.browser.js("return [document.querySelector('.agents-view').open, seen]"), [dialog, []])
+        if other.is_dir():  # it has no browser tests of its own
+            data = json.loads((other / "examples" / "roadmap.json").read_text(encoding="utf-8"))
+            folder = Path(tempfile.mkdtemp(dir=self.tmp))
+            (folder / "roadmap.json").write_text(json.dumps({**data, "agents": agents}), encoding="utf-8")
+            subprocess.run([sys.executable, str(other / "scripts" / "roadmap.py"), "render", str(folder / "roadmap.json")], check=True, capture_output=True)
+            pages.append(folder / "v1.html")
+        for page in pages:
+            for dialog in (False, True):
+                with self.subTest(page=str(page), dialog=dialog):
+                    self.browser.call("Page.navigate", url="about:blank")
+                    self.browser.call("Page.navigate", url=page.as_uri())
+                    deadline = time.monotonic() + TIMEOUT
+                    while not self.browser.js("return document.readyState === 'complete' && !!document.getElementById('open-agents')"):
+                        self.assertLess(time.monotonic(), deadline, "page load")
+                        time.sleep(.05)
+                    self.browser.js("window.seen = []; addEventListener('error', e => seen.push(e.message))" + ("; document.getElementById('open-agents').click()" if dialog else ""))
+                    for width in (1400, 1000, 700, 390, 820, 1280):
+                        self.browser.call("Emulation.setDeviceMetricsOverride", width=width, height=900, deviceScaleFactor=1, mobile=False)
+                        self.browser.js("await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+                    self.assertEqual(self.browser.js("return [document.querySelector('.agents-view').open, seen]"), [dialog, []])
 
     def test_why_map_lines_reach_their_boxes_and_never_cross_another(self):
         ring = {"why": "x", "lanes": ["A", "B", "C"], "nodes": [{"id": str(i), "title": f"Step {i}", "lane": "ABC"[i * i % 3 if i % 4 else 2], "state": "changed", "why": "x"} for i in range(12)],

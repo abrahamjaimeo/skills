@@ -681,7 +681,8 @@ function whyMap(map, title) {
 function wireMap(box) {
   const redraw = () => { if (isShown(box)) drawMap(box); };
   let width = 0;
-  new ResizeObserver(() => { if (box.clientWidth !== width) { width = box.clientWidth; redraw(); } }).observe(box); // also fires once at the start
+  // in the next frame: drawing changes the box's height, and doing that inside the observer raises a "ResizeObserver loop" error
+  new ResizeObserver(() => requestAnimationFrame(() => { if (box.clientWidth !== width) { width = box.clientWidth; redraw(); } })).observe(box); // also fires once at the start
   document.fonts.addEventListener("loadingdone", redraw); // the boxes are measured, and the real fonts have other widths
 }
 
