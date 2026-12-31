@@ -1,4 +1,4 @@
-# roadmap-planner-lite
+# Roadmap Planner
 
 **Decide what to build first, and know why.**
 

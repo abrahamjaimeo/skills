@@ -1,13 +1,13 @@
 {
-  "name": "roadmap-planner-lite",
-  "displayName": "Roadmap Planner Lite",
+  "name": "roadmap-planner-md",
+  "displayName": "Roadmap Planner",
   "version": "1.0.0",
   "description": "Turns a backlog or a project into a prioritized roadmap in one Markdown file, with prerequisites, milestones and what was left out.",
   "author": {
     "name": "abrahamjaimeo",
     "url": "https://github.com/abrahamjaimeo"
   },
-  "homepage": "https://github.com/abrahamjaimeo/skills/tree/main/directory/roadmap-planner-lite",
+  "homepage": "https://github.com/abrahamjaimeo/skills/tree/main/directory/roadmap-planner-md",
   "repository": "https://github.com/abrahamjaimeo/skills",
   "license": "MIT",
   "keywords": [
@@ -17,7 +17,7 @@
     "backlog",
     "milestones"
   ],
-  "documentationUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/roadmap-planner-lite/README.md",
+  "documentationUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/roadmap-planner-md/README.md",
   "supportUrl": "https://github.com/abrahamjaimeo/skills/issues",
-  "privacyPolicyUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/roadmap-planner-lite/PRIVACY.md"
+  "privacyPolicyUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/roadmap-planner-md/PRIVACY.md"
 }

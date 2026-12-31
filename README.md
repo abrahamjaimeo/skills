@@ -69,7 +69,7 @@ Use one method or the other. Installing the same skill both ways lists it twice.
 
 ## Short versions for Claude's plugin directory
 
-Claude's plugin directory does not accept scripts from individual authors, so it gets short versions of two skills: [roadmap-planner-lite](directory/roadmap-planner-lite/) and [coordinator-lite](directory/coordinator-lite/). They have no scripts, no HTML reports and no models from other vendors. If you install from this repository, use the complete ones above, not both.
+Claude's plugin directory does not accept scripts from individual authors, so it gets short versions of two skills: [roadmap-planner-md](directory/roadmap-planner-md/) and [coordinator-md](directory/coordinator-md/). They have no scripts, no HTML reports and no models from other vendors. If you install from this repository, use the complete ones above, not both.
 
 ## Also in this repository
 

@@ -1,4 +1,4 @@
-# coordinator-lite
+# Coordinator
 
 **Hand over the work, keep the decisions.**
 
@@ -14,7 +14,7 @@ flowchart TB
     build --> review["<b>Review</b><br/>A different subagent repeats the checks"]
     review -->|"Changes"| build
     review -->|"Pass"| gaps["<b>Close the gaps</b><br/>and review the whole change once"]
-    gaps --> report[/"coordinator-lite/report.md"/]
+    gaps --> report[/"coordinator-md/report.md"/]
 
     classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
     classDef you fill:#fef3c7,stroke:#d97706,color:#111827
@@ -33,7 +33,7 @@ You first get a plan with the tasks, the risks and the most runs it will use. No
 ## What it runs, writes and sends
 
 - **Runs:** no scripts of its own. It starts Claude subagents, and they run your project's own checks under your permission settings.
-- **Writes:** your project's code after you approve, and `plan.md` and `report.md` in `coordinator-lite/`.
+- **Writes:** your project's code after you approve, and `plan.md` and `report.md` in `coordinator-md/`.
 - **Sends:** nothing of its own to outside services. See [PRIVACY.md](PRIVACY.md).
 
 It leaves these to you: publishing, shared branches, spending, accounts, messages to people, permanent deletion and production.

@@ -1,13 +1,13 @@
 {
-  "name": "coordinator-lite",
-  "displayName": "Coordinator Lite",
+  "name": "coordinator-md",
+  "displayName": "Coordinator",
   "version": "1.0.0",
   "description": "Plans work with several tasks, waits for your approval, gives each task to a Claude subagent, has another one review it, and reports in Markdown. Uses many times the tokens of a single agent.",
   "author": {
     "name": "abrahamjaimeo",
     "url": "https://github.com/abrahamjaimeo"
   },
-  "homepage": "https://github.com/abrahamjaimeo/skills/tree/main/directory/coordinator-lite",
+  "homepage": "https://github.com/abrahamjaimeo/skills/tree/main/directory/coordinator-md",
   "repository": "https://github.com/abrahamjaimeo/skills",
   "license": "MIT",
   "keywords": [
@@ -17,7 +17,7 @@
     "subagents",
     "planning"
   ],
-  "documentationUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/coordinator-lite/README.md",
+  "documentationUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/coordinator-md/README.md",
   "supportUrl": "https://github.com/abrahamjaimeo/skills/issues",
-  "privacyPolicyUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/coordinator-lite/PRIVACY.md"
+  "privacyPolicyUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/coordinator-md/PRIVACY.md"
 }

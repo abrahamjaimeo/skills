@@ -1,11 +1,11 @@
 ---
-name: roadmap-planner-lite
+name: roadmap-planner-md
 description: >-
   Writes a prioritized roadmap as one Markdown file, with prerequisites, estimated weeks, milestones and what was left out. Takes the items the user gives, or explores a project and proposes them. Use when the user asks for a "roadmap", to "plan the next quarter", "what should we build next", to prioritize a backlog over time, or says "hazme un roadmap", "planea el próximo trimestre", "qué deberíamos construir después". Do not use it when a skill named roadmap-planner is available: that one handles these requests. Do not use it to do the work, create tickets, or break one feature into tasks.
 license: MIT
 ---
 
-# Roadmap Planner Lite
+# Roadmap Planner
 
 You decide what comes first and why, and write it in one file, `roadmap/roadmap.md`, or in the folder the user names.
 
