@@ -42,7 +42,7 @@ The reader sees this before anything else: what is being built and where it sits
 
 The diagram of how the parts connect and why each one is there. You give the parts and the links; the page places the boxes and draws the lines, from left to right: one part after another goes to the right, parts that work side by side share a column, and a part with several links shows them all. The reader can fold it.
 
-**Not the whole architecture.** Only the parts this roadmap adds or changes and the existing parts they connect to directly. The script refuses a part with no link to a new or changed one.
+**Not the whole architecture.** Only the parts this roadmap adds or changes and the existing parts they connect to directly. The script refuses a part with no link to a new or changed one. Stay high level: usually 4 to 7 big parts; merge small ones that do one job.
 
 | Field of a part | Meaning |
 |---|---|
@@ -53,7 +53,7 @@ The diagram of how the parts connect and why each one is there. You give the par
 | `changed` | `true` for an existing part this roadmap changes. Not together with `new`. |
 | `why` | Why the plan adds or changes it: one or two sentences. Required for a `new` or `changed` part. |
 
-Write a link for **every** direct connection between two parts, in the direction the data or the request goes, so the reader sees what runs in series, what runs in parallel and what feeds or uses several. If A calls B and C, that is two links; do not chain them as A to B to C. Label a link with what passes through it. Take each `why` from the user or the project and never invent one. It answers "why does the plan need this part"; the `why` of an item answers "why build it now". Do not repeat `summary` in it.
+Write a link for **every** direct connection between two parts, in the direction the data or the request goes, so the reader sees what runs in series, what runs in parallel and what feeds or uses several. If A calls B and C, that is two links; do not chain them as A to B to C. Label a link with what passes through it. Take each `why` from the user or the project and never invent one. Name the concrete fact: what fails, is missing or is asked for today. "The plan needs it" fits any part, so it is not a reason; the script refuses the same reason on two parts. It answers "why does the plan need this part"; the `why` of an item answers "why build it now". Do not repeat `summary` in it.
 
 ## goals
 

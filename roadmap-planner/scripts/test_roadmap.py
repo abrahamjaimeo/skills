@@ -141,6 +141,8 @@ class Overview(Base):
 
     def test_parts_and_links(self):
         parts = [{"id": "p", "label": "P"}, {"id": "q", "label": "Q", "new": True, "why": "W"}]
+        filler = [{"id": i, "label": i, "new": True, "why": why} for i, why in (("p", "The plan needs it."), ("q", "the plan  needs it."))]
+        self.errors(doc(item("a"), overview=dict(OVERVIEW, why="W", parts=filler, links=[{"from": "p", "to": "q"}])), "same reason as p")
         self.errors(doc(item("a"), overview=dict(OVERVIEW, parts=parts, links=[{"from": "p", "to": "zz"}])), "unknown part id zz")
         self.errors(doc(item("a"), overview=dict(OVERVIEW, links=[{"from": "p", "to": "q"}])), "unknown part id p")
         many = [{"id": str(n), "label": "L"} for n in range(13)]

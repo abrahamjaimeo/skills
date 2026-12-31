@@ -222,6 +222,9 @@ def validate(raw):
                         errors.append(f"overview.parts: duplicate id {entry['id']}")
                     if "id" in entry:
                         known.add(entry["id"])
+                    same = next((p.get("id") for p in out["parts"] if "why" in entry and p.get("why", "").casefold().split() == entry["why"].casefold().split()), None)
+                    if same:
+                        errors.append(f"{where}why: same reason as {same}; give the reason of this part")
                     out["parts"].append(entry)
             text("overview.", overview, "why", out, True)
         links = overview.get("links")
