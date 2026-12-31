@@ -17,8 +17,11 @@ def item(ident, duration=1, needs=(), **extra):
     return dict({"id": ident, "title": ident.upper(), "duration": duration, "needs": list(needs)}, **extra)
 
 
+OVERVIEW = {"headline": "H", "fits": "F", "use_cases": ["U"]}
+
+
 def doc(*items, **extra):
-    return dict({"id": "r", "title": "R", "summary": "S", "items": list(items)}, **extra)
+    return dict({"id": "r", "title": "R", "summary": "S", "overview": OVERVIEW, "items": list(items)}, **extra)
 
 
 def plan(*items, **extra):
@@ -125,6 +128,26 @@ class Invalid(Base):
 
     def test_due_needs_an_item(self):
         self.errors(doc(item("a"), start="2027-01-04", milestones=[{"id": "m", "title": "M", "due": "2027-01-08"}]), "at least one item in needs")
+
+
+class Overview(Base):
+    def test_missing_overview_and_fields(self):
+        raw = doc(item("a"))
+        del raw["overview"]
+        self.errors(raw, "overview is required", "headline", "fits", "use_cases")
+        for key in OVERVIEW:
+            self.errors(doc(item("a"), overview={k: v for k, v in OVERVIEW.items() if k != key}), f"overview.{key}")
+        self.errors(doc(item("a"), overview=dict(OVERVIEW, use_cases=["u"] * 9)), "1 to 8")
+
+    def test_parts_and_links(self):
+        parts = [{"id": "p", "label": "P"}, {"id": "q", "label": "Q", "new": True}]
+        self.errors(doc(item("a"), overview=dict(OVERVIEW, parts=parts, links=[{"from": "p", "to": "zz"}])), "unknown part id zz")
+        self.errors(doc(item("a"), overview=dict(OVERVIEW, links=[{"from": "p", "to": "q"}])), "unknown part id p")
+        many = [{"id": str(n), "label": "L"} for n in range(13)]
+        self.errors(doc(item("a"), overview=dict(OVERVIEW, parts=many)), "2 to 12")
+        self.errors(doc(item("a"), overview=dict(OVERVIEW, parts=parts + parts[:1])), "duplicate id p")
+        data = roadmap.validate(doc(item("a"), overview=dict(OVERVIEW, parts=parts, links=[{"from": "p", "to": "q", "x": 1}])))
+        self.assertEqual(data["overview"], dict(OVERVIEW, parts=parts, links=[{"from": "p", "to": "q"}]))
 
 
 class Dates(Base):
@@ -268,6 +291,30 @@ class Files(unittest.TestCase):
         payload = re.search(r"^const TEXT = (.*);$", page, re.M)[1]
         self.assertEqual(json.loads(json.loads(payload))["items"][0]["title"], evil)
         self.assertIn("<title>&lt;/script&gt;", page)
+
+    def test_overview_reaches_the_page(self):
+        overview = dict(OVERVIEW, headline="<script>alert(1)</script>")
+        self.assertEqual(self.run_cli("render", doc(item("a"), overview=overview))[0], 0)
+        page = (self.folder / "v1.html").read_text(encoding="utf-8")
+        self.assertEqual(page.count("<script"), 1)
+        payload = re.search(r"^const TEXT = (.*);$", page, re.M)[1]
+        self.assertEqual(json.loads(json.loads(payload))["overview"], overview)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_overview_markup_is_escaped_and_cycles_draw(self):
+        template = roadmap.TEMPLATE.read_text(encoding="utf-8")
+        source = [re.search(pattern, template, re.M | re.S)[0] for pattern in
+                  (r"^function esc\(.*?^}", r"^const fmt = [^\n]*", r"^const prose = [^\n]*", r"^function columns\(.*?^}",
+                   r"^const graphBox = [^\n]*", r"^function partLayout\(.*?^}", r"^function overviewBand\(.*?^}")]
+        evil = "<script>x</script>"
+        overview = {"headline": evil, "fits": evil, "use_cases": [evil], "parts": [{"id": "p", "label": evil}, {"id": "q", "label": "Q"}],
+                    "links": [{"from": "p", "to": "q", "label": evil}, {"from": "q", "to": "p"}]}
+        script = "\n".join([f"const DATA = {{overview: {json.dumps(overview)}}}, T = {{}}, band = (i, t, c) => c;", *source,
+                             "process.stdout.write(overviewBand() + JSON.stringify(partLayout().edges.map(e => e.back)))"])
+        out = subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True).stdout
+        self.assertNotIn("<script", out)
+        self.assertIn("&lt;script&gt;", out)
+        self.assertTrue(out.endswith("[false,true]"))
 
     def test_both_languages(self):
         template = roadmap.TEMPLATE.read_text(encoding="utf-8")

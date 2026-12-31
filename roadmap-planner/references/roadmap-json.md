@@ -1,6 +1,6 @@
 # roadmap.json
 
-The only file you write. Required: `id`, `title`, `summary` and `items` (at least one, each with `id`, `title`, `duration`). Everything else is optional; leave a field out rather than filling it with a placeholder.
+The only file you write. Required: `id`, `title`, `summary`, `overview` and `items` (at least one, each with `id`, `title`, `duration`). Everything else is optional; leave a field out rather than filling it with a placeholder.
 
 ## Top level
 
@@ -9,6 +9,7 @@ The only file you write. Required: `id`, `title`, `summary` and `items` (at leas
 | `id` | Stable identifier of this roadmap, for example `acme-2027`. Required. |
 | `title` | Heading of the report. Required. |
 | `summary` | Your recommendation in one paragraph. Required. |
+| `overview` | The top-down view, shown first on the page, below. Required. |
 | `project` | Project name. |
 | `date` | Date of this version, `YYYY-MM-DD`. |
 | `lang` | `en` (default) or `es`. Changes the fixed labels and date formats only; write your text in that language yourself. |
@@ -23,6 +24,18 @@ The only file you write. Required: `id`, `title`, `summary` and `items` (at leas
 | `milestones` | List of milestones, below. |
 | `later` | What is not in the plan, below. |
 | `assumptions` | List of what you assumed, as strings. |
+
+## overview
+
+The reader sees this before anything else: what is being built and where it sits.
+
+| Field | Meaning |
+|---|---|
+| `headline` | What will be delivered and for whom, one or two sentences. Required. |
+| `fits` | Where this sits in the product or system. A roadmap for one module says what it plugs into. Required. |
+| `use_cases` | List of 1 to 8 short strings. Required. |
+| `parts` | List of 2 to 12 objects, drawn as a small architecture diagram: `id` (unique, required), `label` (required), `new` (`true` for what this roadmap adds). |
+| `links` | List of objects, drawn as arrows: `from` and `to` (ids in `parts`, different, required), `label` (shown in the card the arrow reaches). At most 300. |
 
 ## goals
 
@@ -88,6 +101,8 @@ Never write these.
 | Problem | Meaning and fix |
 |---|---|
 | Missing required field | Add `id`, `title`, `summary`, `items`, or an item's `id`, `title`, `duration`. |
+| Missing or invalid overview | Add `overview` with `headline`, `fits` and `use_cases` (1 to 8 strings). `parts` needs 2 to 12 objects with unique ids, and `new` is `true` or `false`. |
+| Unknown part | A link's `from` or `to` is not an id in `parts`, or both are the same part. |
 | Invalid value | For example a `duration` that is not a whole number of at least 1, or a value outside the lists above. |
 | Unknown id | A `needs` entry names a missing item, or `goal` a missing goal. |
 | Duplicate id | Two entries in one list share an id, or `needs` repeats one. |
@@ -109,6 +124,20 @@ Never write these.
   "lang": "en",
   "mode": "given",
   "summary": "Build accounts first, then sharing. Mobile waits until sync exists.",
+  "overview": {
+    "headline": "Notes that a small team can share.",
+    "fits": "Adds accounts and sharing on top of the existing note editor.",
+    "use_cases": ["Sign in and see only your notes", "Open a note a teammate shared"],
+    "parts": [
+      {"id": "editor", "label": "Note editor"},
+      {"id": "accounts", "label": "Accounts", "new": true},
+      {"id": "sharing", "label": "Share links", "new": true}
+    ],
+    "links": [
+      {"from": "editor", "to": "sharing", "label": "share action"},
+      {"from": "accounts", "to": "sharing", "label": "who may open"}
+    ]
+  },
   "asks": ["Confirm that only one developer works on this"],
   "start": "2027-01-04",
   "unit": "week",

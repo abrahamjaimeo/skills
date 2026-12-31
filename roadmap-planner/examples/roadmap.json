@@ -5,6 +5,27 @@
   "date": "2027-02-05",
   "lang": "en",
   "mode": "explore",
+  "overview": {
+    "headline": "Notes that a small team can **share, edit and pay for**, built on the accounts it already has.",
+    "fits": "Acme Notes is a single-user notes app today. This roadmap adds team sharing and billing on top of the editor and its note store.",
+    "use_cases": ["Sign in on a second device and find every note", "Share a note with a teammate and control who edits", "Restore a note deleted by mistake", "Pay for a team plan"],
+    "parts": [
+      {"id": "editor", "label": "Note editor"},
+      {"id": "store", "label": "Note store"},
+      {"id": "accounts", "label": "Accounts", "new": true},
+      {"id": "sync", "label": "Sync service", "new": true},
+      {"id": "sharing", "label": "Sharing and permissions", "new": true},
+      {"id": "billing", "label": "Billing", "new": true}
+    ],
+    "links": [
+      {"from": "editor", "to": "store", "label": "saves notes"},
+      {"from": "store", "to": "sync"},
+      {"from": "accounts", "to": "sync", "label": "identifies devices"},
+      {"from": "sync", "to": "sharing", "label": "shared notes"},
+      {"from": "accounts", "to": "billing"},
+      {"from": "editor", "to": "sharing", "label": "share action"}
+    ]
+  },
   "summary": "Build accounts and sync first, then sharing, and hold the mobile app until both are stable. With **two items at a time**, the team beta lands later than the date promised to the first customers, so decide whether to move the date or cut scope.",
   "asks": ["Move the team beta date, or ship it without comments", "Approve a paid plan price test in spring"],
   "start": "2027-01-04",
