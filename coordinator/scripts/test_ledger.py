@@ -73,6 +73,16 @@ class Base(unittest.TestCase):
         """Add a two-option decision."""
         return self.ok("add", "decision", "--title", "Pick", "--option", "A", "--option", "B")
 
+    def legacy_gap(self, task):
+        """A gap linked before fix_tasks existed: its file has fix_task and no fix_tasks line."""
+        item = self.gap()
+        self.ok("set", item, f"fix_task={task}")
+        path = ledger_store.load(self.root, item)[0]
+        path.write_text("".join(line for line in path.read_text().splitlines(True)
+                                if not line.startswith("fix_tasks:")))
+        self.assertNotIn("fix_tasks", self.meta(item))
+        return item
+
     def review(self, item_id, verdict="pass", by="sonnet"):
         """Bring a task to review with fresh evidence, then review it."""
         if self.meta(item_id)["status"] != "in-review":
@@ -476,6 +486,14 @@ class GapTests(Base):
             path.write_text(original.replace("max_fix_attempts: 3", f"max_fix_attempts: {value}"))
             self.assertIn("max_fix_attempts", self.refused("set", item, f"fix_task={task}"))
 
+    def test_legacy_gap_counts_one_earlier_attempt(self):
+        """The fix task of an older gap is its first attempt: two more pass, the next is refused."""
+        item = self.legacy_gap(self.task())
+        for _ in range(2):
+            self.ok("set", item, f"fix_task={self.task()}")
+        err = self.refused("set", item, f"fix_task={self.task()}")
+        self.assertIn("max_fix_attempts (3)", err)
+
     def test_raised_by_task_links_back(self):
         """The task lists the gaps it raised."""
         task = self.task()
@@ -673,6 +691,12 @@ class ModuleReviewTest(Base):
         gap = self.gap()
         self.ok("set", gap, f"fix_task={old}")
         self.ok("set", gap, f"fix_task={new}")
+        self.assertEqual(self.due(), [])
+
+    def test_legacy_gap_fix_is_not_module_work(self):
+        """A fix linked before fix_tasks existed is left out of the module count."""
+        self.done("--module", "notes")
+        self.legacy_gap(self.done("--module", "notes"))
         self.assertEqual(self.due(), [])
 
     def test_a_builder_may_review_only_when_no_model_is_free(self):
