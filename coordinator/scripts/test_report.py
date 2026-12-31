@@ -85,7 +85,7 @@ class WhyMapTest(unittest.TestCase):
             for change, warned in (({}, True), ({"kind": "proposal"}, False), ({"items": []}, False),
                                    ({"sections": [{"id": "s", "title": "Why", "why_map": why_map()}]}, False)):
                 path.write_text(json.dumps({**base_report(), **change}), encoding="utf-8")
-                self.assertEqual("warning" in report.render(path), warned, change)
+                self.assertEqual("Why Map" in report.render(path).get("warning", ""), warned, change)
 
 
 class RenderTest(unittest.TestCase):
@@ -102,15 +102,32 @@ class RenderTest(unittest.TestCase):
         result = report.render(self.path)
         return result, json.loads(Path(result["json"]).read_text(encoding="utf-8"))
 
-    def test_providers_used_stat_names_vendors_and_their_models(self):
-        labels = [s["label"] for s in self.write(base_report())[1]["stats"]]
-        self.assertNotIn("Providers used", labels)
+    def test_who_worked_is_kept_out_of_the_figures(self):
         data = base_report()
         data["items"][0].update(owner="codex", reviewer="opus")
         data["items"][1].update(owner="Sonnet", reviewer="gemini/pro")
-        stats = {s["label"]: s["value"] for s in self.write(data)[1]["stats"]}
-        self.assertEqual(stats["Providers used"], "claude (opus, sonnet), codex, gemini (pro)")
+        made = self.write(data)[1]
+        self.assertEqual([s["label"] for s in made["stats"]], ["Coverage"])
+        self.assertEqual(made["providers"], "claude (opus, sonnet), codex, gemini (pro)")
 
+    def test_a_providers_stat_of_an_older_version_is_not_reported_as_removed(self):
+        old = {**base_report(), "version": 1, "stats": [{"id": "Providers used", "label": "Providers used", "value": "codex"}]}
+        self.assertEqual(report.build(base_report(), old, Path("."), "2026-01-01")["removed"], [])
+
+    def test_agents_file_beside_the_report_is_read_and_checked(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder / "report.json").write_text(json.dumps(base_report()), encoding="utf-8")
+            self.assertIn("agents.json", report.render(folder / "report.json")["warning"])
+            found = {"agents": [{"id": "a", "name": "coordinator", "kind": "coordinator"}]}
+            (folder / "agents.json").write_text(json.dumps(found), encoding="utf-8")
+            self.assertEqual(json.loads(Path(report.render(folder / "report.json")["json"]).read_text(encoding="utf-8"))["agents"], found)
+            found["agents"][0].update(parent="x", kind="boss", tokens="many", task="T-9", **{"from": ["y"]})
+            (folder / "agents.json").write_text(json.dumps(found), encoding="utf-8")
+            with self.assertRaises(report.ReportError) as caught:
+                report.render(folder / "report.json")
+            for word in ("'parent'", "kind must be", "'tokens'", "'task'", "'from'"):
+                self.assertIn(word, str(caught.exception))
     def test_first_render_is_version_one_with_all_entries_added_in_v1(self):
         result, data = self.write(base_report())
         self.assertEqual(result["version"], 1)

@@ -179,7 +179,7 @@ Vendor CLI flags change between releases. The adapters in `scripts/models.py` we
 | agy | 1.6.4 |
 | cursor-agent | 2025.09.12 |
 
-`python3 scripts/models.py probe --write <ledger>/MODELS.md` asks each CLI to answer and marks the ones that do not (not installed, not logged in, no network) as disabled in that project. The ledger refuses to give work to a disabled row, and `ledger.py status` lists `models_enabled` and `models_disabled`. The delivery report shows a "Providers used" figure taken from who worked on and reviewed each task. `opencode` and `aider` are detected and listed in the registry as "(no adapter)": the coordinator cannot run them yet.
+`python3 scripts/models.py probe --write <ledger>/MODELS.md` asks each CLI to answer and marks the ones that do not (not installed, not logged in, no network) as disabled in that project. The ledger refuses to give work to a disabled row, and `ledger.py status` lists `models_enabled` and `models_disabled`. The Agents view of the delivery report shows which models did the work. `opencode` and `aider` are detected and listed in the registry as "(no adapter)": the coordinator cannot run them yet.
 
 ## What it runs, writes and sends
 

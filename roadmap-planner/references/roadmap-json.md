@@ -102,6 +102,28 @@ Write a link for **every** direct connection between two parts, in the direction
 | `title` | The idea. |
 | `reason` | Why it is not in the plan. |
 
+## agents
+
+Optional: who did the work, for the page behind the **Agents** button. Without it that page says the agents were not recorded. Never put usage anywhere else in the roadmap, and never invent a number or a link.
+
+```json
+"agents": {
+  "summary": "Optional, one sentence.",
+  "agents": [
+    {"id": "main", "name": "Roadmap Planner", "kind": "coordinator", "model": "opus", "did": "Chose 9 of 23 findings and ordered them."},
+    {"id": "s1", "name": "Code", "kind": "scout", "model": "haiku", "tokens": 210000, "minutes": 3, "parent": "main", "did": "Found 3 half-built modules."},
+    {"id": "r1", "name": "Plan review", "kind": "review", "model": "sonnet", "parent": "main", "from": ["s1"], "task": "plan", "round": 1, "verdict": "changes", "did": "A prerequisite was missing."}
+  ],
+  "tasks": [{"id": "plan", "title": "Order of the roadmap"}]
+}
+```
+
+- `id`, `name` and `kind` are required. `kind`: `coordinator scout vote build review fix integrate sweep other`. The first `coordinator` is you.
+- `parent` is who started it; `from` lists the agents whose result it used; both hold ids from this list.
+- `verdict` is `pass` or `changes`, only for a review. `state` is `failed` or `unfinished`, only when it was.
+- Give a review, the fix after it and the next review the same `task`, with `round` 1, 2, 3: the page then draws the repetition.
+- `vendor` only when it is not Claude (`codex`, `gemini`).
+
 ## What the script computes
 
 Never write these.

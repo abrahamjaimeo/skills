@@ -26,6 +26,7 @@ In both kinds, `asks` never asks whether to close a gap. In a proposal, known ga
    python3 $CO/report.py render <ledger>/reports/R-001/report.json
    ```
    It prints `{"version": N, "html": ".../vN.html", ...}` and exits 2 with a list of problems if the data is invalid.
+   In a delivery, first write who did what: `python3 $CO/agent_map.py <ledger>/reports/R-001` (see "Agents view").
 4. Publish `vN.html` as a private artifact for the manager (the `publish_files` tool, served as `index.html`; republish the same artifact for later versions) and give them the link. A private artifact is not "publishing" in the sense reserved for the manager; sharing it wider is theirs to do. Without an artifact tool, give the file path.
 5. `ledger.py log "R-001 v2 delivered"`.
 
@@ -106,9 +107,24 @@ The template is the "Coordinator Design Kit" in its Iris & Sakura style: up to 1
 
 You do not style anything.
 
-In a delivery, `stats` always includes what the run used, from `run_trace.py`: tokens, agents and elapsed time. Write "not measured" for what it could not measure.
+## Agents view
 
-The generator adds a "Providers used" stat from every item's `owner` and `reviewer`, so the manager sees which vendors did the work. Name each one as in `MODELS.md` (`codex`, `sonnet`, `gemini/pro`).
+The **Agents** button, beside Light and Dark, opens a page over the report with how the work was made: every agent, what it did, its model, tokens and time, who checked it and what had to be repeated, as a network and as a constellation. "Back" returns to the report. Usage lives only there: **never put tokens, agents, elapsed time, models or vendors in `stats`**.
+
+In a delivery, run this before the final render, with the same `--since` as `run_trace.py` when the session also did other work:
+```bash
+python3 $CO/agent_map.py <ledger>/reports/R-001
+```
+It writes `agents.json` beside `report.json`, and `report.py` picks it up. It joins the measured agents with the ledger, so a review, its verdict, the fix that followed and the next review come out linked. This needs the labels of `references/routing.md` (`T-014 build`, `T-014 review`, `T-014 fix round 1`).
+
+Then complete by hand only what it lists as missing: `did`, one line per agent with its result, taken from what that agent reported. A second run keeps those lines. You may also:
+- correct `kind`: `coordinator scout vote build review fix integrate sweep other`;
+- add the ids of the agents whose result it used to `from`;
+- add a one-sentence `summary`.
+
+Leave out what nobody recorded; the page says "not recorded" or "not measured". Never fill in a number, a verdict or a link you did not see. A report without `agents.json` shows a page that says its agents were not recorded.
+
+Name `owner` and `reviewer` of every item as in `MODELS.md` (`codex`, `sonnet`, `gemini/pro`).
 
 ## What goes in, what stays out
 

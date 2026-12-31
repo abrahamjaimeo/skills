@@ -349,6 +349,20 @@ class Files(unittest.TestCase):
             self.run_cli("render", doc(item("a"), lang=lang))
             self.assertIn(f'<html lang="{lang}">', (self.folder / f"v{version}.html").read_text(encoding="utf-8"))
 
+    def test_agents_reach_the_page_and_a_wrong_link_is_refused(self):
+        found = {"agents": [{"id": "main", "name": "Roadmap Planner", "kind": "coordinator"}, {"id": "s1", "name": "Code", "kind": "scout", "parent": "main"}]}
+        self.assertEqual(self.run_cli("render", doc(item("a"), agents=found))[0], 0)
+        self.assertEqual(json.loads((self.folder / "v1.json").read_text(encoding="utf-8"))["agents"], found)
+        found["agents"][1]["parent"] = "nobody"
+        with self.assertRaisesRegex(roadmap.RoadmapError, "'parent' is not the id of an agent"):
+            roadmap.validate(doc(item("a"), agents=found))
+
+    def test_agents_view_has_the_same_words_in_both_languages(self):
+        block = re.search(r"^const AGENT_WORDS = \{\n  en: \{(.*?)\},\n  es: \{(.*?)\}\};", roadmap.TEMPLATE.read_text(encoding="utf-8"), re.M | re.S)
+        en, es = (set(re.findall(r"(?:^|, |\n\s+)(\w+): (?=[\"(])", part)) for part in block.groups())
+        self.assertGreater(len(en), 40)
+        self.assertEqual(en, es)
+
     def test_template_loads_nothing(self):
         template = roadmap.TEMPLATE.read_text(encoding="utf-8")
         self.assertNotRegex(template, r"https?://|<script src|@import|url\((?!#)")

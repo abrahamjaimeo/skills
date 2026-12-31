@@ -590,6 +590,29 @@ class TemplateTest(unittest.TestCase):
         js("document.querySelector('.plot').focus(); document.querySelector('.plot').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft'}))")
         self.assertEqual(js(read), "Selected r2: notes 86%")
 
+    def test_agents_open_over_the_page_and_back_returns_to_it(self):
+        agents = [{"id": "m", "name": "coordinator", "kind": "coordinator", "model": "opus", "tokens": 9000}]
+        chain = (("b", "build", None), ("r", "review", "changes"), ("f", "fix", None), ("q", "review", "pass"))
+        for (ident, kind, verdict), before in zip(chain, "mbrf"):
+            agents.append({"id": ident, "name": f"T-1 {kind}", "kind": kind, "parent": "m", "from": [before], "task": "T-1", "vendor": "codex", "did": f"<b>{ident}</b> done",
+                           **({"verdict": verdict} if verdict else {})})
+        for width in (390, 1440):
+            js = self.open(self.report({"agents": {"agents": agents, "tasks": [{"id": "T-1", "title": "Export"}]}}), width=width)
+            self.assertEqual(js("return [document.querySelector('.agents-view').open, document.querySelector('main').innerText.includes('codex')]"), [False, False])
+            seen = js("document.getElementById('open-agents').click(); const d = document.querySelector('.agents-view'); return [d.open, $$('.ag-node', d).length, "
+                      "$$('.edge.loop', d).length, d.innerText.includes('<b>r</b> done'), d.scrollWidth - d.clientWidth]")
+            self.assertEqual(seen, [True, 5, 1, True, 0])
+            seen = js("const d = document.querySelector('.agents-view'); d.querySelector('[data-view=stars]').click(); d.querySelector('[data-id=r]').click(); "
+                      "return [$$('.ag-node', d).length, $$('.edge.on.loop', d).length, d.querySelector('.ag-info').innerText.includes('Asked for changes')]")
+            self.assertEqual(seen, [5, 1, True])
+            self.assertFalse(js("document.querySelector('[data-ag=back]').click(); return document.querySelector('.agents-view').open"))
+
+    def test_a_report_without_agents_says_so(self):
+        js = self.open(self.report({"items": [{"id": "T-1", "title": "A", "owner": "codex"}]}))
+        text = js("document.getElementById('open-agents').click(); return document.querySelector('.agents-view').innerText")
+        self.assertIn("did not record its agents", text)
+        self.assertIn("codex", text)
+
     def test_ticking_a_decision_updates_the_open_count(self):
         js = self.open()
         self.assertEqual(js("document.querySelector('.asks li button').click(); return document.getElementById('open-asks').innerText"), "0 open")
@@ -705,6 +728,16 @@ class BrowserStartTest(unittest.TestCase):
 
 class ContractTest(unittest.TestCase):
     """What the generator and the kit require of the file itself; needs no browser."""
+
+    def test_the_agents_view_is_the_same_in_roadmap_planner(self):
+        other = report.TEMPLATE.parents[2] / "roadmap-planner"
+        if not other.is_dir():
+            self.skipTest("roadmap-planner is not installed beside this skill")
+        for mine, theirs, pattern in ((report.TEMPLATE, other / "assets" / "roadmap.html", r"/\* Agents view, start.*?/\* Agents view, end \*/"),
+                                      (Path(report.__file__), other / "scripts" / "roadmap.py", r"\ndef agents_errors.*?\n\n\n")):
+            found = [re.findall(pattern, path.read_text(encoding="utf-8"), re.S) for path in (mine, theirs)]
+            self.assertTrue(found[0])
+            self.assertEqual(*found)
 
     def test_markers_pins_and_no_demo_content(self):
         text = report.TEMPLATE.read_text(encoding="utf-8")

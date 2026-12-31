@@ -67,7 +67,7 @@ If a module ended with a parked task and can be joined without that part, open a
 
 ### Integrate by parts
 
-When all the modules are finished, start one coordinator for the module `integration`. Its tasks are already in the ledger. It is a fresh one, not one that built a module. After it replies DONE, write the delivery report. Take tokens and time per module from `run_trace.py`.
+When all the modules are finished, start one coordinator for the module `integration`. Its tasks are already in the ledger. It is a fresh one, not one that built a module. After it replies DONE, write the delivery report. Its Agents view (`references/reports.md`) shows tokens and agents per module, so keep usage out of `stats`.
 
 Only you write reports, `ARCHITECTURE.md`, `PROJECT.md` and `MODELS.md`, with the lessons the replies bring. Only you talk to the manager.
 

@@ -211,6 +211,60 @@
   @media (min-width: 1280px) { .split.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cols { grid-template-columns: minmax(0, 9fr) minmax(0, 3fr); } }
   @media (max-width: 640px) { pre.mermaid svg { min-width: 560px; max-width: none !important; } .panel { padding: 14px; } .full .pbody { padding: 14px; } }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } .seq-row.on .pulse { display: none; } }
+  /* Agents view, start: the same text in coordinator and roadmap-planner */
+  .agents-view { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden auto; background: var(--bg); color: var(--ink); }
+  .agents-view::backdrop { background: var(--bg); }
+  .agents-view [hidden] { display: none !important; }
+  .ag-top { position: sticky; top: 0; z-index: 6; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .ag-top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; }
+  .ag-top .theme-btn { height: 40px; font-size: 14px; } .ag-top span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ag-head { padding: 24px 0 18px; } .ag-head p { margin-top: 8px; font-size: 16px; }
+  .ag-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; margin-bottom: 16px; }
+  .ag-stats > * { display: flex; flex-direction: column; justify-content: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); text-align: left; font: 13px/1.4 var(--font-body); color: var(--muted); overflow-wrap: anywhere; }
+  .ag-stats b { display: block; font: 700 24px/1.3 var(--font-mono); letter-spacing: -.02em; color: var(--ink); } .ag-stats .models { grid-column: span 2; } .ag-stats .models b { font-size: 14px; letter-spacing: 0; }
+  .ag-stats .warn { border-color: var(--warn-ink); background: var(--warn-bg); } .ag-stats .bad { border-color: var(--danger-ink); background: var(--danger-bg); }
+  .ag-stats .warn, .ag-stats .warn b { color: var(--warn-ink); } .ag-stats .bad, .ag-stats .bad b { color: var(--danger-ink); }
+  .ag-stats u { margin-top: 2px; font-weight: 600; text-underline-offset: 3px; } .ag-stats button:hover { box-shadow: 0 0 0 1px currentColor; }
+  .ag-panel { margin-bottom: 32px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  .ag-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .ag-tools .seg button, .ag-tools .theme-btn { min-width: 40px; height: 36px; justify-content: center; }
+  .ag-legend { display: flex; flex: 1 1 280px; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+  .ag-legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 2px solid var(--tone); border-radius: 50%; background: var(--fill); vertical-align: -1px; }
+  .ag-legend i.line { width: 20px; height: 0; border-width: 2px 0 0; border-radius: 0; vertical-align: 4px; }
+  .ag-scroll { overflow: auto; } .ag-size { position: relative; margin: auto; overflow: hidden; } .ag-map { position: relative; transform-origin: 0 0; }
+  .ag-map svg.lines { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .ag-map .edge { fill: none; stroke: var(--line-strong); stroke-width: 1.6; } .ag-map .edge.loop { stroke: var(--warn-ink); stroke-width: 2.6; }
+  .ag-box { position: absolute; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); }
+  .ag-text { position: absolute; z-index: 1; padding: 1px 6px; border-radius: 4px; background: var(--surface); color: var(--muted); font: 600 12px/1.4 var(--font-mono); }
+  .ag-box ~ .ag-text.in { background: var(--bg); }
+  .ag-text.phase { font-size: 13px; color: var(--ink); } .ag-rule { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
+  .ag-text.task { padding: 5px 8px; border: 1px solid var(--line); text-align: center; font: 600 13px/1.3 var(--font-body); color: var(--ink); overflow-wrap: anywhere; } .ag-text.task small { display: block; font: 500 11.5px/1.4 var(--font-mono); color: var(--muted); }
+  .ag-text.loop, .ag-text.task small.loop { color: var(--warn-ink); }
+  .ag-text.loop { z-index: 2; transform: translate(-50%, -50%); border: 1px solid var(--warn-ink); background: var(--warn-bg); white-space: nowrap; }
+  .ag-node { position: absolute; z-index: 1; padding: 0; border: 0; background: none; text-align: center; font: 13px/1.4 var(--font-body); color: var(--ink); }
+  .ag-node .dot { display: grid; place-items: center; margin: 0 auto 5px; border: 2.5px solid var(--tone); border-radius: 50%; background: var(--fill); color: var(--tone); }
+  .ag-node .dot svg { width: 46%; height: 46%; } .ag-node b { display: block; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; } .ag-node .did { overflow-wrap: anywhere; }
+  .ag-node small { display: block; font: 12px/1.45 var(--font-mono); color: var(--muted); overflow-wrap: anywhere; } .ag-node em { display: block; font-style: normal; font-weight: 600; color: var(--tone); }
+  .ag-idle { --tone: var(--muted); --fill: var(--surface); } .ag-boss { --tone: var(--accent); --fill: var(--accent); } .ag-ok { --tone: var(--ok-ink); --fill: var(--ok-bg); } .ag-warn { --tone: var(--warn-ink); --fill: var(--warn-bg); } .ag-bad { --tone: var(--danger-ink); --fill: var(--danger-bg); }
+  .ag-boss .dot { color: var(--accent-ink) !important; } .ag-node.first b { font-size: 18px; }
+  .ag-map.stars .first .words, .ag-map.stars .ag-boss .words { display: inline-block; max-width: 100%; padding: 0 5px; border-radius: 4px; background: var(--surface); }
+  .ag-map.stars .ag-node:not(.first) small { display: none; }
+  .ag-node.ray { width: 0; height: 0; } .ag-node.ray .dot { position: absolute; margin: 0; transform: translate(-50%, -50%); }
+  .ag-node.ray .words { position: absolute; top: 0; text-align: left; white-space: nowrap; transform-origin: 0 0; line-height: 1.25; } .ag-node.ray.flip .words { text-align: right; } .ag-node.ray em { display: inline; }
+  .ag-hub { position: absolute; z-index: 1; padding: 5px 8px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--bg); text-align: center; font: 600 13px/1.3 var(--font-body); transform: translate(-50%, -50%); overflow-wrap: anywhere; }
+  .ag-map.sel .ag-node:not(.on) { opacity: .28; } .ag-map.sel .edge:not(.on) { opacity: .2; }
+  .ag-map .edge.on { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 9 6; animation: ag-flow 1s linear infinite; } .ag-map .edge.loop.on { stroke: var(--warn-ink); }
+  .ag-node .dot { transition: box-shadow .15s; } .ag-node:hover .dot { box-shadow: 0 0 0 5px color-mix(in srgb, var(--tone) 22%, transparent); } .ag-node:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .ag-node.self .dot { outline: 4px solid var(--accent); outline-offset: 3px; }
+  @keyframes ag-flow { to { stroke-dashoffset: -15; } } @keyframes ag-lit { from { opacity: .06; } }
+  .ag-map.play .ag-node, .ag-map.play .edge, .ag-map.play .ag-text.loop { animation: ag-lit .5s both; animation-delay: calc(var(--at, 0) * 1ms); }
+  .ag-info { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 28px; max-height: 45vh; overflow: auto; padding: 12px 16px; border-top: 2px solid var(--accent); border-radius: 0 0 6px 6px; background: var(--surface); font-size: 14px; }
+  .ag-info > div:first-child { flex: 1 1 320px; } .ag-info b { font-size: 16px; } .ag-info .links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .ag-info .links button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); }
+  @media (max-width: 640px) { .ag-stats { grid-template-columns: 1fr 1fr; } .ag-stats .models { grid-column: 1 / -1; } .ag-tools .seg { flex: 1 1 100%; } .ag-tools .seg button { flex: 1; } .ag-scroll.pan { height: 70vh; } .ag-top span { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .ag-tools [data-ag="play"] { display: none; } }
+  @media print { .agents-view { display: none; } }
+  /* Agents view, end */
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js" integrity="sha512-6a80OTZVmEJhqYJUmYd5z8yHUCDlYnj6q9XwB/gKOEyNQV/Q8u+XeSG59a2ZKFEHGTYzgfOQKYEBtrZV7vBr+Q==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
 </head>
@@ -728,6 +782,242 @@ function wireAsks() {
     document.getElementById("open-asks").textContent = `${buttons.filter(b => b.getAttribute("aria-pressed") !== "true").length} open`;
   }));
 }
+/* Agents view, start: the same text in coordinator and roadmap-planner. It needs esc, icon, ICONS and $$ from the page. */
+Object.assign(ICONS, {agents: "M12 8a3 3 0 100-6 3 3 0 000 6zM5 22a3 3 0 100-6 3 3 0 000 6zM19 22a3 3 0 100-6 3 3 0 000 6zM12 8v4M5 16v-1a3 3 0 013-3h8a3 3 0 013 3v1",
+  back: "M19 12H5M12 19l-7-7 7-7", replay: "M6 3l14 9-14 9z", scout: "M21 21l-4.3-4.3M19 11a8 8 0 11-16 0 8 8 0 0116 0z", vote: "M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11",
+  build: "M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.8-3.8a6 6 0 01-7.9 7.9l-6.9 6.9a2.1 2.1 0 01-3-3l6.9-6.9a6 6 0 017.9-7.9z",
+  review: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7zM15 12a3 3 0 11-6 0 3 3 0 016 0z", fix: "M21 12a9 9 0 11-2.6-6.4L21 8M21 3v5h-5",
+  integrate: "M6 9a3 3 0 100-6 3 3 0 000 6zM18 21a3 3 0 100-6 3 3 0 000 6zM6 9v12M6 9a9 9 0 009 9", sweep: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", other: "M12 5v14M5 12h14"});
+const AGENT_WORDS = {
+  en: {agents: "Agents", title: "How this was made", back: "Back", none: "This report did not record its agents, so there is nothing to draw. Reports made from now on do.", providers: "Who worked and reviewed, from the list of tasks:",
+    network: "Network", stars: "Constellation", view: "View", replay: "Replay", out: "Zoom out", in: "Zoom in", fit: "Fit", diagram: "Diagram of the agents", missing: "result not recorded", noTokens: "tokens not measured",
+    coordinator: "Coordinates", scout: "Explore", vote: "Decide", build: "Build", review: "Review", fix: "Fix", sweep: "Search for gaps", integrate: "Put together", other: "Other work", gaps: "Close gaps", modules: "Modules", whole: "module",
+    round: "round", rounds: "rounds", pass: "Approved", changes: "Asked for changes", failed: "Failed", bad: "Failed or stopped", unfinished: "Did not finish", again: "Back to work", stopped: "stopped", closes: "closes",
+    works: "Works", loop: "Repeats after a review", bigger: "Bigger = more tokens", tap: "Select an agent to see who it worked with.",
+    sAgents: "agents worked", sTokens: "tokens used", sPart: "tokens, without the {n} agents not measured", sTime: "from start to end", sReviews: "reviews", sChanges: "asked for changes", sLoops: "repeated work", sFailed: "did not finish well", sModels: "models used", see: "See",
+    startedBy: "Started by", started: "Started", used: "Used the result of", usedBy: "Its result went to", min: "min", h: "h",
+    says: (a, t, r, c, f) => `${a} ${a === 1 ? "agent" : "agents"} worked${t ? ` on ${t} ${t === 1 ? "task" : "tasks"}` : ""}. ` + (r ? `There ${r === 1 ? "was 1 review" : `were ${r} reviews`}: ${c ? `${c} asked for changes and the work was repeated ${f} ${f === 1 ? "time" : "times"}` : "none asked for changes"}.` : "No review was recorded.")},
+  es: {agents: "Agents", title: "Cómo se hizo", back: "Regresar", none: "Este reporte no guardó sus agentes, así que no hay nada que dibujar. Los reportes nuevos sí los guardan.", providers: "Quién trabajó y revisó, según la lista de tareas:",
+    network: "Red", stars: "Constelación", view: "Vista", replay: "Reproducir", out: "Alejar", in: "Acercar", fit: "Ver todo", diagram: "Diagrama de los agentes", missing: "resultado no registrado", noTokens: "tokens no medidos",
+    coordinator: "Coordina", scout: "Explorar", vote: "Decidir", build: "Construir", review: "Revisar", fix: "Corregir", sweep: "Buscar huecos", integrate: "Unir", other: "Otro trabajo", gaps: "Cerrar huecos", modules: "Módulos", whole: "módulo",
+    round: "ronda", rounds: "rondas", pass: "Aprobado", changes: "Pidió cambios", failed: "Falló", bad: "Falló o se detuvo", unfinished: "No terminó", again: "Se repite", stopped: "detenida", closes: "cierra",
+    works: "Trabaja", loop: "Se repite tras una revisión", bigger: "Más grande = más tokens", tap: "Elige un agente para ver con quién trabajó.",
+    sAgents: "agentes trabajaron", sTokens: "tokens usados", sPart: "tokens, sin contar {n} agentes no medidos", sTime: "de principio a fin", sReviews: "revisiones", sChanges: "con cambios pedidos", sLoops: "trabajo repetido", sFailed: "no terminaron bien", sModels: "modelos usados", see: "Ver",
+    startedBy: "Lo lanzó", started: "Lanzó a", used: "Usó el resultado de", usedBy: "Su resultado pasó a", min: "min", h: "h",
+    says: (a, t, r, c, f) => `${a} ${a === 1 ? "agente trabajó" : "agentes trabajaron"}${t ? ` en ${t} ${t === 1 ? "tarea" : "tareas"}` : ""}. ` + (r ? `Hubo ${r} ${r === 1 ? "revisión" : "revisiones"}: ${c ? `${c} ${c === 1 ? "pidió" : "pidieron"} cambios y el trabajo se repitió ${f} ${f === 1 ? "vez" : "veces"}` : "ninguna pidió cambios"}.` : "No se registró ninguna revisión.")}};
+const agentsButton = lang => `<div class="seg"><button type="button" id="open-agents" aria-haspopup="dialog">${icon("agents")}${AGENT_WORDS[lang].agents}</button></div>`;
+/** A page over the page: what the agents of this run did, who checked them and what had to be repeated. */
+function agentsView(data, {lang, title, providers}) {
+  const L = AGENT_WORDS[lang], all = data?.agents || [], tasks = new Map((data?.tasks || []).map(t => [t.id, t])), byId = new Map(all.map(a => [a.id, a]));
+  const main = all.find(a => a.kind === "coordinator" && !a.module) || all[0], team = all.filter(a => a !== main), short = model => (model || "").replace(/^claude-/, "");
+  const count = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "\u00a0M" : n >= 1000 ? Math.round(n / 1000) + "\u00a0k" : String(n), time = m => m >= 90 ? (m / 60).toFixed(1) + "\u00a0" + L.h : Math.round(m * 10) / 10 + "\u00a0" + L.min;
+  const lastOf = new Map(team.filter(a => a.task).map(a => [a.task, a])), halted = a => a.task && lastOf.get(a.task) === a && tasks.get(a.task)?.status === "parked";
+  const tone = a => a.kind === "coordinator" ? "boss" : a.state === "failed" || halted(a) ? "bad" : a.verdict === "changes" || a.state === "unfinished" ? "warn" : a.verdict === "pass" ? "ok" : "idle";
+  const result = a => [L[a.state], L[a.verdict], halted(a) && L.stopped].filter(Boolean).join(" · ");
+  const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+  /** What a module took in all: its coordinators and every agent below them. */
+  const whole = name => { const list = team.filter(a => a.module === name), known = list.filter(a => a.tokens != null); return `${L.whole}: ${list.length} ${L.agents.toLowerCase()}${known.length ? ` · ${count(known.reduce((sum, a) => sum + a.tokens, 0))}` : ""}`; };
+  const nameOf = a => a.kind === "coordinator" && a.module ? capital(a.module) : a.task && a.kind !== "coordinator" ? L[a.kind] + (a.round > 1 ? ` · ${L.round} ${a.round}` : "") : capital(a.name);
+  const fullName = a => a.task && a.kind !== "coordinator" ? `${a.task} · ${nameOf(a)}` : nameOf(a);
+  const model = a => a.vendor && a.vendor !== "claude" ? `${a.vendor}${a.model && a.model !== "default" ? "/" + a.model : ""}` : short(a.model);
+  const usage = a => [model(a), a.tokens == null ? "" : count(a.tokens), a.minutes == null ? "" : time(a.minutes)].filter(Boolean).join(" · ");
+  const isLoop = (a, b) => b.kind === "fix" && a.verdict === "changes" || b.kind === "fix" && a.kind === "review";
+  const most = Math.max(1, ...all.map(a => a.tokens || 0)), radius = a => a === main ? 34 : Math.round(16 + 16 * Math.sqrt((a.tokens || 0) / most));
+  const cut = (text, max) => text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
+  const node = (a, ray) => { const r = ray ? Math.round(radius(a) * .6) : radius(a);
+    return `<button type="button" class="ag-node ag-${tone(a)}${a === main ? " first" : ""}${ray ? " ray" : ""}" data-id="${esc(a.id)}" style="--at:${Math.max(0, all.indexOf(a)) * Math.min(260, 9000 / all.length)}"><span class="dot" style="width:${2 * r}px;height:${2 * r}px">${icon(a === main ? "agents" : a.kind === "coordinator" ? "agents" : a.kind)}</span>
+      <span class="words">${ray ? `<b>${esc(cut(fullName(a), 34))}</b>${result(a) ? `<em>${esc(result(a))}</em> · ` : ""}${esc(cut(a.did || L.missing, result(a) ? 26 : 40))}` : `<b>${esc(nameOf(a))}</b>${result(a) ? `<em>${esc(result(a))}</em>` : ""}<span class="did">${esc(cut(a.did || L.missing, 130))}</span><small>${esc(usage(a))}</small>${a.kind === "coordinator" && a.module && team.find(b => b.kind === a.kind && b.module === a.module) === a ? `<small>${esc(whole(a.module))}</small>` : ""}`}</span></button>`; };
+
+  const dialog = document.createElement("dialog"), get = name => dialog.querySelector(`[data-ag="${name}"]`);
+  dialog.className = "agents-view";
+  dialog.setAttribute("aria-label", L.agents);
+  const reviews = team.filter(a => a.kind === "review"), asked = team.filter(a => a.verdict === "changes"), repeated = team.filter(a => a.kind === "fix"), broken = team.filter(a => a.state || halted(a)), measured = all.filter(a => a.tokens != null);
+  const used = new Map();
+  all.forEach(a => { const name = model(a); if (name) used.set(name, (used.get(name) || 0) + 1); });
+  const stat = (value, label, cls = "", jump = "") => `<${jump ? `button type="button" data-jump="${jump}"` : "div"} class="${cls}"><b>${esc(value)}</b>${esc(label)}${jump ? `<u>${L.see}</u>` : ""}</${jump ? "button" : "div"}>`;
+  const figures = () => stat(all.length, L.sAgents) + (measured.length ? stat(count(measured.reduce((sum, a) => sum + a.tokens, 0)), measured.length < all.length ? L.sPart.replace("{n}", all.length - measured.length) : L.sTokens) : stat("–", L.noTokens))
+    + (main.minutes != null ? stat(time(main.minutes), L.sTime) : "") + stat(reviews.length, L.sReviews) + stat(asked.length, L.sChanges, asked.length ? "warn" : "", asked.length ? "asked" : "") + stat(repeated.length, L.sLoops, repeated.length ? "warn" : "", repeated.length ? "repeated" : "")
+    + (broken.length ? stat(broken.length, L.sFailed, "bad", "broken") : "") + stat([...used].map(([name, n]) => `${name}\u00a0×${n}`).join(", ") || "–", L.sModels, "models");
+  dialog.innerHTML = `<div class="ag-top"><div class="wrap"><button type="button" class="theme-btn" data-ag="back" autofocus>${icon("back")}${L.back}</button><span>${esc(title)}</span></div></div>
+    <div class="wrap"><div class="ag-head"><h2 style="font-size:28px;line-height:1.15">${L.title}</h2>${all.length ? `<p>${esc(L.says(all.length, new Set(team.map(a => a.task).filter(Boolean)).size, reviews.length, asked.length, repeated.length))}${data.summary ? " " + esc(data.summary) : ""}</p>` : `<p>${L.none}</p>${providers ? `<p>${L.providers} ${esc(providers)}.</p>` : ""}`}</div>
+    ${all.length ? `<div class="ag-stats">${figures()}</div><section class="ag-panel" aria-label="${L.diagram}"><div class="ag-tools"><div class="seg" role="group" aria-label="${L.view}">${["network", "stars"].map(v => `<button type="button" data-view="${v}" aria-pressed="false">${L[v]}</button>`).join("")}</div>
+      <div class="ag-legend">${[["boss", L.coordinator], ["idle", L.works], ["ok", L.pass], ["warn", L.changes], ["bad", L.bad]].filter(([t]) => t === "idle" || all.some(a => tone(a) === t)).map(([t, l]) => `<span><i class="ag-${t}"></i>${l}</span>`).join("")}${repeated.length ? `<span><i class="ag-warn line"></i>${L.loop}</span>` : ""}<span>${L.bigger}</span></div>
+      <span data-ag="zoom" class="actions"><button type="button" class="theme-btn" data-zoom="-1" aria-label="${L.out}">−</button><button type="button" class="theme-btn" data-zoom="1" aria-label="${L.in}">+</button><button type="button" class="theme-btn" data-zoom="0">${L.fit}</button></span>
+      <button type="button" class="theme-btn" data-ag="play">${icon("replay")}${L.replay}</button></div>
+      <div class="ag-scroll" data-ag="scroll"><div class="ag-size"><div class="ag-map"></div></div></div><div class="ag-info" data-ag="info" aria-live="polite">${L.tap}</div></section>` : ""}</div>`;
+  document.body.append(dialog);
+
+  const map = dialog.querySelector(".ag-map"), elements = new Map();
+  let view = "network", chosen = null, edges = [], size = {w: 1, h: 1}, scale = 1, width = 0, timer = 0;
+  const turn = {};
+  const fill = html => { map.innerHTML = html; elements.clear(); $$(".ag-node", map).forEach(el => elements.set(el.dataset.id, el)); };
+  const paint = (w, h) => { size = {w, h}; map.style.width = w + "px"; map.style.height = h + "px";
+    map.insertAdjacentHTML("beforeend", `<svg class="lines" width="${w}" height="${h}" aria-hidden="true">${edges.map(e => `<path class="edge${e.loop ? " loop" : ""}" d="${e.path}"${e.quiet ? ' style="display:none"' : ""}/>`).join("")}</svg>`);
+    $$("path", map.lastElementChild).forEach((path, i) => { edges[i].el = path; path.style.setProperty("--at", elements.get(edges[i].to).style.getPropertyValue("--at")); }); };
+  /** Right angles with round corners through the given points. */
+  const bend = points => { const p = points.filter((q, i) => !i || Math.abs(q[0] - points[i - 1][0]) + Math.abs(q[1] - points[i - 1][1]) > .5);
+    return p.map(([x, y], i) => { if (!i) return `M${x} ${y}`; if (i === p.length - 1) return `L${x} ${y}`;
+      const [a, b] = p[i - 1], [c, d] = p[i + 1], r = Math.min(10, Math.hypot(x - a, y - b) / 2, Math.hypot(c - x, d - y) / 2), near = (u, v) => { const k = r / Math.hypot(u - x, v - y); return `${x + (u - x) * k} ${y + (v - y) * k}`; };
+      return `L${near(a, b)}Q${x} ${y} ${near(c, d)}`; }).join(""); };
+
+  /**
+   * The network, top to bottom in the order of the work. Each task is a column, so a review that asked for changes and the
+   * fix after it read as a chain. Lines run only in the free space between rows, columns and module boxes.
+   */
+  function network(W) {
+    const narrow = W < 700, modules = [...new Set(team.map(a => a.module).filter(Boolean))], boxed = modules.length > 1 || team.some(a => a.kind === "coordinator" && a.module);
+    const column = narrow ? 158 : boxed ? 188 : 212, spots = new Map(), page = {left: 9, right: W - 9, bands: 0}, extras = [];
+    fill(all.map(a => node(a)).join(""));
+    const text = (html, x, y, w, cls = "") => { map.insertAdjacentHTML("beforeend", `<div class="ag-text ${cls}" style="left:${x}px;top:${y}px;${w ? `width:${w}px` : ""}">${html}</div>`); return map.lastElementChild; };
+    const put = (a, x, y, w, cell) => { const el = elements.get(a.id); el.style.left = x - w / 2 + "px"; el.style.top = y + "px"; el.style.width = w + "px";
+      const spot = {a, x, top: y, enter: y, bottom: y + el.offsetHeight, cell}; spots.set(a.id, spot); cell.spots.push(spot); return spot.bottom; };
+    const newCell = (home, x, w, top) => ({home, band: home.bands, left: x - w / 2 + 3, right: x + w / 2 - 3, x, top, bottom: top, spots: []});
+    const lines = (list, per) => list.length ? [list.slice(0, per), ...lines(list.slice(per), per)] : [];
+    /** Rows of equal cells inside a home (the page or a module box); draw places one cell and returns its bottom. */
+    const rows = (list, home, x0, w, y, draw, wide = 290) => { const per = Math.max(1, Math.floor(w / column));
+      for (const line of lines(list, per)) { const each = Math.min(w / line.length, wide), cells = [];
+        line.forEach((one, i) => { const cell = newCell(home, x0 + w / 2 + (i - (line.length - 1) / 2) * each, each, y); cells.push(cell); cell.bottom = draw(one, cell, y + 12, each - 14); });
+        const bottom = Math.max(...cells.map(c => c.bottom)) + 9; cells.forEach(c => { c.bottom = bottom; }); home.bands++; y = bottom + 34; }
+      return y; };
+    const chain = (list, cell, y, w) => { const task = tasks.get(list[0].task), rounds = Math.max(...list.map(a => a.round || 1)), stopped = task && ["parked", "changes-requested"].includes(task.status);
+      const head = text(`${esc(cut(task?.title || list[0].task, 70))}<small>${esc(list[0].task)}${task?.fixes ? ` · ${L.closes} ${esc(task.fixes)}` : ""}${stopped ? ` · ${L.stopped}` : ""}</small>${rounds > 1 ? `<small class="loop">↻ ${rounds} ${L.rounds}</small>` : ""}`, cell.x - w / 2, y, w, "task");
+      let at = y + head.offsetHeight + 14;
+      list.forEach((a, i) => { const next = list[i + 1], bottom = put(a, cell.x, at, w, cell); if (!i) spots.get(a.id).enter = y; at = bottom + (next && isLoop(a, next) ? 50 : 26);
+        if (next && isLoop(a, next)) { const mark = text(`↻ ${L.again}`, cell.x, bottom + 25, 0, "loop"); mark.style.setProperty("--at", elements.get(next.id).style.getPropertyValue("--at")); } });
+      return at - 26; };
+    /** Everything one home did, by kind of work. A task that builds on another one goes in a later row. */
+    const phases = (list, home, x0, w, y, middle) => {
+      const kinds = kind => list.filter(a => !a.task && a.kind === kind), group = keep => { const found = new Map(); list.filter(a => a.task && keep(a)).forEach(a => found.set(a.task, [...found.get(a.task) || [], a])); return found; };
+      const label = (word, make) => { if (home === page) { map.insertAdjacentHTML("afterbegin", `<div class="ag-rule" style="top:${y - 13}px"></div>`); text(word, page.left + 6, y - 24, 0, "phase"); } y = make(); };
+      const work = (word, found) => { if (!found.size) return;
+        const before = new Map([...found.keys()].map(id => [id, [...new Set(found.get(id).flatMap(a => a.from || []).map(from => byId.get(from)?.task).filter(t => t !== id && found.has(t)))]]));
+        const after = id => [...before].filter(([, list]) => list.includes(id)).map(([next]) => next), level = new Map(), columns = [], done = new Set();
+        // A task that only follows one other, and is the only one to do so, goes right below it.
+        const heads = [...found.keys()].filter(id => !(before.get(id).length === 1 && after(before.get(id)[0]).length === 1));
+        const follow = id => { const line = []; while (id && !done.has(id)) { line.push(id); done.add(id); const next = after(id); id = next.length === 1 && before.get(next[0]).length === 1 ? next[0] : null; } if (line.length) columns.push(line); };
+        heads.forEach(follow); [...found.keys()].forEach(follow);
+        const columnOf = id => columns.find(line => line.includes(id)), depth = (line, seen) => { if (level.has(line)) return level.get(line); if (seen.includes(line)) return 0;
+          const earlier = before.get(line[0]).map(columnOf).filter(other => other !== line); level.set(line, earlier.length ? 1 + Math.max(...earlier.map(other => depth(other, [...seen, line]))) : 0); return level.get(line); };
+        const levels = [...new Set(columns.map(line => depth(line, [])))].sort((a, b) => a - b);
+        label(word, () => levels.reduce((top, n) => rows(columns.filter(line => level.get(line) === n), home, x0, w, top, (line, cell, at, room) => line.reduce((y, id, i) => chain(found.get(id), cell, i ? y + 28 : y, room), at)), y)); };
+      const plain = kind => { const found = kinds(kind); if (found.length) label(L[kind], () => rows(found, home, x0, w, y, (a, cell, at, room) => put(a, cell.x, at, room, cell))); };
+      ["coordinator", "scout", "vote", "other"].forEach(plain);
+      const isGap = a => Boolean(tasks.get(a.task)?.fixes);
+      if (middle) label(L.modules, () => middle(y));
+      work(L.build, group(a => !isGap(a)));
+      ["build", "integrate", "review", "sweep"].forEach(plain);
+      work(L.gaps, group(isGap));
+      plain("fix");
+      return y; };
+    const first = newCell(page, W / 2, Math.min(W - 40, 420), 0);
+    first.bottom = put(main, W / 2, 18, Math.min(W - 40, 420), first) + 9; page.bands = 1;
+    let y = first.bottom + 48;
+    const boxes = top => { const G = 20, plans = modules.map(name => { const list = team.filter(a => a.module === name), across = Math.max(1, new Set(list.map(a => a.task).filter(Boolean)).size); return {name, list, w: Math.min(W - 36, Math.max(1, Math.min(narrow ? 2 : 3, across)) * column + 2 * G)}; });
+      // A module that uses another one goes in a later row.
+      const level = new Map(), depth = (name, seen) => { if (level.has(name)) return level.get(name); if (seen.includes(name)) return 0;
+        const uses = [...new Set(team.filter(a => a.module === name).flatMap(a => a.from || []).map(id => byId.get(id)?.module).filter(other => other && other !== name))];
+        level.set(name, uses.length ? 1 + Math.max(...uses.map(other => depth(other, [...seen, name]))) : 0); return level.get(name); };
+      plans.forEach(p => { p.level = depth(p.name, []); }); plans.sort((a, b) => a.level - b.level);
+      const packed = []; plans.forEach(p => { const last = packed[packed.length - 1]; if (last && last[0].level === p.level && last.reduce((s, q) => s + q.w + 20, p.w) <= W - 36) last.push(p); else packed.push([p]); });
+      for (const line of packed) { let x = (W - line.reduce((s, p) => s + p.w + 20, -20)) / 2; const made = [];
+        for (const p of line) { const box = {home: page, band: page.bands, left: x + 7, right: x + p.w - 7, x: x + p.w / 2, top, bands: 0, isBox: true}, el = document.createElement("div"); el.className = "ag-box"; map.prepend(el);
+          let at = top + 14; if (!p.list.some(a => a.kind === "coordinator")) { const name = text(`${esc(capital(p.name))} · ${whole(p.name)}`, x + G, at, 0, "in"); at += name.offsetHeight + 8; }
+          box.end = phases(p.list, box, x + G, p.w - 2 * G, at) - 24; made.push({box, el, x, w: p.w}); x += p.w + 20; }
+        const end = Math.max(...made.map(m => m.box.end)); made.forEach(m => { m.box.bottom = end + 10; m.el.style.cssText = `left:${m.x}px;top:${top + 4}px;width:${m.w}px;height:${end - top - 4}px`; });
+        page.bands++; top = end + 48; }
+      return top; };
+    const inBox = a => boxed && a.module;
+    y = phases(team.filter(a => !inBox(a)), page, 18, W - 36, y, boxed ? boxes : null);
+    /** The way from one agent to another: out of its column and box, along a free edge, and in from above. */
+    const link = (from, to, launch) => { const s = spots.get(from.id), t = spots.get(to.id), same = s.cell === t.cell, side = launch ? "left" : "right";
+      if (same && Math.abs(s.cell.spots.indexOf(s) - s.cell.spots.indexOf(t)) === 1) return `M${s.x} ${s.bottom + 2}V${t.enter - 3}`;
+      if (same) return bend([[s.x, s.bottom + 2], [s.x, s.bottom + 9], [s.cell.right, s.bottom + 9], [s.cell.right, t.top - 9], [t.x, t.top - 9], [t.x, t.top - 2]]);
+      const out = [[s.x, s.bottom + 2]], last = s.cell.spots[s.cell.spots.length - 1] === s, start = t.cell.spots[0] === t, homes = s.cell.home === t.cell.home;
+      if (last) out.push([s.x, s.cell.bottom]); else out.push([s.x, s.bottom + 9], [s.cell.right, s.bottom + 9], [s.cell.right, s.cell.bottom]);
+      let one = s.cell, two = t.cell;
+      if (!homes && one.home.isBox) { const box = one.home; if (one.band < box.bands - 1) out.push([box.right, one.bottom], [box.right, box.bottom]); else out.push([out[out.length - 1][0], box.bottom]); one = box; }
+      if (!homes && two.home.isBox) two = two.home;
+      const enter = []; let x = t.x;
+      if (start) enter.push([t.x, t.cell.top], [t.x, t.enter - 2]); else { x = t.cell.left; enter.push([x, t.cell.top], [x, t.top - 9], [t.x, t.top - 9], [t.x, t.top - 2]); }
+      if (two !== t.cell) { if (t.cell.band > 0) { enter.unshift([two.left, two.top], [two.left, t.cell.top]); x = two.left; } else enter.unshift([x, two.top]); }
+      if (two.band === one.band + 1) { const [ax, ay] = out[out.length - 1], [bx, by] = enter[0], mid = (ay + by) / 2; return `${bend(out)}C${ax} ${mid} ${bx} ${mid} ${bx} ${by}${bend(enter).replace("M", "L")}`; }
+      const g = one.home[side]; return bend([...out, [g, one.bottom], [g, two.top], ...enter]); };
+    edges = [];
+    for (const a of team) { const from = (a.from || []).map(id => byId.get(id)).filter(Boolean);
+      from.forEach(b => edges.push({from: b.id, to: a.id, loop: isLoop(b, a), path: link(b, a)}));
+      const boss = byId.get(a.parent) || main; if (boss !== a && !from.includes(boss)) edges.push({from: boss.id, to: a.id, launch: true, quiet: from.length > 0, path: link(boss, a, true)}); }
+    paint(W, y);
+  }
+
+  /** The constellation: the coordinator in the centre, each module or task around it, and its agents on the outer ring. */
+  function stars() {
+    const groups = new Map(), hubs = new Set([...new Set(team.map(a => a.module).filter(Boolean))].map(name => team.find(a => a.kind === "coordinator" && a.module === name)));
+    team.forEach(a => { const key = a.module ? "m" + a.module : a.task ? "t" + a.task : "k" + a.kind; groups.set(key, [...groups.get(key) || [], a]); });
+    const modular = team.some(a => a.kind === "coordinator" && a.module), slots = team.length + groups.size, inner = Math.max(245, groups.size * (modular ? 194 : 142) / (2 * Math.PI)), ring = Math.max(inner + 200, slots * 30 / (2 * Math.PI)), flat = ring * 2 * Math.PI / slots > 175, C = ring + (flat ? 140 : 330), turnBy = 2 * Math.PI / slots;
+    const at = (angle, r) => [C + Math.cos(angle) * r, C + Math.sin(angle) * r], spots = new Map();
+    fill(node(main) + team.map(a => node(a, !flat && !hubs.has(a))).join(""));
+    const place = (a, x, y, w) => { const el = elements.get(a.id); el.style.left = x - w / 2 + "px"; el.style.top = y - radius(a) + "px"; el.style.width = w + "px"; spots.set(a.id, [x, y]); };
+    place(main, C, C, 220);
+    edges = [];
+    let slot = 0;
+    for (const [key, list] of groups) {
+      const middle = -Math.PI / 2 + (slot + list.length / 2) * turnBy, [hx, hy] = at(middle, inner), hub = list.find(a => hubs.has(a)), rest = list.filter(a => a !== hub);
+      if (hub) place(hub, hx, hy, 130);
+      else { const task = key[0] === "t" && tasks.get(list[0].task), name = key[0] === "m" ? list[0].module : key[0] === "t" ? `${list[0].task}${task ? " · " + cut(task.title, 34) : ""}` : L[list[0].kind]; map.insertAdjacentHTML("beforeend", `<div class="ag-hub" style="left:${hx}px;top:${hy}px;width:128px">${esc(name)}</div>`); }
+      edges.push({from: main.id, to: (hub || rest[0]).id, launch: true, path: `M${C} ${C}L${hx} ${hy}`});
+      rest.forEach((a, i) => { const angle = -Math.PI / 2 + (slot + i + .5 + (list.length - rest.length) / 2) * turnBy, [x, y] = at(angle, ring), el = elements.get(a.id);
+        if (flat) place(a, x, y, 166);
+        else { const flip = Math.cos(angle) < 0, gap = Math.round(radius(a) * .6) + 8; spots.set(a.id, [x, y]); el.style.left = x + "px"; el.style.top = y + "px"; el.classList.toggle("flip", flip);
+          el.querySelector(".words").style.transform = `rotate(${angle * 180 / Math.PI + (flip ? 180 : 0)}deg) translate(${flip ? `calc(-100% - ${gap}px)` : gap + "px"}, -50%)`; }
+        edges.push({from: (hub || main).id, to: a.id, launch: true, path: `M${hx} ${hy}L${x} ${y}`}); });
+      slot += list.length + 1;
+    }
+    for (const a of team) for (const id of a.from || []) { const from = spots.get(id), to = spots.get(a.id), b = byId.get(id); if (!from || b === main) continue;
+      const near = (a.module || a.task) && a.module === b.module && a.task === b.task, angle = Math.atan2((from[1] + to[1]) / 2 - C, (from[0] + to[0]) / 2 - C), pull = at(angle, near ? ring - 60 : ring * .35);
+      edges.push({from: id, to: a.id, loop: isLoop(b, a), quiet: !near, path: `M${from.join(" ")}Q${pull.join(" ")} ${to.join(" ")}`}); }
+    paint(2 * C, 2 * C);
+  }
+
+  const chip = (label, list) => list.length ? `<div class="links"><span>${label}</span>${list.slice(0, 24).map(a => `<button type="button" data-go="${esc(a.id)}">${esc(fullName(a))}</button>`).join("")}</div>` : "";
+  function mark() {
+    const near = new Set([chosen]), own = byId.get(chosen);
+    edges.forEach(e => { const chain = own?.task && own.task === byId.get(e.from).task && own.task === byId.get(e.to).task, hit = own && (e.from === chosen || e.to === chosen || chain);
+      e.el.classList.toggle("on", Boolean(hit)); if (e.quiet) e.el.style.display = hit ? "" : "none"; if (hit) near.add(e.from).add(e.to); });
+    map.classList.toggle("sel", Boolean(own));
+    elements.forEach((el, id) => { el.classList.toggle("on", near.has(id)); el.classList.toggle("self", id === chosen); el.setAttribute("aria-pressed", String(id === chosen)); });
+    const task = own && tasks.get(own.task), boss = own && own !== main && (byId.get(own.parent) || main);
+    get("info").innerHTML = !own ? L.tap : `<div><b>${esc(fullName(own))}</b>${result(own) ? ` · <strong>${esc(result(own))}</strong>` : ""}${task ? `<div>${esc(task.title)}</div>` : ""}<div>${esc(own.did || L.missing)}</div><div class="num sub">${esc([own.name, usage(own), own.tokens == null ? L.noTokens : ""].filter(Boolean).join(" · "))}</div></div>`
+      + chip(L.startedBy, boss ? [boss] : []) + chip(L.used, (own.from || []).map(id => byId.get(id)).filter(Boolean)) + chip(L.usedBy, team.filter(a => a.from?.includes(own.id))) + (own === main ? "" : chip(L.started, team.filter(a => a.parent === own.id)));
+  }
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const zoom = next => { scale = Math.max(.2, Math.min(2, next)); map.style.transform = `scale(${scale})`; Object.assign(map.parentElement.style, {width: size.w * scale + "px", height: size.h * scale + "px"}); };
+  const centre = () => { const box = get("scroll"); box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2; box.scrollTop = (box.scrollHeight - box.clientHeight) / 2; };
+  const fit = () => Math.min(1, get("scroll").clientWidth / size.w);
+  function draw() {
+    const box = get("scroll"), wide = view === "stars";
+    box.classList.toggle("pan", wide); get("zoom").hidden = !wide; map.className = wide ? "ag-map stars" : "ag-map"; map.style.transform = "none"; width = box.clientWidth;
+    if (wide) stars(); else network(width);
+    zoom(wide ? width < 700 ? .8 : fit() : 1); centre(); mark();
+    $$("[data-view]", dialog).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+  }
+  const go = id => { chosen = id; mark(); elements.get(id).querySelector(".dot").scrollIntoView({block: "center", inline: "center", behavior: calm.matches ? "auto" : "smooth"}); };
+  const open = () => { if (dialog.open) return; dialog.showModal(); document.documentElement.style.overflow = "hidden"; if (all.length) draw(); };
+  dialog.addEventListener("close", () => { document.documentElement.style.overflow = ""; if (history.state?.agents) history.back(); });
+  dialog.addEventListener("click", event => { const hit = event.target.closest("button"), d = hit?.dataset || {};
+    if (d.ag === "back") return dialog.close();
+    if (d.view) { view = d.view; draw(); }
+    else if (d.zoom) { zoom(d.zoom === "0" ? fit() : scale * (d.zoom === "1" ? 1.3 : 1 / 1.3)); centre(); }
+    else if (d.go) go(d.go);
+    else if (d.jump) { const list = {asked, repeated, broken}[d.jump]; turn[d.jump] = ((turn[d.jump] ?? -1) + 1) % list.length; go(list[turn[d.jump]].id); }
+    else if (d.ag === "play") { chosen = null; mark(); map.classList.remove("play"); void map.offsetWidth; map.classList.add("play"); clearTimeout(timer); timer = setTimeout(() => map.classList.remove("play"), 10000); }
+    else if (event.target.closest(".ag-map")) { chosen = d.id && d.id !== chosen ? d.id : null; mark(); } });
+  if (all.length) new ResizeObserver(() => { const now = get("scroll").clientWidth; if (dialog.open && now && Math.abs(now - width) > 2) draw(); }).observe(get("scroll"));
+  // The browser's own back button also returns to the report.
+  document.getElementById("open-agents").addEventListener("click", () => { try { history.pushState({agents: true}, "", "#agents"); } catch { /* a sandboxed page has no history */ } open(); });
+  addEventListener("popstate", () => { if (dialog.open && !history.state?.agents) dialog.close(); });
+  if (location.hash === "#agents") { try { history.replaceState(null, "", "#top"); } catch { /* same */ } open(); }
+}
+/* Agents view, end */
 function render() {
   const d = DATA, isProposal = d.kind === "proposal", items = d.items || [], sections = d.sections || [], stats = d.stats || [], asks = d.asks || [], removed = d.removed || [], versions = d.versions || [];
   const fieldStamp = field => { const v = (d.field_changes?.[field] || []).slice(-1)[0]; return v ? `<span class="stamp changed">· changed in v${esc(v)}</span>` : ""; };
@@ -749,7 +1039,7 @@ function render() {
     <main class="wrap" id="top"><div class="head"><div class="kicker num"><strong>${isProposal ? "Proposal" : "Delivery"} · v${esc(d.version)}</strong>${d.project ? `<span>${esc(d.project)}</span>` : ""}<span>${esc(d.id)} · ${esc(d.date)}</span></div><h1>${esc(d.title)}</h1></div>
     <div class="toolbar bar"><div class="actions">${d.version > 1 ? `<div class="seg" role="group" aria-label="Filter by version"><button type="button" data-v="0" aria-pressed="true">All entries</button>${versions.filter(v => v.version > 1).map(v =>
       `<button type="button" data-v="${esc(v.version)}" aria-pressed="false">New or changed in v${esc(v.version)}</button>`).join("")}</div>` : ""}
-      <div class="seg" role="group" aria-label="Light or dark appearance"><button type="button" data-set-theme="light">${icon("sun")}Light</button><button type="button" data-set-theme="dark">${icon("moon")}Dark</button></div></div></div>
+      ${agentsButton("en")}<div class="seg" role="group" aria-label="Light or dark appearance"><button type="button" data-set-theme="light">${icon("sun")}Light</button><button type="button" data-set-theme="dark">${icon("moon")}Dark</button></div></div></div>
     ${outcome}${figures}${evidence}${work}${gone}
     <footer>Generated by the coordinator skill · ${esc(d.id)}${versions.length ? ` · versions: ${versions.map(v => `v${esc(v.version)} ${esc(v.date)}`).join(" · ")}` : ""}</footer></main>`;
   wirePanels();
@@ -760,6 +1050,7 @@ function render() {
   $$(".map").forEach(wireMap);
   $$("pre.mermaid").forEach(wireDiagram);
   wireTheme();
+  agentsView(d.agents, {lang: "en", title: d.title, providers: d.providers});
   document.addEventListener("DOMContentLoaded", queueDiagrams); // Mermaid loads deferred, so the page never waits for it
 }
 if (DATA) render(); else document.getElementById("app").textContent = "No report data. Render this file with scripts/report.py.";

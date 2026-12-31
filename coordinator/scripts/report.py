@@ -27,7 +27,7 @@ from pathlib import Path
 
 from models import DEFAULT_MODEL, MODELS
 
-PROVIDERS_LABEL = "Providers used"
+PROVIDERS_LABEL = "Providers used"  # a stat of older reports; it now lives in the Agents view
 TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "report.html"
 DATA_MARK = "/*REPORT_DATA*/null"
 TITLE_MARK = "__REPORT_TITLE__"
@@ -49,7 +49,12 @@ ASK_PAIR_WORK = 100  # what looking at one pair costs, however short it is
 CHART_VALUE_MAX = 1e300
 MAP_STATES = ("added", "changed", "removed", "same")
 MAP_LANES_MAX, MAP_NODES_MAX, MAP_EDGES_MAX = 5, 12, 24
+AGENTS_FILE = "agents.json"
+NO_AGENTS = "this delivery has no agents.json, so its Agents view is empty: run agent_map.py on the report's folder (references/reports.md)"
 NO_WHY_MAP = "this delivery has finished tasks and no Why Map: add a section with 'why_map' (references/reports.md)"
+AGENT_KINDS = ("coordinator", "scout", "vote", "build", "review", "fix", "integrate", "sweep", "other")
+AGENT_CHOICES = {"kind": AGENT_KINDS, "verdict": ("pass", "changes"), "state": ("failed", "unfinished")}
+AGENTS_MAX = 600
 SHOT_BYTES_MAX = 20 * 1024 * 1024
 PNG_START, PNG_END = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", b"\0\0\0\0IEND\xaeB`\x82"
 JPEG_FRAMES = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
@@ -197,6 +202,8 @@ def validate(report):
     for index, stat in enumerate(report.get("stats", [])):
         if not stat.get("label"):
             errors.append(f"stats[{index}] needs 'label'")
+    if report.get("agents") is not None:
+        errors.extend(agents_errors(report["agents"]))
     errors.extend(f"{name}[{index}]: a chart belongs in a section" for name in ("items", "stats")
                   for index, entry in enumerate(report.get(name, [])) if entry.get("chart") is not None)
     if errors:
@@ -283,6 +290,39 @@ def why_map_errors(section_id, why_map):
             errors.append(f"{where}: edges[{index}] state must be one of {MAP_STATES}")
     if len(set(pairs)) != len(pairs):
         errors.append(f"{where}: two edges join the same nodes in the same direction; merge their labels")
+    return errors
+
+
+def agents_errors(found):
+    """Check the data of the Agents view, because a broken link there would draw a false story."""
+    if not isinstance(found, dict) or not isinstance(found.get("agents"), list) or not isinstance(found.get("tasks", []), list):
+        return ["agents: needs an object with a list 'agents' and, if there are tasks, a list 'tasks'"]
+    agents, tasks = found["agents"], found.get("tasks", [])
+    if not all(isinstance(one, dict) for one in [*agents, *tasks]) or len(agents) > AGENTS_MAX:
+        return [f"agents: 'agents' and 'tasks' hold objects, at most {AGENTS_MAX} agents"]
+    errors = [] if isinstance(found.get("summary", ""), str) else ["agents: 'summary' must be text"]
+    for name, entries, keys, needed in (("agents", agents, ("id", "name", "kind", "vendor", "model", "parent", "task", "module", "verdict", "state", "did"), ("id", "name", "kind")),
+                                        ("tasks", tasks, ("id", "title", "status", "module", "fixes"), ("id", "title"))):
+        for index, one in enumerate(entries):
+            errors.extend(f"agents: {name}[{index}] '{key}' must be text" for key in keys if not isinstance(one.get(key, ""), str))
+            errors.extend(f"agents: {name}[{index}] needs '{key}'" for key in needed if not one.get(key))
+        if len({str(one.get("id")) for one in entries}) != len(entries):
+            errors.append(f"agents: two {name} have the same id")
+    ids, task_ids = [one.get("id") for one in agents], [one.get("id") for one in tasks]
+    for index, one in enumerate(agents):
+        where = f"agents: agents[{index}]"
+        errors.extend(f"{where} {key} must be one of {allowed}" for key, allowed in AGENT_CHOICES.items() if one.get(key, allowed[0]) not in allowed)
+        for key in ("tokens", "minutes", "round"):
+            value = one.get(key, 0)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < 1e15:
+                errors.append(f"{where} '{key}' must be a number, or left out when it was not measured")
+        links = one.get("from", [])
+        if not isinstance(links, list) or any(link not in ids for link in links):
+            errors.append(f"{where} 'from' must be a list of ids of other agents")
+        if one.get("parent") and one["parent"] not in ids:
+            errors.append(f"{where} 'parent' is not the id of an agent")
+        if one.get("task") and one["task"] not in task_ids:
+            errors.append(f"{where} 'task' is not in 'tasks'")
     return errors
 
 
@@ -423,14 +463,6 @@ def providers_used(items):
                      for vendor, models in sorted(used.items()))
 
 
-def with_providers(stats, items):
-    """Add the providers stat unless the coordinator wrote its own."""
-    used = providers_used(items)
-    if not used or any(stat.get("label") == PROVIDERS_LABEL for stat in stats):
-        return stats
-    return [*stats, {"label": PROVIDERS_LABEL, "value": used, "note": "workers and reviewers"}]
-
-
 def sort_items(items):
     """Order by priority, then impact: the reader meets what matters most first."""
     return sorted(items, key=lambda item: (item.get("priority") is None, item.get("priority") or 0,
@@ -450,8 +482,7 @@ def build(report, previous, base_dir, today):
     prepared = {**report,
                 "items": sort_items(report.get("items", [])),
                 "sections": embed_shots(report.get("sections", []), base_dir),
-                "stats": [{**s, "id": s.get("id", s["label"])}
-                          for s in with_providers(report.get("stats", []), report.get("items", []))]}
+                "stats": [{**s, "id": s.get("id", s["label"])} for s in report.get("stats", [])]}
     same = set()
     if not prepared.get("asks"):  # no asks, null and an empty list all say the same, also in reports stored earlier
         same = {fingerprint({**prepared, "asks": empty}) for empty in (None, [])}
@@ -462,11 +493,11 @@ def build(report, previous, base_dir, today):
     version = (previous or {}).get("version", 0) + 1
     removed = (previous or {}).get("removed", [])
     for name in STAMPED_LISTS:
-        old = (previous or {}).get(name, [])
+        old = [entry for entry in (previous or {}).get(name, []) if entry.get("label") != PROVIDERS_LABEL]
         removed = removed_entries(prepared[name], old, removed, version, name)
         prepared[name] = stamp_entries(prepared[name], old, version)
     history = (previous or {}).get("versions", []) + [{"version": version, "date": today}]
-    return {**prepared, "version": version, "date": report.get("date", today),
+    return {**prepared, "providers": providers_used(prepared["items"]), "version": version, "date": report.get("date", today),
             "field_changes": field_changes(prepared, previous, version), "field_was": field_was(prepared, previous),
             "removed": removed, "versions": history, "source_hash": source_hash}
 
@@ -520,6 +551,9 @@ def render(report_path, out_dir=None):
     out_dir = Path(out_dir) if out_dir else report_path.parent
     out_dir.mkdir(parents=True, exist_ok=True)
     report = read_json(report_path)
+    agents_path = report_path.parent / AGENTS_FILE
+    if isinstance(report, dict) and "agents" not in report and agents_path.is_file():
+        report["agents"] = read_json(agents_path)
     last = latest_version(out_dir)
     if last:
         refuse_symlink(out_dir / f"v{last}.json")
@@ -532,8 +566,9 @@ def render(report_path, out_dir=None):
     page = render_html(data)
     write_whole(json_path, json.dumps(data, ensure_ascii=False, indent=1))
     write_whole(html_path, page)
+    warnings = [NO_WHY_MAP] * lacks_why_map(data) + [NO_AGENTS] * (data["kind"] == "delivery" and not data.get("agents"))
     return {"version": data["version"], "unchanged": data is previous,
-            "json": str(json_path), "html": str(html_path), **({"warning": NO_WHY_MAP} if lacks_why_map(data) else {})}
+            "json": str(json_path), "html": str(html_path), **({"warning": " | ".join(warnings)} if warnings else {})}
 
 
 def main(argv=None):

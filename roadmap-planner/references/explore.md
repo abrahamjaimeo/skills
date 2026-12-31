@@ -27,6 +27,10 @@ Skip what does not exist, and say which sources you could not read.
 7. **Issue tracker**, only if one is already connected.
 8. **Web**, only for market facts. Every one carries its link. Send no private project details in a search.
 
+## Record who explored
+
+If you started agents, add them to `agents` in `roadmap.json` (`references/roadmap-json.md`): yourself, and one entry per agent with what it found in one line and its model. Copy tokens and minutes from what the agent tool returned; leave out what it did not show. The page draws them behind its Agents button. Without agents, leave `agents` out.
+
 ## Candidates
 
 List **at least ten**, spread across four kinds, before judging any:

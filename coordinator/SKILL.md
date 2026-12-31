@@ -87,7 +87,7 @@ Apart from the budget cap and the per-gap limit of fix attempts (`max_fix_attemp
 ### 8. Report
 Generate a **delivery report**: what is now true, who did what, impact, gaps closed and any blocked or `needs you`, rulings you made, coverage, a **Why Map** (a diagram of what changed, with the reason for each change) as the first section, and before and after screenshots for any screen that changed. Add any other diagram or chart only when it passes the test in `references/reports.md`. Update `ARCHITECTURE.md` in the ledger when the structure of the system changed. Append durable lessons to `PROJECT.md` and model notes to `MODELS.md` (for example, "codex missed tenant filters twice on route tests").
 
-Then measure the run, always: `python3 $CO/run_trace.py` (add `--since` with the start time when the session also did other work). It saves tokens, steps and time per agent in the ledger. Put total tokens, agents and time in the report's `stats`, and say what was not measured. Stop every agent that is still running.
+Then measure the run, always: `python3 $CO/run_trace.py` (add `--since` with the start time when the session also did other work). It saves tokens, steps and time per agent in the ledger. Then `python3 $CO/agent_map.py <report folder>` writes what each agent did for the report's Agents view (`references/reports.md`); usage goes there, not in `stats`. Stop every agent that is still running.
 
 If `optimize` is `on`, end the chat message with a section of improvement opportunities, in the manager's language: read `references/optimize.md`. If it is `off` or `not set`, leave that section out.
 

@@ -50,6 +50,10 @@ OVERVIEW_FIELDS = "headline (text), fits (text), use_cases (list of 1 to 8 short
 class RoadmapError(Exception):
     pass
 
+AGENT_KINDS = ("coordinator", "scout", "vote", "build", "review", "fix", "integrate", "sweep", "other")
+AGENT_CHOICES = {"kind": AGENT_KINDS, "verdict": ("pass", "changes"), "state": ("failed", "unfinished")}
+AGENTS_MAX = 600
+
 
 def is_int(value, low, high):
     return type(value) is int and low <= value <= high
@@ -62,6 +66,39 @@ def parse_date(value):
         return datetime.date.fromisoformat(value)
     except ValueError:
         return None
+
+
+def agents_errors(found):
+    """Check the data of the Agents view, because a broken link there would draw a false story."""
+    if not isinstance(found, dict) or not isinstance(found.get("agents"), list) or not isinstance(found.get("tasks", []), list):
+        return ["agents: needs an object with a list 'agents' and, if there are tasks, a list 'tasks'"]
+    agents, tasks = found["agents"], found.get("tasks", [])
+    if not all(isinstance(one, dict) for one in [*agents, *tasks]) or len(agents) > AGENTS_MAX:
+        return [f"agents: 'agents' and 'tasks' hold objects, at most {AGENTS_MAX} agents"]
+    errors = [] if isinstance(found.get("summary", ""), str) else ["agents: 'summary' must be text"]
+    for name, entries, keys, needed in (("agents", agents, ("id", "name", "kind", "vendor", "model", "parent", "task", "module", "verdict", "state", "did"), ("id", "name", "kind")),
+                                        ("tasks", tasks, ("id", "title", "status", "module", "fixes"), ("id", "title"))):
+        for index, one in enumerate(entries):
+            errors.extend(f"agents: {name}[{index}] '{key}' must be text" for key in keys if not isinstance(one.get(key, ""), str))
+            errors.extend(f"agents: {name}[{index}] needs '{key}'" for key in needed if not one.get(key))
+        if len({str(one.get("id")) for one in entries}) != len(entries):
+            errors.append(f"agents: two {name} have the same id")
+    ids, task_ids = [one.get("id") for one in agents], [one.get("id") for one in tasks]
+    for index, one in enumerate(agents):
+        where = f"agents: agents[{index}]"
+        errors.extend(f"{where} {key} must be one of {allowed}" for key, allowed in AGENT_CHOICES.items() if one.get(key, allowed[0]) not in allowed)
+        for key in ("tokens", "minutes", "round"):
+            value = one.get(key, 0)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < 1e15:
+                errors.append(f"{where} '{key}' must be a number, or left out when it was not measured")
+        links = one.get("from", [])
+        if not isinstance(links, list) or any(link not in ids for link in links):
+            errors.append(f"{where} 'from' must be a list of ids of other agents")
+        if one.get("parent") and one["parent"] not in ids:
+            errors.append(f"{where} 'parent' is not the id of an agent")
+        if one.get("task") and one["task"] not in task_ids:
+            errors.append(f"{where} 'task' is not in 'tasks'")
+    return errors
 
 
 def validate(raw):
@@ -211,6 +248,12 @@ def validate(raw):
             for part in out.get("parts", []):
                 if part["id"] not in touched:
                     errors.append(f"overview.parts: {part['id']} has no link to a new or changed part; link it or leave it out")
+
+    if raw.get("agents") is not None:
+        found = agents_errors(raw["agents"])
+        errors.extend(found)
+        if not found:
+            data["agents"] = raw["agents"]
 
     items = data.get("items", [])
     if not items and isinstance(raw.get("items") or [], list):
