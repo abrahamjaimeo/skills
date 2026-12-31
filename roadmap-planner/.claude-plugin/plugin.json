@@ -1,7 +1,7 @@
 {
   "name": "roadmap-planner",
   "displayName": "Roadmap Planner",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Turns a backlog or a project into a prioritized roadmap with prerequisites, milestones and an HTML report with a Gantt chart.",
   "author": {
     "name": "abrahamjaimeo",

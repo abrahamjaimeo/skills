@@ -832,7 +832,8 @@ function wireDrawing() {
     const box = document.querySelector(selector);
     draw();
     width = box.clientWidth;
-    new ResizeObserver(() => { if (!printing && box.clientWidth !== width) { width = box.clientWidth; draw(); } }).observe(box);
+    // in the next frame: drawing changes the box's height, and doing that inside the observer raises a "ResizeObserver loop" error
+    new ResizeObserver(() => requestAnimationFrame(() => { if (!printing && box.clientWidth !== width) { width = box.clientWidth; draw(); } })).observe(box);
   }
   document.querySelector("#overview .fold")?.addEventListener("toggle", () => { if (!printing) drawOverview(); });
   document.querySelector("#overview .expand")?.addEventListener("click", () => { document.querySelector("#overview .fold").open = true; });
