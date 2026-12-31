@@ -102,7 +102,7 @@ At every level these stay with the manager: spending money, creating accounts or
 
 ## Budget
 
-State a cap in the proposal report: number of worker and reviewer runs, sweep rounds (default 5), councils. While gaps other than blocked or `needs you` ones are open, do not stop before the cap; when it runs low, spend what is left on the highest-severity gaps. When you reach it, stop and report where things stand with a recommendation. Gaps still open are reported as not closed because the cap was reached, or as `needs you` at their attempt limit; what you ask for is a higher cap, never whether to fix them. Never loop silently. This way of working costs many times a single agent; the cap is what makes it predictable.
+State a cap in the proposal report: number of worker and reviewer runs, sweep rounds (default 5), councils. While gaps other than blocked or `needs you` ones are open, do not stop before the cap; when it runs low, spend what is left on the highest-severity gaps. When you reach it, stop and report where things stand with a recommendation. Gaps still open are reported by kind, each with its own ask: not closed because the cap was reached, asking for a higher cap; `needs you` at their attempt limit, asking for a higher `max_fix_attempts`; blocked, with the one action needed. Never ask whether to fix them. Never loop silently. This way of working costs many times a single agent; the cap is what makes it predictable.
 
 ## Rules that hold the system together
 
