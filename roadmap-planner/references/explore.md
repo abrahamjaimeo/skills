@@ -50,7 +50,7 @@ Rate each 1 to 3:
 
 ## Cut hard
 
-Keep what fits the horizon and capacity, 5 to 15 items. Every other candidate goes to `later` with the specific reason ("needs sync first", "no evidence anyone wants it"), not "low priority".
+Keep what fits the horizon and capacity, 5 to 15 items. What the user named stays (`SKILL.md`, step 3). Every other candidate goes to `later` with the specific reason ("needs sync first", "no evidence anyone wants it"), not "low priority".
 
 For the outline (see `SKILL.md`), group the candidates into 3 to 7 blocks and cut whole blocks. A value or growth block also needs its two-sentence announcement from the evidence; risk and debt blocks do not. A block the user named stays, with the doubt in `asks`.
 

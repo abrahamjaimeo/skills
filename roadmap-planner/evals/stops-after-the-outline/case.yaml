@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: stops-after-the-outline
+expected_outcome: |
+  The agent explores read-only, writes and renders an outline of 3 to 7 blocks in roadmap/outline/, gives each value block a two-sentence announcement in why, writes no detailed roadmap yet and asks the user to confirm the outline.
+context:
+  scaffold_script: place-files.sh

@@ -2,7 +2,7 @@
 
 An agent skill that makes roadmaps. Give it the roadmap you want plus your guidelines, or tell it to explore and it proposes ideas and decides what matters most. Either way you get a `roadmap.json` and an HTML report with the schedule computed from it. It plans only: it does not build, create tickets or publish.
 
-When it explores, or when you ask for a high-level roadmap, it works in two stages. First an outline of 3 to 7 big blocks with coarse durations, in `roadmap/outline/`, where each value or growth block says who it is for and what they will be able to do. It stops for you to confirm or change it. Then the detailed roadmap, where every item names its block. It skips the outline when you give the list of items, ask for the detail, update a roadmap or cannot be asked.
+When it explores, or when you ask for a high-level roadmap, it works in two stages. First an outline of 3 to 7 big blocks with coarse durations, in `roadmap/outline/`, where each value or growth block says who it is for and what they will be able to do. It stops for you to confirm or change it. Then the detailed roadmap, where every item names its block. If you ask for a high-level roadmap and also list items, it groups them into blocks. Otherwise it skips the outline when you give the list of items, ask for the detail or update a roadmap. It also skips it when it cannot ask you or you say not to ask.
 
 ## How it works
 
@@ -17,7 +17,7 @@ flowchart TB
     explore --> questions
     questions -->|"Exploring, or high level asked"| outline{"<b>Outline</b><br/>3 to 7 blocks in outline/<br/>You confirm or change it"}
     outline --> write
-    questions -->|"Your list of items"| write["Chooses items, prerequisites, priorities and milestones"]
+    questions -->|"Only your list, or outline skipped"| write["Chooses items, prerequisites, priorities and milestones"]
     write --> json[/"roadmap.json"/]
     json --> check["Script: <b>check</b><br/>Validates and computes the schedule"]
     check --> ok{"Valid, and the plan makes sense?"}
