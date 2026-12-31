@@ -2,7 +2,7 @@
 
 An agent skill that makes roadmaps. Give it the roadmap you want plus your guidelines, or tell it to explore and it proposes ideas and decides what matters most. Either way you get a `roadmap.json` and an HTML report with the schedule computed from it. It plans only: it does not build, create tickets or publish.
 
-When it explores, or when you ask for a high-level roadmap, it works in two stages. First an outline of 3 to 7 big blocks with coarse durations, in `roadmap/outline/`, where each value or growth block says who it is for and what they will be able to do. It stops for you to confirm or change it. Then the detailed roadmap, where every item names its block. If you ask for a high-level roadmap and also list items, it groups them into blocks. Otherwise it skips the outline when you give the list of items, ask for the detail or update a roadmap. It also skips it when it cannot ask you or you say not to ask.
+When it explores, or when you ask for a high-level roadmap, it works in two stages. First an outline of 3 to 7 big blocks with coarse durations, in `roadmap/outline/`, where each value or growth block says who it is for and what they will be able to do. It stops for you to confirm or change it, if it can ask. Then the detailed roadmap, where every item names its block. If you ask for a high-level roadmap and also list items, it groups them into blocks. Otherwise it skips the outline when you give the list of items, ask for the detail or update a roadmap. It also skips it when it cannot ask you or you say not to ask, unless you asked for a high-level roadmap: then you get the outline with its assumptions, without waiting for your confirmation.
 
 ## How it works
 
@@ -15,7 +15,7 @@ flowchart TB
     ask -->|"A project to explore"| explore["<b>Explore</b><br/>Finds candidates with evidence, scores them and cuts"]
     given --> questions{"Asks you at most once: horizon, capacity, hard dates"}
     explore --> questions
-    questions -->|"Exploring, or high level asked"| outline{"<b>Outline</b><br/>3 to 7 blocks in outline/<br/>You confirm or change it"}
+    questions -->|"Exploring, or high level asked"| outline{"<b>Outline</b><br/>3 to 7 blocks in outline/<br/>You confirm or change it, if it can ask"}
     outline --> write
     questions -->|"Only your list, or outline skipped"| write["Chooses items, prerequisites, priorities and milestones"]
     write --> json[/"roadmap.json"/]
@@ -45,8 +45,8 @@ flowchart TB
     sources --> candidates["<b>At least ten candidates</b><br/>Value, risk, debt and growth, each with its evidence"]
     candidates --> score["<b>Score</b><br/>impact × confidence ÷ effort"]
     score --> cut{"Fits the horizon and capacity?"}
-    cut -->|"Yes, 5 to 15 items"| challenge["<b>Argue against the first item</b><br/>What would make it wrong?"]
-    cut -->|"No"| later[/"later<br/>Each with a specific reason"/]
+    cut -->|"Yes, or you named it: 5 to 15 items"| challenge["<b>Argue against the first item</b><br/>What would make it wrong?"]
+    cut -->|"No, and you did not name it"| later[/"later<br/>Each with a specific reason"/]
     challenge --> items[/"items in roadmap.json"/]
 
     classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
