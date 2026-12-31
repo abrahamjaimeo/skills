@@ -75,11 +75,11 @@ python3 $CO/ledger.py add gap --title "Webhook route has no rate limit" --lens s
 | medium | Maintainability, missing test for an edge, weak logging | In the sweep |
 | low | Polish | In the sweep, last |
 
-When a gap's fix task starts, link them and mark it: `ledger.py set G-031 fix_task=T-020`, then `ledger.py move G-031 fixing`. A gap closes only with evidence (`ledger.py evidence G-031 ...` then `move G-031 closed`). Only the manager may defer one (`move G-031 deferred --by manager --note ...`), when they say so unprompted. You do not offer it.
+Before a gap's fix task starts, link them and mark it (`fixing` is refused without a linked task): `ledger.py set G-031 fix_task=T-020`, then `ledger.py move G-031 fixing`. A gap closes only with evidence (`ledger.py evidence G-031 ...` then `move G-031 closed`). Only the manager may defer one (`move G-031 deferred --by manager --note ...`), when they say so unprompted. You do not offer it.
 
 **A repeated failure needs a mechanism.** Before fixing a gap, check the ledger's `gaps/` for an earlier one with the same kind of failure (same cause, not the same file), open or closed. From the second occurrence on, the gap closes only when something exists that would catch it next time: a test, a lint rule, an automatic check or a hook. Put it in the fix task's criteria and name it in the gap's evidence. A note to be more careful is not a mechanism.
 
-**Hard limit per gap.** A gap takes at most `max_fix_attempts` different fix tasks (`PROJECT.md`, default 3); the ledger refuses to link another. Then stop trying: keep the gap `open`, set `"flag": "needs you"` in the report, and write in `note` what was tried and what you recommend. Do not log it again as a new gap. If the budget cap comes first, report it as not closed, with what was tried.
+**Hard limit per gap.** A gap takes at most `max_fix_attempts` different fix tasks (`PROJECT.md`, default 3); the ledger refuses to link another. Only the manager raises `max_fix_attempts` in `PROJECT.md`, which is also how a stopped gap continues. Then stop trying: keep the gap `open`, set `"flag": "needs you"` in the report, and write in `note` what was tried and what you recommend. Do not log it again as a new gap. If the budget cap comes first, report it as not closed, with what was tried.
 
 ## Gap sweeps
 
@@ -88,9 +88,9 @@ When the priority tasks are done and `modules_to_review` is empty, run round 1. 
 | Lens | The reviewer checks | Clean when |
 |---|---|---|
 | testing | Unit, integration and UI tests exist for what changed; coverage number | Three kinds present; coverage not below the last round; every uncovered path in the module is logged as a gap |
-| security | Inputs, authorization, secrets, tenant boundaries, the project's hard rules | No open finding of any severity, except blocked ones |
+| security | Inputs, authorization, secrets, tenant boundaries, the project's hard rules | No open finding of any severity, except blocked or `needs you` ones |
 | observability | Errors logged with context, key paths measurable, failures visible | A failure in any key path of the module would be noticed |
-| performance | Unbounded queries, N+1, payload size, timings against a baseline if one exists | No regression, and no open finding except blocked ones |
+| performance | Unbounded queries, N+1, payload size, timings against a baseline if one exists | No regression, and no open finding except blocked or `needs you` ones |
 | harness | Verify commands, hooks, runbooks, docs and `ARCHITECTURE.md` match what was built | The next agent can run and check the module unaided |
 
 Add `ux` when a screen changed and `infra` when infrastructure changed.

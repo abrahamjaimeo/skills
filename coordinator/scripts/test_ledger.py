@@ -462,6 +462,20 @@ class GapTests(Base):
         self.project("max_fix_attempts", 1)
         self.link_until_refused(1)
 
+    def test_fixing_needs_a_fix_task(self):
+        """No unlinked fix, so every fix passes the limit."""
+        item = self.gap()
+        self.assertIn("fix_task", self.refused("move", item, "fixing"))
+
+    def test_fix_attempts_must_be_a_positive_integer(self):
+        """0, negatives and fractions are refused."""
+        item, task = self.gap(), self.task()
+        path = self.root / "PROJECT.md"
+        original = path.read_text()
+        for value in ("0", "-1", "2.5"):
+            path.write_text(original.replace("max_fix_attempts: 3", f"max_fix_attempts: {value}"))
+            self.assertIn("max_fix_attempts", self.refused("set", item, f"fix_task={task}"))
+
     def test_raised_by_task_links_back(self):
         """The task lists the gaps it raised."""
         task = self.task()
@@ -651,6 +665,14 @@ class ModuleReviewTest(Base):
         self.done("--module", "notes")
         fix = self.done("--module", "notes")
         self.ok("set", self.gap(), f"fix_task={fix}")
+        self.assertEqual(self.due(), [])
+
+    def test_replaced_fix_task_is_not_module_work(self):
+        self.done("--module", "notes")
+        old, new = self.done("--module", "notes"), self.done("--module", "notes")
+        gap = self.gap()
+        self.ok("set", gap, f"fix_task={old}")
+        self.ok("set", gap, f"fix_task={new}")
         self.assertEqual(self.due(), [])
 
     def test_a_builder_may_review_only_when_no_model_is_free(self):

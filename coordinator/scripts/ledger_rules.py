@@ -79,6 +79,8 @@ def settings(root):
         raise LedgerError(f"{', '.join(SETTINGS)} in PROJECT.md must be numbers")
     if not isinstance(values["council_voters"], int) or values["council_voters"] < MIN_VOTERS:
         raise LedgerError(f"council_voters must be an integer >= {MIN_VOTERS}")
+    if not isinstance(values["max_fix_attempts"], int) or values["max_fix_attempts"] < 1:
+        raise LedgerError("max_fix_attempts must be an integer >= 1")
     return values
 
 
@@ -111,7 +113,8 @@ def modules_to_review(root):
     if second_review(root) != "module":
         return {}
     covered = {i for r in read_reviews(root) if r["kind"] == "module" for i in r["tasks"]}
-    fixes = {g.get("fix_task") for g in all_items(root, "gaps")}
+    # fix_task covers gaps linked before fix_tasks existed
+    fixes = {t for g in all_items(root, "gaps") for t in [*g.get("fix_tasks", []), g.get("fix_task")]}
     modules = {}
     for task in all_items(root, "tasks"):
         if task.get("module") and task["status"] != "parked":
@@ -231,6 +234,8 @@ def check_move(root, meta, body, args):
     kind, status = kind_of(args.id), args.status
     if kind == "tasks":
         check_task_move(root, meta, body, args)
+    if status == "fixing" and not meta.get("fix_task"):
+        raise LedgerError(f"fixing requires a linked task: set {args.id} fix_task=T-...")
     if status == "closed" and not section_text(body, "Evidence"):
         raise LedgerError("closed requires evidence")
     if status == "deferred" and not (args.by == "manager" and (args.note or "").strip()):
