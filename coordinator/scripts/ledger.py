@@ -3,13 +3,15 @@
 
 import argparse
 import json
+import shlex
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 from ledger_rules import (IMPACTS, LENSES, REWORK, SETTABLE, SEVERITIES, STATUSES, YES_NO,
     check_lowering, check_module_reviewer, check_move, check_review, checked, fill_settings,
     known_model, manager_note, model_rows,
-    model_table, modules_to_review,
+    model_table, module_waits, modules_to_review,
     read_votes, reviewed, second_review, settings, tally, task_changes, tier_for, top_choice)
 from ledger_store import (DEFAULT_FOLDER, KINDS, LedgerError, add_review, all_items, append_log, append_section, create,
     config_file, kind_of, load, locked, new_body, now, one_line, optimize_setting, project_name,
@@ -29,6 +31,8 @@ max_review_rounds: 2
 max_fix_attempts: 3
 max_agent_steps: 30
 max_agent_minutes: 15
+max_coordinator_steps: 80
+max_parallel_modules: 4
 second_review: module
 ---
 
@@ -54,7 +58,8 @@ WORKER_RULES = """- Read and change only what the context names. Do not open the
 - Do not start other agents. Never push.
 - Put related commands in one call, and print only the lines you need.
 - Stop at {steps} tool calls or {minutes} minutes: commit what works and reply TOO_BIG.
-- Commit on your task branch before you reply.
+- Commit before you reply, on your task branch or on the branch the context names.
+- Write and delete only inside your worktree, temporary files included.
 
 ## Reply
 
@@ -65,6 +70,7 @@ For TOO_BIG: what is finished and what is left. Say "not verified" for what you 
 REVIEWER_RULES = """- You did not write this. Check it; do not fix it.
 - Run the commands yourself. The worker's evidence is a claim, not proof.
 - Do not open the rest of the ledger, and do not start other agents.
+- Write and delete only inside your worktree, temporary files included.
 - Put related commands in one call, and print only the lines you need.
 - A real defect outside this review: name it in one line, after the verdict.
 - Stop at {steps} tool calls or {minutes} minutes and mark the rest "not verified".
@@ -78,6 +84,21 @@ MODULE_RULES = """- Each task was already reviewed alone. Do not check its crite
 - Look only for what one task's review cannot see: pieces that do not fit together, contradictions,
   duplicated logic, a path nobody handles, a security hole between two pieces.
 """
+COORDINATOR_RULES = """- You coordinate this module only, with everything SKILL.md gives a coordinator: scouts, workers,
+  reviewers, councils, gap fixes. Read references/modules.md, "You coordinate one module", first.
+- The plan is approved. Your manager is the main coordinator: what you cannot
+  settle goes in your reply, never to the user.
+- Change only what the context gives this module. Do not start another module coordinator.
+- Check your state with: ledger.py --root {root} status --module {name}
+- At {steps} tool calls, or when your conversation gets long: let running agents finish, bring the
+  ledger up to date and reply CONTINUE.
+
+## Reply
+
+First line: DONE, CONTINUE, NEEDS_DECISION or BLOCKED.
+Then at most 15 lines: the module branch and its last commit, the verify command with the line that
+proves it, every gap still open with its id and flag (needs you, blocked), rulings that affect other
+modules, lessons for PROJECT.md or MODELS.md. Say "not verified" for what you did not check."""
 
 
 class Parser(argparse.ArgumentParser):
@@ -155,7 +176,8 @@ def cmd_add_gap(root, args):
     raised_by = one_line(args.raised_by)
     task = load(root, raised_by, "tasks") if raised_by.startswith("T-") else None
     fields = {"status": "open", "lens": args.lens, "severity": args.severity,
-              "raised_by": raised_by, "round": checked("round", args.round), "fix_task": ""}
+              "raised_by": raised_by, "round": checked("round", args.round), "fix_task": "",
+              "module": one_line(args.module) or (task[1].get("module", "") if task else "")}
     body = new_body(Detail=quote_headings(args.detail), Evidence="")
     gap_id = create(root, "gaps", args.title, fields, body)
     if task:
@@ -280,8 +302,55 @@ def cmd_review(root, args):
               "give it to a fresh worker one tier up")
 
 
+def module_file(root, module):
+    """Where the context of a module's coordinator is kept; quoting keeps any name a valid file."""
+    return root / "modules" / f"{quote(module, safe=' ')}.md"
+
+
+def cmd_module_context(root, args):
+    """Replace what the coordinator of a module knows before it starts."""
+    text = short_context(args.text)
+    if not text:
+        raise LedgerError("context must not be empty")
+    if not any(t.get("module") == args.module for t in all_items(root, "tasks")):
+        raise LedgerError(f"no task has module {args.module!r}")
+    path = module_file(root, args.module)
+    path.parent.mkdir(exist_ok=True)
+    write_atomic(path, text + "\n")
+    append_log(root, f"module {args.module} context set")
+
+
+def coordinator_page(root, module):
+    """The page a module's coordinator starts from, also after another one handed over."""
+    path = module_file(root, module)
+    if not path.is_file():
+        raise LedgerError(f"module {module!r} has no context; add it with: module-context")
+    if waits := module_waits(root, module):
+        raise LedgerError(f"module {module!r} builds on unfinished modules: {', '.join(waits)}")
+    tasks = [t for t in all_items(root, "tasks") if t.get("module") == module]
+    lines = [f"- {t['id']} {t['status']} {t['title']}"
+             + (f" (after {', '.join(t['blocked_by'])})" if t["blocked_by"] else "") for t in tasks]
+    gaps = [f"- {g['id']} {g['severity']} {g['title']}" for g in all_items(root, "gaps")
+            if g["status"] in ("open", "fixing") and gap_module(g, tasks) == module]
+    rules = COORDINATOR_RULES.format(root=shlex.quote(str(root)), name=shlex.quote(module),
+                                     steps=settings(root)["max_coordinator_steps"])
+    parts = [("Context", path.read_text(encoding="utf-8").strip()), ("Tasks", "\n".join(lines)),
+             ("Open gaps", "\n".join(gaps)), ("Rules", rules)]
+    return f"# Coordinate module {module}\n\n" + "\n\n".join(
+        f"## {name}\n\n{text}" for name, text in parts if text)
+
+
+def gap_module(gap, tasks):
+    """The module a gap belongs to; one logged before gaps had a module takes its task's."""
+    return gap.get("module") or next(
+        (t.get("module", "") for t in tasks if t["id"] == gap.get("raised_by")), "")
+
+
 def cmd_module_brief(root, args):
-    """Print the page for the one second review of a finished module."""
+    """Print the page of a module's coordinator, or of the one second review when it is finished."""
+    if args.reader == "coordinator":
+        print(coordinator_page(root, args.module))
+        return
     tasks = module_tasks(root, args.module)
     limits = settings(root)
     print(f"# Second review of module {args.module}\n\n## Tasks in it\n")
@@ -433,6 +502,10 @@ def cmd_list(root, args):
     kinds = list(KINDS) if args.what == "all" else [args.what]
     items = [m for k in kinds for m in all_items(root, k)
              if not args.status or m["status"] == args.status]
+    if args.module:
+        tasks = all_items(root, "tasks")
+        items = [m for m in items if args.module == (
+            gap_module(m, tasks) if m["kind"] == "gaps" else m.get("module"))]
     if args.json:
         print(json.dumps(items))
         return
@@ -443,12 +516,29 @@ def cmd_list(root, args):
         print(f"{m['id']}  {m['status']:<17}  {fields}  {m['title']}")
 
 
-def summarize(root):
-    """What the coordinator needs to pick its next move."""
+def module_progress(tasks, gaps):
+    """One short entry per module: tasks done of all, and its open gaps."""
+    rows = []
+    for name in dict.fromkeys(t.get("module") for t in tasks if t["status"] != "parked" and t.get("module")):
+        mine = [t for t in tasks if t.get("module") == name and t["status"] != "parked"]
+        count = sum(gap_module(g, tasks) == name for g in gaps)
+        rows.append(f"{name} {sum(t['status'] == 'done' for t in mine)}/{len(mine)}"
+                    + f" ({count} open gaps)" * bool(count))
+    return rows
+
+
+def summarize(root, module=None):
+    """What the coordinator needs to pick its next move, in the whole project or one module."""
     items = {k: all_items(root, k) for k in KINDS}
+    done = {m["id"] for m in items["tasks"] if m["status"] == "done"}
+    if module:
+        items = {"gaps": [g for g in items["gaps"] if gap_module(g, items["tasks"]) == module],
+                 "tasks": [t for t in items["tasks"] if t.get("module") == module], "decisions": []}
+        if not items["tasks"]:
+            raise LedgerError(f"no task has module {module!r}")
+    limit = settings(root)["max_fix_attempts"]
     counts = {k: {s: n for s in STATUSES[k] if (n := sum(m["status"] == s for m in v))}
               for k, v in items.items()}
-    done = {m["id"] for m in items["tasks"] if m["status"] == "done"}
     frontier = sorted((m for m in items["tasks"]
                        if m["status"] == "todo" and set(m.get("blocked_by", [])) <= done),
                       key=lambda m: m["priority"])
@@ -460,11 +550,14 @@ def summarize(root):
                           if m["severity"] == "critical" and m["status"] in ("open", "fixing")],
         "frontier": [m["id"] for m in frontier],
         "open_gaps": [m["id"] for m in gaps],
+        "at_fix_limit": [m["id"] for m in gaps
+                         if m["status"] == "open" and len(m.get("fix_tasks", [])) >= limit],
+        "modules": module_progress(items["tasks"], gaps),
         "manager_actions": sum(
             line.startswith("MANAGER:")
             for line in (root / "LEDGER.md").read_text(encoding="utf-8").split("\n")),
         "ambiguous": [m["id"] for m in items["decisions"] if m["status"] == "ambiguous"],
-        "modules_to_review": list(modules_to_review(root)),
+        "modules_to_review": [m for m in modules_to_review(root) if module in (None, m)],
         "optimize": optimize_setting(),
         "models_enabled": [f"{v}/{m}" for v, m, enabled in model_rows(root) if enabled],
         "models_disabled": [f"{v}/{m}" for v, m, enabled in model_rows(root) if not enabled],
@@ -474,7 +567,7 @@ def summarize(root):
 def cmd_status(root, args):
     """Print the summary, after completing the settings of a ledger made by an older version."""
     fill_settings(root)
-    summary = summarize(root)
+    summary = summarize(root, args.module)
     if args.json:
         print(json.dumps(summary))
         return
@@ -509,6 +602,7 @@ def add_parsers(sub):
     gap.add_argument("--raised-by", default="")
     gap.add_argument("--round", default="0")
     gap.add_argument("--detail", default="")
+    gap.add_argument("--module", default="", help="default: the module of the task that raised it")
     decision = kinds.add_parser("decision")
     decision.set_defaults(func=cmd_add_decision)
     decision.add_argument("--title", required=True)
@@ -543,6 +637,12 @@ def change_parsers(sub):
     page = sub.add_parser("module-brief")
     page.set_defaults(func=cmd_module_brief)
     page.add_argument("module")
+    page.add_argument("--for", dest="reader", choices=("coordinator", "reviewer"),
+                      default="reviewer")
+    about = sub.add_parser("module-context")
+    about.set_defaults(func=cmd_module_context)
+    about.add_argument("module")
+    about.add_argument("text")
     second = sub.add_parser("module-review")
     second.set_defaults(func=cmd_module_review)
     second.add_argument("module")
@@ -585,10 +685,12 @@ def build_parser():
     listing.set_defaults(func=cmd_list)
     listing.add_argument("what", nargs="?", default="all", choices=(*KINDS, "all"))
     listing.add_argument("--status")
+    listing.add_argument("--module")
     listing.add_argument("--json", action="store_true")
     status = sub.add_parser("status")
     status.set_defaults(func=cmd_status)
     status.add_argument("--json", action="store_true")
+    status.add_argument("--module")
     return parser
 
 

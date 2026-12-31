@@ -67,6 +67,30 @@ sequenceDiagram
     end
 ```
 
+### Several modules
+
+With two or more modules of at least two tasks each, the main coordinator does not run the tasks. It starts one coordinator per module, with the same abilities, and reads one short reply from each. When all modules are finished, a new coordinator joins them one at a time, with the project's checks after each part.
+
+```mermaid
+flowchart TB
+    main["<b>Main coordinator</b><br/>Plans the modules, reports to you"] --> a["<b>Coordinator of module A</b>"]
+    main --> b["<b>Coordinator of module B</b>"]
+    main --> c["<b>Coordinator of module C</b>"]
+    a --> aw["Its workers and reviewers"]
+    b --> bw["Its workers and reviewers"]
+    c --> cw["Its workers and reviewers"]
+    aw --> ready{"All modules finished?"}
+    bw --> ready
+    cw --> ready
+    ready -->|"Yes"| joint["<b>Integration coordinator</b><br/>Merges A, checks. Merges B, checks. Merges C, checks"]
+    joint --> delivery[/"Delivery report"/]
+
+    classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
+    class delivery file
+```
+
+All of them share one ledger, which refuses to start a module, or the integration, before what it depends on is finished. A coordinator that gets long hands over to a fresh one, which continues from the ledger. A gap that used all its fix attempts shows up in the main coordinator's status, so it always reaches you. Up to four modules run at a time (`max_parallel_modules`).
+
 ### The states of a task
 
 ```mermaid
@@ -130,6 +154,7 @@ flowchart TB
 | `LEDGER.md` | A dated log of every change, with your approvals quoted |
 | `ARCHITECTURE.md` | How the system is built, updated when it changes |
 | `tasks/`, `gaps/`, `decisions/` | One markdown file for each |
+| `modules/` | What the coordinator of each module needs to know |
 | `reports/`, `traces/` | HTML reports and usage figures |
 
 The ledger is what lets it continue in a new session: it reads its state from there and not from the conversation.
@@ -138,7 +163,7 @@ The ledger is what lets it continue in a new session: it reads its state from th
 
 | | |
 |---|---|
-| Agent | Claude Code. Other agents that load `SKILL.md` skills may work; only Claude Code is tested. |
+| Agent | Claude Code. Other agents that load `SKILL.md` skills may work; only Claude Code is tested. One coordinator per module needs 2.1.219 or newer; without it, one coordinator runs every module. |
 | Python | 3.9 or newer, standard library only. Tested on 3.9, 3.11, 3.12, 3.13, 3.14, 3.15. |
 | git | 2.31 or newer. |
 | OS | macOS, Linux or WSL. Native Windows is not supported (the ledger lock uses `fcntl`). |
@@ -201,7 +226,7 @@ Each agent gets one small task and reads one page: that task's section of the le
 
 ### Lean agents
 
-An agent pays for its tool list again on every step. With many connectors installed, a general agent can start at several times the size of one with a short tool list. This skill includes two agent types with only the basic tools. The plugin install loads them for you. With any other install, copy them once, then start a new session:
+An agent pays for its tool list again on every step. With many connectors installed, a general agent can start at several times the size of one with a short tool list. This skill includes two agent types with only the basic tools, and a third for the coordinator of a module, which can also start agents. The plugin install loads them for you. With any other install, copy them once, then start a new session:
 
 ```bash
 mkdir -p ~/.claude/agents && cp ~/.claude/skills/coordinator/agents/*.md ~/.claude/agents/
@@ -215,7 +240,7 @@ Each task gets one review by a model other than the one that built it. When a mo
 
 ## Usage trace and improvements
 
-Every run is measured with `scripts/run_trace.py`: tokens, steps and time per agent, which agents passed their limits and which went quiet. It reads this session's Claude Code transcripts on your machine and saves only numbers, agent labels and model names in the ledger (`traces/`). For other vendors it records time, not tokens. The transcript format is internal to Claude Code and may change; when it cannot be read, the trace says "not measured".
+Every run is measured with `scripts/run_trace.py`: tokens, steps and time per agent and per module, which agents passed their limits and which went quiet. It reads this session's Claude Code transcripts on your machine and saves only numbers, agent labels and model names in the ledger (`traces/`). For other vendors it records time, not tokens. The transcript format is internal to Claude Code and may change; when it cannot be read, the trace says "not measured".
 
 You decide whether the coordinator also proposes improvements at the end of a run:
 
@@ -247,7 +272,7 @@ The ledger is always markdown files, because the scripts lock and validate them.
 
 With the default, add `.coordinator/` to the repository's `.gitignore` unless you want the ledger committed. It holds task evidence and quotes of your approvals.
 
-Per-project settings (autonomy, verify commands, council thresholds, round limits, fix attempts per gap) are in `PROJECT.md` inside the ledger. Allowed models are in `MODELS.md`; delete a row to forbid a model.
+Per-project settings (autonomy, verify commands, council thresholds, round limits, fix attempts per gap, modules at a time) are in `PROJECT.md` inside the ledger. Allowed models are in `MODELS.md`; delete a row to forbid a model.
 
 ## Autonomy
 
