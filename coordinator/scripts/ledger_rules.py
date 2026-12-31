@@ -22,12 +22,12 @@ ENUMS = {"impact": IMPACTS, "severity": SEVERITIES, "lens": LENSES, "reversible"
 SETTABLE = {
     "tasks": ("title", "priority", "impact", "size", "model", "reviewer", "module",
               "critical"),
-    "gaps": ("title", "lens", "severity", "raised_by", "round", "fix_task"),
+    "gaps": ("title", "lens", "severity", "raised_by", "round", "fix_task", "module"),
     "decisions": ("title", "reversible"),
 }
 SETTINGS = {"council_min_agree": 4, "council_min_margin": 1.0, "council_voters": 5,
             "max_review_rounds": 2, "max_agent_steps": 30, "max_agent_minutes": 15,
-            "max_fix_attempts": 3}
+            "max_fix_attempts": 3, "max_coordinator_steps": 80, "max_parallel_modules": 4}
 MIN_VOTERS = 3
 # module: one second review per finished module. task: a second review on every top-tier task.
 # off: no second review. A critical task always gets its own.
@@ -127,6 +127,15 @@ def modules_to_review(root):
         if len(pending) > 1 and all(t["status"] == "done" for t in tasks):
             ready[name] = pending
     return ready
+
+
+def module_waits(root, module):
+    """Unfinished modules that this one builds on, so its coordinator cannot start yet."""
+    tasks = [t for t in all_items(root, "tasks") if t["status"] != "parked"]
+    blockers = {b for t in tasks if t.get("module") == module for b in t.get("blocked_by", [])}
+    needed = {t.get("module") for t in all_items(root, "tasks") if t["id"] in blockers} - {module}
+    unfinished = {t.get("module") for t in tasks if t["status"] != "done"} | set(modules_to_review(root))
+    return sorted(needed & unfinished)
 
 
 def check_module_reviewer(root, ids, reviewer):

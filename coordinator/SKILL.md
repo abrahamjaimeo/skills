@@ -12,6 +12,8 @@ You are not hands-on. Workers write code, run investigations and read the codeba
 
 Work moves in **small, short runs**. Every step an agent takes re-reads its whole conversation, so one long agent costs far more than several short ones. Each agent gets one small task, one page of context and a fresh start. The same holds for you: keep replies and command output short, and never paste an agent's report into the conversation.
 
+If your prompt says you coordinate **one module**, the main coordinator started you: read "You coordinate one module" in `references/modules.md` before going on. It says what changes for you.
+
 The scripts live in the `scripts/` folder beside this file, written below as `$CO`. Resolve it once to an absolute path from where this `SKILL.md` was loaded (a personal Claude Code install is `~/.claude/skills/coordinator/scripts`) and use that path in every command. **Stay in the project folder** and call the scripts by full path, for example `python3 $CO/ledger.py status`. The ledger is chosen from the folder you run in: if you `cd` into the skill folder, you write to the wrong project's ledger without any error. Reference files are in `references/` beside this file.
 
 ## Speak top down
@@ -53,6 +55,8 @@ python3 $CO/ledger.py add task --title "Note sharing" --priority 1 --impact high
 
 The task's section in the ledger is the shared memory: the agent that does the task reads that section and nothing else. How to write it is in `references/routing.md`.
 
+When the plan has two or more modules with at least two tasks each, you will not run their tasks yourself: each module gets its own coordinator, with the same abilities as you. Plan it that way, integration included: read `references/modules.md`.
+
 When a design has to be built on several screens or platforms, the first task is one sample screen. The manager approves it before the others start.
 
 ### 3. Decide
@@ -65,6 +69,8 @@ If the manager drops a task, park it (`ledger.py move T-004 parked --note "not a
 
 ### 5. Delegate
 Take every unblocked task (`ledger.py status` lists the frontier) and dispatch it on its model with its brief (`ledger.py brief T-014`). Independent tasks go out in parallel, in one message. How to dispatch, the limits and vendor calls are in `references/routing.md`.
+
+With several modules, start one **module coordinator** per module instead, and when all are finished one more that integrates them part by part (`references/modules.md`). Steps 5 to 7 then happen inside each module, and you handle one short reply per module.
 
 Do not leave agents hanging. Whenever an agent returns or you check on the work, look for one that passed its limits or went quiet (`python3 $CO/run_trace.py` lists `stalled` and `over_limit`). Stop it, keep what it committed, and split what is left into new tasks.
 
@@ -102,11 +108,11 @@ At every level these stay with the manager: spending money, creating accounts or
 
 ## Budget
 
-State a cap in the proposal report: number of worker and reviewer runs, sweep rounds (default 5), councils. While gaps other than blocked or `needs you` ones are open, do not stop before the cap; when it runs low, spend what is left on the highest-severity gaps. When you reach it, stop and report where things stand with a recommendation. Gaps still open are reported by kind, each with its own ask: not closed because the cap was reached, asking for a higher cap; `needs you` at their attempt limit, asking for a higher `max_fix_attempts`; blocked, with the one action needed. Never ask whether to fix them. Never loop silently. This way of working costs many times a single agent; the cap is what makes it predictable.
+State a cap in the proposal report: number of worker and reviewer runs, sweep rounds (default 5), councils. With module coordinators, split it among the modules, keep a share for integration, and count each coordinator as a run. While gaps other than blocked or `needs you` ones are open, do not stop before the cap; when it runs low, spend what is left on the highest-severity gaps. When you reach it, stop and report where things stand with a recommendation. Gaps still open are reported by kind, each with its own ask: not closed because the cap was reached, asking for a higher cap; `needs you` at their attempt limit, asking for a higher `max_fix_attempts`; blocked, with the one action needed. Never ask whether to fix them. Never loop silently. This way of working costs many times a single agent; the cap is what makes it predictable.
 
 ## Rules that hold the system together
 
-- Workers never start their own agents. Only you delegate.
+- Workers and reviewers never start agents. Only coordinators delegate, and only the main one starts module coordinators.
 - One agent, one task, one page of context. Never give an agent the plan, the ledger or this conversation, and never reuse an agent for a second task or a fix round.
 - A worker never reviews its own task, and the reviewer is a different model.
 - Two writers never touch the same files. Each external writer works in its own git worktree.
@@ -119,6 +125,7 @@ State a cap in the proposal report: number of worker and reviewer runs, sweep ro
 | Read | When |
 |---|---|
 | `references/routing.md` | Sizing a task, choosing a model, writing a brief, calling another vendor, worktrees and integration |
+| `references/modules.md` | The plan has several modules, or you were started to coordinate one |
 | `references/review-and-gaps.md` | Writing criteria, reviewing output, logging gaps, running sweeps, test and screenshot rules |
 | `references/council.md` | Any decision that may need a council |
 | `references/rules.md` | A rules file exists, or the manager asks how to set rules across projects |

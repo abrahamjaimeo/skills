@@ -21,6 +21,8 @@ from ledger_store import LedgerError, optimize_setting, resolve_root, write_atom
 # A lean agent type starts near 25k tokens; one that loads every tool can start near 100k.
 HEAVY_START = 50_000
 TOP = 5
+# The Agent tool description that routing.md and modules.md ask for: "module notes: coordinate".
+MODULE_LABEL = re.compile(r"module (.+): coordinate")
 
 
 def read_lines(path):
@@ -96,8 +98,9 @@ def claude_rows(session, since, current):
         except (OSError, ValueError):
             meta = {}
         row = agent_row(path, str(meta.get("description") or path.stem), since, current)
-        if row and "finished" in meta:
-            row["finished"] = bool(meta["finished"])
+        if row:
+            row.update(id=path.stem.removeprefix("agent-"), parent=meta.get("parentAgentId", ""))
+            row["finished"] = bool(meta.get("finished", row["finished"]))
         rows.append(row)
     return [row for row in rows if row]
 
@@ -110,23 +113,53 @@ def vendor_rows(root, session, since):
             and (not since or parse_time(row["ended"]) >= since)]
 
 
+def module_totals(claude):
+    """Tokens and agents of each module: its coordinators plus every agent below them."""
+    module = {r["id"]: m.group(1) for r in claude if (m := MODULE_LABEL.match(r["label"]))}
+    parents = {r["id"]: r["parent"] for r in claude if "id" in r}
+    totals = {}
+    for row in claude:
+        at = row.get("id")
+        while at and at not in module:
+            at = parents.get(at)
+        if at:
+            total = totals.setdefault(module[at], {"tokens": 0, "agents": 0, "coordinators": 0,
+                                                   "coordinator_minutes": 0})
+            total["tokens"] += row["tokens"]
+            if row["id"] in module:
+                total["coordinators"] += 1
+                total["coordinator_minutes"] = round(total["coordinator_minutes"] + row["minutes"], 1)
+            else:
+                total["agents"] += 1
+    return totals
+
+
+def is_stalled(row, claude, limits):
+    """Quiet for too long; a module coordinator may be quiet while an agent of its own works."""
+    waiting = any(r.get("parent") == row["id"] and not r["finished"] for r in claude)
+    return not row["finished"] and not waiting and row["quiet_minutes"] > limits["max_agent_minutes"]
+
+
 def summarize(claude, vendors, limits):
     """The figures the coordinator reports, and the agents that broke a limit."""
-    agents = [r for r in claude if r["label"] != "coordinator"]
+    started = [r for r in claude if r["label"] != "coordinator"]
+    leads = [r for r in started if MODULE_LABEL.match(r["label"])]
+    agents = [r for r in started if r not in leads]
     tokens = sum(r["tokens"] for r in claude)
     tasks = Counter(m.group() for r in [*agents, *vendors] if (m := re.match(r"T-\d+", r["label"])))
     long = [r for r in agents if r["steps"] > limits["max_agent_steps"]
             or r["minutes"] > limits["max_agent_minutes"]]
+    long += [r for r in leads if r["steps"] > limits["max_coordinator_steps"]]
     return {
         "agents": len(agents), "vendor_runs": len(vendors), "tokens": tokens,
         "reread_share": round(sum(r["reread"] for r in claude) / tokens, 2) if tokens else 0,
-        "coordinator_share": round(sum(r["tokens"] for r in claude if r not in agents) / tokens, 2)
+        "coordinator_share": round(sum(r["tokens"] for r in claude if r not in started) / tokens, 2)
         if tokens else 0,
         "median_start_context": int(median(r["start_context"] for r in agents)) if agents else 0,
         "over_limit": [r["label"] for r in long],
         "over_limit_share": round(sum(r["tokens"] for r in long) / tokens, 2) if tokens else 0,
-        "stalled": [r["label"] for r in agents if not r["finished"]
-                    and r["quiet_minutes"] > limits["max_agent_minutes"]],
+        "stalled": [r["label"] for r in started if is_stalled(r, claude, limits)],
+        "module_coordinators": len(leads), "modules": module_totals(claude),
         "vendor_failures": [r["label"] for r in vendors if r["exit_code"] != 0],
         "many_runs": [f"{task} ({n})" for task, n in tasks.items() if n > 4],
     }
@@ -136,8 +169,7 @@ def findings(total, limits):
     """What the numbers say could be cheaper; the coordinator turns these into proposals."""
     found = []
     if total["over_limit"]:
-        found.append(f"{len(total['over_limit'])} agents passed {limits['max_agent_steps']} steps or "
-                     f"{limits['max_agent_minutes']} minutes and used "
+        found.append(f"{len(total['over_limit'])} agents passed their limit of steps or minutes and used "
                      f"{total['over_limit_share']:.0%} of the tokens: split those tasks")
     if total["median_start_context"] > HEAVY_START:
         found.append(f"agents start with {total['median_start_context']:,} tokens before any work: "
@@ -174,6 +206,9 @@ def show(claude, vendors, total, limits):
         print("tokens: not measured (no Claude Code transcript for this session)")
     print(f"agents: {total['agents']}, starting at {total['median_start_context']:,} tokens (median)")
     print(f"vendor runs: {total['vendor_runs']} (time only, tokens not measured)")
+    for name, m in total["modules"].items():
+        print(f"module {name}: {m['tokens']:,} tokens, {m['agents']} agents, {m['coordinators']} "
+              f"coordinator(s) for {m['coordinator_minutes']} min")
     for name in ("over_limit", "stalled", "vendor_failures"):
         print(f"{name}: {', '.join(total[name]) or 'none'}")
     print("most expensive:")

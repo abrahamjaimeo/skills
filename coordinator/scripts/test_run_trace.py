@@ -79,6 +79,26 @@ class TraceTest(unittest.TestCase):
         self.assertEqual(total["over_limit"], ["T-001 build"])
         self.assertEqual(total["stalled"], ["T-001 build"])
 
+    def test_a_module_counts_its_coordinator_and_every_agent_below(self):
+        self.agent("m", [reply(1, n, 100) for n in range(40)], description="module notes: coordinate")
+        self.agent("w", [reply(1, 1, 100, tool=False)], description="T-001 build", parentAgentId="m")
+        self.agent("x", [reply(1, 1, 100, tool=False)], description="scout", parentAgentId="w")
+        self.agent("o", [reply(1, 1, 100, tool=False)], description="T-002 build")
+        out = self.call(run_trace, "--session", "s1")[1]
+        total = json.loads(self.saved())["total"]
+        self.assertEqual(total["modules"]["notes"], {"tokens": 42 * 110, "agents": 2,
+                                                     "coordinators": 1, "coordinator_minutes": 0.0})
+        self.assertEqual((total["agents"], total["module_coordinators"]), (3, 1))
+        self.assertEqual(total["over_limit"], [])
+        self.assertEqual(total["stalled"], ["module notes: coordinate"])
+        self.assertIn("module notes: 4,620 tokens", out)
+
+    def test_a_coordinator_waiting_for_its_agent_is_not_stalled(self):
+        self.agent("m", [reply(1, 1, 100)], description="module notes: coordinate")
+        self.agent("w", [reply(1, 1, 100)], description="T-001 build", parentAgentId="m")
+        self.call(run_trace, "--session", "s1")
+        self.assertEqual(json.loads(self.saved())["total"]["stalled"], ["T-001 build"])
+
     def test_an_agent_that_got_a_tool_result_still_owes_a_reply(self):
         self.agent("a", [reply(1, 1, 100, tool=False), line("user", 2, content="more")],
                    description="T-001")

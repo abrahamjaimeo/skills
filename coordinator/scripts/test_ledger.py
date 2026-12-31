@@ -774,5 +774,72 @@ class BriefTest(Base):
         self.assertEqual(json.loads(self.ok("status", "--json"))["optimize"], "off")
 
 
+class ModuleCoordinatorTest(Base):
+    """One coordinator per module: its page, its scope and when it may start."""
+
+    def task(self, *extra):
+        """Add a task."""
+        return self.ok("add", "task", "--title", "Do it", "--priority", "1", "--impact", "high",
+                       "--size", "30", "--model", "sonnet", "--criteria", "works", *extra)
+
+    def finish(self, item_id):
+        """Take a task to done."""
+        self.ok("move", item_id, "doing")
+        self.ok("evidence", item_id, "ran it")
+        self.ok("move", item_id, "in-review")
+        self.ok("review", item_id, "--by", "opus", "--verdict", "pass", "--notes", "ok")
+        self.ok("move", item_id, "done")
+
+    def page(self, module):
+        """The page of a module's coordinator."""
+        return self.ok("module-brief", module, "--for", "coordinator")
+
+    def test_page_holds_only_its_module(self):
+        mine, other = self.task("--module", "notes"), self.task("--module", "web")
+        gap = self.ok("add", "gap", "--title", "No limit", "--lens", "security", "--severity", "high",
+                      "--raised-by", mine)
+        self.refused("module-brief", "notes", "--for", "coordinator")  # no context yet
+        self.refused("module-context", "typo", "Goal: x")
+        self.refused("module-context", "notes", "x" * 2001)
+        self.ok("module-context", "notes", "Goal: old")
+        self.ok("module-context", "notes", "Goal: share a note")
+        page = self.page("notes")
+        for text in ("Goal: share a note", mine, gap, "80 tool calls"):
+            self.assertIn(text, page)
+        self.assertNotIn(other, page)
+        self.assertNotIn("Goal: old", page)
+
+    def test_waits_for_whole_modules_it_builds_on(self):
+        one, two = self.task("--module", "notes"), self.task("--module", "notes")
+        self.task("--module", "integration", "--blocked-by", one)
+        self.ok("module-context", "integration", "Goal: join")
+        self.finish(one)
+        self.assertIn("notes", self.refused("module-brief", "integration", "--for", "coordinator"))
+        self.finish(two)
+        self.refused("module-brief", "integration", "--for", "coordinator")  # second review due
+        self.ok("module-review", "notes", "--by", "opus", "--verdict", "pass", "--notes", "ok")
+        self.assertIn("Goal: join", self.page("integration"))
+
+    def test_status_and_list_of_one_module(self):
+        mine, other = self.task("--module", "notes"), self.task("--module", "web")
+        gap = self.ok("add", "gap", "--title", "x", "--lens", "docs", "--severity", "low",
+                      "--module", "web", "--raised-by", mine)
+        whole = json.loads(self.ok("status", "--json"))
+        self.assertEqual(whole["modules"], ["notes 0/1", "web 0/1 (1 open gaps)"])
+        part = json.loads(self.ok("status", "--module", "web", "--json"))
+        self.assertEqual((part["frontier"], part["open_gaps"]), ([other], [gap]))
+        self.assertEqual([m["id"] for m in json.loads(self.ok("list", "--module", "web", "--json"))],
+                         [other, gap])
+        self.refused("status", "--module", "typo")
+
+    def test_gap_at_its_limit_reaches_the_main_coordinator(self):
+        gap = self.ok("add", "gap", "--title", "x", "--lens", "docs", "--severity", "low",
+                      "--raised-by", self.task("--module", "notes"))
+        for _ in range(3):
+            self.assertEqual(json.loads(self.ok("status", "--json"))["at_fix_limit"], [])
+            self.ok("set", gap, f"fix_task={self.task('--module', 'notes')}")
+        self.assertEqual(json.loads(self.ok("status", "--json"))["at_fix_limit"], [gap])
+
+
 if __name__ == "__main__":
     unittest.main()

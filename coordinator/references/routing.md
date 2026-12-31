@@ -82,6 +82,8 @@ Leave out the plan, the other tasks, the history and anything the agent does not
 
 An agent stops at `max_agent_steps` tool calls or `max_agent_minutes` minutes, both in `PROJECT.md`. Its page tells it so. `models.py run` kills a vendor run at `--timeout` (default 900 seconds); keep it in line with `max_agent_minutes`.
 
+A module coordinator has its own limit, `max_coordinator_steps` (default 80), and hands over to a fresh one when it gets there: see `modules.md`.
+
 An agent past its limits, or quiet for that long, is not going to get cheaper. Stop it, look at what it committed, and split the rest into new tasks. Do not wait for it and do not send it more messages.
 
 ## Handle the reply
