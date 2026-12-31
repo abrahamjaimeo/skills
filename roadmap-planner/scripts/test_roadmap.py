@@ -326,17 +326,17 @@ class Files(unittest.TestCase):
         self.assertTrue(out.endswith("[false,true]"))
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
-    def test_overview_rows_show_series_and_parallel(self):
+    def test_overview_columns_show_series_and_parallel(self):
         template = roadmap.TEMPLATE.read_text(encoding="utf-8")
-        source = [re.search(pattern, template, re.M | re.S)[0] for pattern in (r"^const MARKS = [^\n]*", r"^function readMap\(.*?^}", r"^function mapRows\(.*?^}")]
+        source = [re.search(pattern, template, re.M | re.S)[0] for pattern in (r"^const MARKS = [^\n]*", r"^function readMap\(.*?^}", r"^function mapColumns\(.*?^}")]
         ends = "ask-gate gate-b1 gate-b2 gate-b3 b1-store b2-store b3-store store-gate ask-store side-store"
         overview = {"parts": [{"id": i} for i in ("store", "b1", "b2", "b3", "gate", "ask", "side")], "links": [dict(zip(("from", "to"), e.split("-"))) for e in ends.split()]}
         script = "\n".join(["const T = {};", *source, f"""const map = readMap({json.dumps(overview)});
-            const rows = perRow => mapRows(map, perRow).rows.map(row => row.filter(i => i.n).map(i => i.n.id).sort().join());
-            process.stdout.write(JSON.stringify([rows(6), rows(2), map.edges.filter(e => e.back).map(e => e.a.id + e.b.id)]))"""])
+            const columns = perColumn => mapColumns(map, perColumn).cols.map(col => col.filter(i => i.n).map(i => i.n.id).sort().join());
+            process.stdout.write(JSON.stringify([columns(6), columns(2), map.edges.filter(e => e.back).map(e => e.a.id + e.b.id)]))"""])
         out = json.loads(subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True).stdout)
         self.assertEqual(out[0], ["ask", "gate", "b1,b2,b3,side", "store"])
-        self.assertTrue(all(len(row.split(",")) <= 2 for row in out[1]) and out[1][-1] == "store", out[1])  # a narrow page, with every part still after what leads to it
+        self.assertTrue(all(len(col.split(",")) <= 2 for col in out[1]) and out[1][-1] == "store", out[1])  # at most two side by side, with every part still after what leads to it
         self.assertEqual(out[2], ["storegate"])
 
     def test_both_languages(self):

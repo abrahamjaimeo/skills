@@ -186,7 +186,8 @@
   .headline { font-size: clamp(17px, 2vw, 22px); font-weight: 600; line-height: 1.4; margin-bottom: 18px; }
   .map-why { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; margin-bottom: 16px; }
   .map-why > b, .map-why > p { display: block; } .map-why > b { font-family: var(--font-display); color: var(--accent-text); }
-  .map { overflow-x: auto; } .map-stage { position: relative; }
+  .fold > summary { width: fit-content; margin-bottom: 12px; padding: 4px 0; font: 600 14px/1.4 var(--font-display); color: var(--ink); cursor: pointer; } .fold > summary::marker { color: var(--accent); }
+  .map { overflow-x: auto; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); } .map-stage { position: relative; }
   .map-stage svg { position: absolute; inset: 0; overflow: visible; }
   .added { --tone: var(--ok-ink); --fill: var(--ok-bg); } .changed { --tone: var(--warn-ink); --fill: var(--warn-bg); }
   .same { --tone: var(--muted); --fill: var(--surface); }
@@ -195,11 +196,11 @@
   .mnode.same { border-color: var(--line-strong); }
   .mnode b { font-family: var(--font-display); font-size: 15px; line-height: 1.3; color: var(--ink); }
   .badge { display: inline-block; padding: 2px 7px; border: 1.5px solid var(--tone); border-radius: 5px; background: var(--fill); color: var(--tone); font: 700 11px/1.3 var(--font-mono); white-space: nowrap; }
-  .mnode .badge { position: absolute; top: -10px; left: 8px; }
+  .mnode .badge { position: absolute; top: -10px; right: 12px; }
   .pill { position: absolute; z-index: 2; width: max-content; max-width: 116px; padding: 3px 8px; border: 1px solid var(--tone); border-radius: 12px; background: var(--surface); color: var(--ink); font: 500 11.5px/1.35 var(--font-mono); text-align: center; text-wrap: balance; transform: translate(-50%, -50%); }
   .link { color: var(--tone); fill: none; stroke: currentColor; stroke-width: 1.8; } .link .solid { fill: currentColor; stroke: none; }
   .exits { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); list-style: none; }
-  .map.tight .note { display: none; } .map.tight .mnode { padding: 12px 6px 10px; text-align: center; } .map.tight .mnode b { font-size: 12.5px; hyphens: auto; }
+  .map.tight .mnode { padding: 12px 8px 10px; } .map.tight .mnode span:not(.badge) { display: none; } .map.tight .mnode b { font-size: 13px; hyphens: auto; } .map.tight .pill { max-width: 84px; padding: 2px 6px; font-size: 10.5px; }
   .reasons { list-style: none; max-width: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px 28px; }
   .reasons li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; } .reasons .badge { justify-self: start; margin-top: 2px; } .reasons b { font-family: var(--font-display); }
   .date { white-space: nowrap; }
@@ -253,7 +254,7 @@
 <div id="scrim" hidden></div>
 <script>
 const TEXT = /*ROADMAP_DATA*/null;
-const LABELS = {"en":{"overview":"Overview","fits":"Where it fits","useCases":"Use cases","architecture":"Architecture","newPart":"New in this roadmap","oldPart":"Already there","recommendation":"Recommendation","asksTitle":"Decisions needed from you","outcomeAsks":"Recommendation & asks","figures":"Key figures","end":"End","items":"Items","milestones":"Milestones","critical":"On the critical path","done":"done","inProgress":"in progress","planned":"planned","late":"late","onTime":"on time","gantt":"Gantt","ganttSub":"Hover or focus an item to see what it needs and what it unlocks.","order":"Execution order","wave":"Wave","firstWave":"can start first","after":"after","unlocks":"unlocks","nothing":"unlocks nothing else","graph":"Prerequisites","graphSub":"Arrows point from a prerequisite to what depends on it. Columns are waves.","milestone":"Milestone","date":"Date","due":"Due","state":"State","needs":"Needs","outcome":"Outcome","ranked":"Items by priority","rankedSub":"Sorted by priority, then impact. In the schedule, a prerequisite goes ahead when it unblocks something more important.","item":"Item","priority":"Priority","why":"Why","doneWhen":"Done when","goal":"Goal","impact":"Impact","confidence":"Confidence","slack":"Slack","when":"When","status":"Status","risk":"Risk","evidence":"Evidence","proposed":"proposed","goals":"Goals & guidelines","goalsNav":"Goals","measure":"Measure","guidelines":"Guidelines","later":"Not now & assumptions","laterNav":"Not now","notNow":"Not now","assumptions":"Assumptions","removed":"Removed since earlier versions","removedNav":"Removed","removedIn":"removed in","addedIn":"added in","changedIn":"changed in","was":"was","none":"none","high":"high","medium":"medium","low":"low","c_high":"high","c_medium":"medium","c_low":"low","day":"Day","week":"Week","month":"Month","dayShort":"D","weekShort":"W","monthShort":"M","days":"days","weeks":"weeks","months":"months","day1":"day","week1":"week","month1":"month","expand":"Expand","close":"Close","light":"Light","dark":"Dark","appearance":"Light or dark appearance","sections":"Page sections","given":"Given roadmap","explore":"Explored roadmap","atATime":"at a time","track":"Track","other":"Other","today":"today","open":"open","footer":"Generated by the roadmap-planner skill","versions":"versions","noData":"No roadmap data. Render this file with scripts/roadmap.py.","other_items":"items","title":"title","start":"start","duration":"duration","at":"pinned at","source":"source","done_when":"done when","crit":"critical","criticalNote":"A critical item moves the end date if it slips.","summaryNote":"Dates are computed from durations, prerequisites and capacity.","fullscreen":"fullscreen view","changedPart":"Changed by this roadmap","whyPlan":"Why this plan"},"es":{"overview":"Panorama","fits":"Dónde encaja","useCases":"Casos de uso","architecture":"Arquitectura","newPart":"Nuevo en este roadmap","oldPart":"Ya existe","recommendation":"Recomendación","asksTitle":"Decisiones que necesitamos de ti","outcomeAsks":"Recomendación y decisiones","figures":"Cifras clave","end":"Fin","items":"Elementos","milestones":"Hitos","critical":"En la ruta crítica","done":"hecho","inProgress":"en curso","planned":"planeado","late":"atrasado","onTime":"a tiempo","gantt":"Gantt","ganttSub":"Pasa el cursor o enfoca un elemento para ver qué necesita y qué desbloquea.","order":"Orden de ejecución","wave":"Ola","firstWave":"puede empezar primero","after":"después de","unlocks":"desbloquea","nothing":"no desbloquea nada más","graph":"Prerrequisitos","graphSub":"Las flechas van del prerrequisito a lo que depende de él. Las columnas son olas.","milestone":"Hito","date":"Fecha","due":"Fecha límite","state":"Estado","needs":"Necesita","outcome":"Resultado","ranked":"Elementos por prioridad","rankedSub":"Ordenados por prioridad y luego impacto. En el calendario, un prerrequisito se adelanta cuando desbloquea algo más importante.","item":"Elemento","priority":"Prioridad","why":"Por qué","doneWhen":"Terminado cuando","goal":"Objetivo","impact":"Impacto","confidence":"Confianza","slack":"Holgura","when":"Cuándo","status":"Estado","risk":"Riesgo","evidence":"Evidencia","proposed":"propuesto","goals":"Objetivos y lineamientos","goalsNav":"Objetivos","measure":"Medida","guidelines":"Lineamientos","later":"Por ahora no y supuestos","laterNav":"Por ahora no","notNow":"Por ahora no","assumptions":"Supuestos","removed":"Quitado desde versiones anteriores","removedNav":"Quitado","removedIn":"quitado en","addedIn":"agregado en","changedIn":"cambiado en","was":"antes","none":"ninguno","high":"alto","medium":"medio","low":"bajo","c_high":"alta","c_medium":"media","c_low":"baja","day":"Día","week":"Semana","month":"Mes","dayShort":"D","weekShort":"S","monthShort":"M","days":"días","weeks":"semanas","months":"meses","day1":"día","week1":"semana","month1":"mes","expand":"Ampliar","close":"Cerrar","light":"Claro","dark":"Oscuro","appearance":"Apariencia clara u oscura","sections":"Secciones de la página","given":"Roadmap dado","explore":"Roadmap explorado","atATime":"a la vez","track":"Frente","other":"Otros","today":"hoy","open":"abiertas","footer":"Generado por el skill roadmap-planner","versions":"versiones","noData":"No hay datos. Genera este archivo con scripts/roadmap.py.","other_items":"elementos","title":"título","start":"inicio","duration":"duración","at":"fijado en","source":"origen","done_when":"terminado cuando","crit":"crítico","criticalNote":"Si un elemento crítico se retrasa, se retrasa el fin.","summaryNote":"Las fechas se calculan a partir de duraciones, prerrequisitos y capacidad.","fullscreen":"vista completa","changedPart":"Cambia en este roadmap","whyPlan":"Por qué este plan"}};
+const LABELS = {"en":{"overview":"Overview","fits":"Where it fits","useCases":"Use cases","architecture":"Architecture","newPart":"New in this roadmap","oldPart":"Already there","recommendation":"Recommendation","asksTitle":"Decisions needed from you","outcomeAsks":"Recommendation & asks","figures":"Key figures","end":"End","items":"Items","milestones":"Milestones","critical":"On the critical path","done":"done","inProgress":"in progress","planned":"planned","late":"late","onTime":"on time","gantt":"Gantt","ganttSub":"Hover or focus an item to see what it needs and what it unlocks.","order":"Execution order","wave":"Wave","firstWave":"can start first","after":"after","unlocks":"unlocks","nothing":"unlocks nothing else","graph":"Prerequisites","graphSub":"Arrows point from a prerequisite to what depends on it. Columns are waves.","milestone":"Milestone","date":"Date","due":"Due","state":"State","needs":"Needs","outcome":"Outcome","ranked":"Items by priority","rankedSub":"Sorted by priority, then impact. In the schedule, a prerequisite goes ahead when it unblocks something more important.","item":"Item","priority":"Priority","why":"Why","doneWhen":"Done when","goal":"Goal","impact":"Impact","confidence":"Confidence","slack":"Slack","when":"When","status":"Status","risk":"Risk","evidence":"Evidence","proposed":"proposed","goals":"Goals & guidelines","goalsNav":"Goals","measure":"Measure","guidelines":"Guidelines","later":"Not now & assumptions","laterNav":"Not now","notNow":"Not now","assumptions":"Assumptions","removed":"Removed since earlier versions","removedNav":"Removed","removedIn":"removed in","addedIn":"added in","changedIn":"changed in","was":"was","none":"none","high":"high","medium":"medium","low":"low","c_high":"high","c_medium":"medium","c_low":"low","day":"Day","week":"Week","month":"Month","dayShort":"D","weekShort":"W","monthShort":"M","days":"days","weeks":"weeks","months":"months","day1":"day","week1":"week","month1":"month","expand":"Expand","close":"Close","light":"Light","dark":"Dark","appearance":"Light or dark appearance","sections":"Page sections","given":"Given roadmap","explore":"Explored roadmap","atATime":"at a time","track":"Track","other":"Other","today":"today","open":"open","footer":"Generated by the roadmap-planner skill","versions":"versions","noData":"No roadmap data. Render this file with scripts/roadmap.py.","other_items":"items","title":"title","start":"start","duration":"duration","at":"pinned at","source":"source","done_when":"done when","crit":"critical","criticalNote":"A critical item moves the end date if it slips.","summaryNote":"Dates are computed from durations, prerequisites and capacity.","fullscreen":"fullscreen view","changedPart":"Changed by this roadmap","whyPlan":"Why this plan","connections":"How the parts connect"},"es":{"overview":"Panorama","fits":"Dónde encaja","useCases":"Casos de uso","architecture":"Arquitectura","newPart":"Nuevo en este roadmap","oldPart":"Ya existe","recommendation":"Recomendación","asksTitle":"Decisiones que necesitamos de ti","outcomeAsks":"Recomendación y decisiones","figures":"Cifras clave","end":"Fin","items":"Elementos","milestones":"Hitos","critical":"En la ruta crítica","done":"hecho","inProgress":"en curso","planned":"planeado","late":"atrasado","onTime":"a tiempo","gantt":"Gantt","ganttSub":"Pasa el cursor o enfoca un elemento para ver qué necesita y qué desbloquea.","order":"Orden de ejecución","wave":"Ola","firstWave":"puede empezar primero","after":"después de","unlocks":"desbloquea","nothing":"no desbloquea nada más","graph":"Prerrequisitos","graphSub":"Las flechas van del prerrequisito a lo que depende de él. Las columnas son olas.","milestone":"Hito","date":"Fecha","due":"Fecha límite","state":"Estado","needs":"Necesita","outcome":"Resultado","ranked":"Elementos por prioridad","rankedSub":"Ordenados por prioridad y luego impacto. En el calendario, un prerrequisito se adelanta cuando desbloquea algo más importante.","item":"Elemento","priority":"Prioridad","why":"Por qué","doneWhen":"Terminado cuando","goal":"Objetivo","impact":"Impacto","confidence":"Confianza","slack":"Holgura","when":"Cuándo","status":"Estado","risk":"Riesgo","evidence":"Evidencia","proposed":"propuesto","goals":"Objetivos y lineamientos","goalsNav":"Objetivos","measure":"Medida","guidelines":"Lineamientos","later":"Por ahora no y supuestos","laterNav":"Por ahora no","notNow":"Por ahora no","assumptions":"Supuestos","removed":"Quitado desde versiones anteriores","removedNav":"Quitado","removedIn":"quitado en","addedIn":"agregado en","changedIn":"cambiado en","was":"antes","none":"ninguno","high":"alto","medium":"medio","low":"bajo","c_high":"alta","c_medium":"media","c_low":"baja","day":"Día","week":"Semana","month":"Mes","dayShort":"D","weekShort":"S","monthShort":"M","days":"días","weeks":"semanas","months":"meses","day1":"día","week1":"semana","month1":"mes","expand":"Ampliar","close":"Cerrar","light":"Claro","dark":"Oscuro","appearance":"Apariencia clara u oscura","sections":"Secciones de la página","given":"Roadmap dado","explore":"Roadmap explorado","atATime":"a la vez","track":"Frente","other":"Otros","today":"hoy","open":"abiertas","footer":"Generado por el skill roadmap-planner","versions":"versiones","noData":"No hay datos. Genera este archivo con scripts/roadmap.py.","other_items":"elementos","title":"título","start":"inicio","duration":"duración","at":"fijado en","source":"origen","done_when":"terminado cuando","crit":"crítico","criticalNote":"Si un elemento crítico se retrasa, se retrasa el fin.","summaryNote":"Las fechas se calculan a partir de duraciones, prerrequisitos y capacidad.","fullscreen":"vista completa","changedPart":"Cambia en este roadmap","whyPlan":"Por qué este plan","connections":"Cómo se conectan las partes"}};
 /** Every object gets no prototype, so a "__proto__" key in the data is only a name and a missing field reads as undefined. */
 const DATA = TEXT && JSON.parse(TEXT, (key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.assign(Object.create(null), value) : value);
 const LANG = DATA?.lang === "es" ? "es" : "en", T = LABELS[LANG];
@@ -569,122 +570,125 @@ function readMap({parts, links}) {
   return {nodes, edges, order};
 }
 const MAP = DATA?.overview.parts && readMap(DATA.overview);
-/** Parts in rows: what comes one after another goes down, what happens side by side shares a row. A link that skips rows holds a thin place in each. */
-function mapRows({nodes, edges, order}, perRow) {
+/** Parts in columns: what comes one after another goes to the right, what works side by side shares a column. A link that skips columns holds a thin place in each. */
+function mapColumns({nodes, edges, order}, perColumn) {
   const rank = new Map(), held = [], place = (n, r) => { rank.set(n, r); held[r] = (held[r] || 0) + 1; };
   order.forEach(n => {
     let r = Math.max(0, ...edges.filter(e => e.low === n).map(e => rank.get(e.high) + 1));
-    while (held[r] >= perRow) r++;
+    while (held[r] >= perColumn) r++;
     place(n, r);
   });
-  nodes.filter(n => !edges.some(e => e.low === n)).forEach(n => { // a part nothing leads to stands right above what it leads to
+  nodes.filter(n => !edges.some(e => e.low === n)).forEach(n => { // a part nothing leads to stands right before what it leads to
     const r = Math.min(...edges.filter(e => e.high === n).map(e => rank.get(e.low))) - 1;
-    if (r > rank.get(n) && r < held.length && !(held[r] >= perRow)) { held[rank.get(n)]--; place(n, r); }
+    if (r > rank.get(n) && r < held.length && !(held[r] >= perColumn)) { held[rank.get(n)]--; place(n, r); }
   });
-  const used = [...new Set(rank.values())].sort((a, b) => a - b), items = new Map(order.map(n => [n, {n, row: used.indexOf(rank.get(n)), up: [], down: []}]));
-  let rows = used.map((_, r) => [...items.values()].filter(i => i.row === r));
+  const used = [...new Set(rank.values())].sort((a, b) => a - b), items = new Map(order.map(n => [n, {n, col: used.indexOf(rank.get(n)), up: [], down: []}]));
+  const cols = used.map((_, r) => [...items.values()].filter(i => i.col === r));
   const hops = edges.flatMap(e => {
     const chain = [items.get(e.high)], end = items.get(e.low);
-    for (let row = chain[0].row + 1; row < end.row; row++) { const thin = {row, up: [], down: []}; chain.push(thin); rows[row].push(thin); }
+    for (let col = chain[0].col + 1; col < end.col; col++) { const thin = {col, up: [], down: []}; chain.push(thin); cols[col].push(thin); }
     chain.push(end);
     e.hops = chain.slice(1).map((low, i) => { const hop = {e, high: chain[i], low}; hop.high.down.push(hop); low.up.push(hop); return hop; });
     return e.hops;
   });
-  // order every row by where its neighbours stand, and keep the order with the fewest crossings
-  const index = () => rows.forEach(row => row.forEach((item, i) => { item.i = i; item.at = (i + .5) / row.length; }));
-  const crossings = () => { index(); return hops.reduce((sum, p, i) => sum + hops.slice(i + 1).filter(q => p.high.row === q.high.row && (p.high.i - q.high.i) * (p.low.i - q.low.i) < 0).length, 0); };
-  let best = rows.map(row => [...row]), fewest = crossings();
+  // order every column by where its neighbours stand, and keep the order with the fewest crossings
+  const index = () => cols.forEach(col => col.forEach((item, i) => { item.i = i; item.at = (i + .5) / col.length; }));
+  const crossings = () => { index(); return hops.reduce((sum, p, i) => sum + hops.slice(i + 1).filter(q => p.high.col === q.high.col && (p.high.i - q.high.i) * (p.low.i - q.low.i) < 0).length, 0); };
+  let best = cols.map(col => [...col]), fewest = crossings();
   for (let turn = 0; turn < 12 && fewest; turn++) {
-    const down = turn % 2 === 0;
-    (down ? rows : [...rows].reverse()).forEach(row => {
+    const ahead = turn % 2 === 0;
+    (ahead ? cols : [...cols].reverse()).forEach(col => {
       index();
-      row.forEach(item => { const near = down ? item.up.map(h => h.high.at) : item.down.map(h => h.low.at); item.want = near.length ? near.reduce((a, b) => a + b, 0) / near.length : item.at; });
-      row.sort((a, b) => a.want - b.want);
+      col.forEach(item => { const near = ahead ? item.up.map(h => h.high.at) : item.down.map(h => h.low.at); item.want = near.length ? near.reduce((a, b) => a + b, 0) / near.length : item.at; });
+      col.sort((a, b) => a.want - b.want);
     });
     const now = crossings();
-    if (now < fewest) { fewest = now; best = rows.map(row => [...row]); }
+    if (now < fewest) { fewest = now; best = cols.map(col => [...col]); }
   }
-  return {rows: best, hops, items};
+  return {cols: best, hops, items};
 }
-/** Lines run down between the parts and sideways only between rows, so none crosses a box. Lines from one part share a stem. */
+/** The parts run from left to right. Lines run across between the parts and up or down only between columns, so none crosses a box. Lines from one part share a stem. */
 function drawOverview() {
   const box = document.querySelector("#overview .map"), stage = box.firstElementChild, cells = $$(".cell", box), pills = $$(".pill", box), {nodes, edges} = MAP;
-  const room = box.classList.contains("paper") ? 1000 : box.clientWidth, tight = room < 640, GAP = tight ? 12 : 56, THIN = 10, TRACK = 14;
+  if (!box.clientWidth) return;
+  const paper = box.classList.contains("paper"), room = paper ? 1000 : box.clientWidth, tight = room < 640, PAD = tight ? 14 : 22, GAP = tight ? 22 : 30, THIN = 10, TRACK = 14;
   box.classList.toggle("tight", tight);
-  const {rows, hops, items} = mapRows(MAP, Math.max(2, Math.floor((room + GAP) / ((tight ? 92 : 168) + GAP)))), most = numbers => Math.max(0, ...numbers);
-  rows.forEach(row => {
-    const real = row.filter(i => i.n).length, w = Math.min(240, (room - 4 - GAP * (row.length - 1) - THIN * (row.length - real)) / real);
-    let x = (room - w * real - THIN * (row.length - real) - GAP * (row.length - 1)) / 2;
-    row.forEach(item => { item.w = item.n ? w : THIN; item.x = x; item.mid = x + item.w / 2; x += item.w + GAP; });
-  });
-  nodes.forEach((n, i) => { cells[i].style.cssText = `width:${items.get(n).w}px`; });
-  const heights = rows.map(row => most(row.map(item => item.n ? cells[nodes.indexOf(item.n)].offsetHeight : 0)));
+  stage.style.cssText = "";
+  const {cols, hops, items} = mapColumns(MAP, 5), most = numbers => Math.max(0, ...numbers), last = cols.length - 1;
   // a label stands by the end that has no other line; when both ends have several, the line gets a track of its own for it
   edges.forEach((e, i) => {
-    const last = e.hops[e.hops.length - 1], alone = !e.back && (last.low.up.length === 1 ? "low" : e.hops[0].high.down.length === 1 ? "high" : "");
-    e.spot = alone || "track"; e.hop = e.spot === "high" ? e.hops[0] : last;
-    if (!e.label) return;
-    e.pill = pills[i];
-    e.pill.style.cssText = `max-width:${e.spot === "track" ? 116 : Math.max(64, e.hop[e.spot].w - 2)}px`;
-    [e.w, e.h] = [e.pill.offsetWidth, e.pill.offsetHeight];
+    const end = e.hops[e.hops.length - 1];
+    e.spot = e.back ? "track" : end.low.up.length === 1 ? "low" : e.hops[0].high.down.length === 1 ? "high" : "track";
+    e.hop = e.spot === "high" ? e.hops[0] : end;
+    e.pill = e.label ? pills[i] : null;
+    [e.w, e.h] = e.pill ? [e.pill.offsetWidth, e.pill.offsetHeight] : [0, 0];
   });
-  let y = 12;
-  const tops = rows.map((row, r) => {
-    const top = y, here = hops.filter(h => h.high.row === r), aside = new Map();
-    if (r === rows.length - 1) { y += heights[r]; return top; }
-    const beside = (item, h) => { if (!h.e.back || !item.n) return 0; aside.set(item, (aside.get(item) || 0) + 1); return Math.min(20 * aside.get(item), item.w / 2 - 8); };
-    here.forEach(h => { h.x1 = (h.high.port ?? h.high.mid) + beside(h.high, h); });
-    rows[r + 1].forEach(item => { // keep clear of a line that comes down at the same place to go elsewhere
-      const others = here.filter(h => h.low !== item), taken = x => others.some(h => Math.abs(h.x1 - x) < 8);
-      const port = [0, 14, -14, 28, -28].map(d => item.mid + d).find(x => !taken(x)) ?? item.mid;
-      if (!item.n) item.port = port;
-      item.up.forEach(h => { h.x2 = port + beside(item, h); });
+  const labelled = (h, spot) => h.e.pill && h.e.hop === h && h.e.spot === spot, bent = h => Math.abs(h.y1 - h.y2) > .5;
+  // heights need the width of the boxes, and that needs the room the lines take: draw once with the narrowest boxes, then with what is left
+  const place = width => {
+    nodes.forEach((n, i) => { cells[i].style.cssText = `width:${width}px`; });
+    cols.forEach(col => col.forEach(item => { item.h = item.n ? Math.max(52, cells[nodes.indexOf(item.n)].offsetHeight) : THIN; item.port = null; }));
+    const tall = cols.map(col => col.reduce((sum, item) => sum + item.h, GAP * (col.length - 1))), height = most(tall) + 2 * PAD;
+    cols.forEach((col, c) => { let y = (height - tall[c]) / 2; col.forEach(item => { item.y = y; item.mid = y + item.h / 2; y += item.h + GAP; }); });
+    let x = PAD;
+    const lefts = cols.map((col, c) => {
+      const left = x, here = hops.filter(h => h.high.col === c), aside = new Map();
+      if (c === last) { x += width; return left; }
+      const beside = (item, h) => { if (!h.e.back || !item.n) return 0; aside.set(item, (aside.get(item) || 0) + 1); return Math.min(16 * aside.get(item), item.h / 2 - 8); };
+      here.forEach(h => { h.y1 = (h.high.port ?? h.high.mid) + beside(h.high, h); });
+      cols[c + 1].forEach(item => { // keep clear of a line that comes in at the same height to go elsewhere
+        const others = here.filter(h => h.low !== item), port = [0, 12, -12, 20, -20].map(d => item.mid + d).find(y => !others.some(h => Math.abs(h.y1 - y) < 8)) ?? item.mid;
+        if (!item.n) item.port = port;
+        item.up.forEach(h => { h.y2 = port + beside(item, h); });
+      });
+      const zone = spot => most(here.filter(h => labelled(h, spot)).map(h => h.e.w)), high = zone("high"), low = zone("low"), from = left + width;
+      let at = from + (high ? high + 16 : 12);
+      const tracks = new Map();
+      here.filter(h => bent(h) || labelled(h, "track")).sort((a, b) => bent(a) - bent(b) || b.y1 - a.y1).forEach(h => { // a straight line first: its label stays before the lines that join it
+        const own = h.e.back || labelled(h, "track"), key = own ? h : h.high;
+        if (!tracks.has(key)) { const size = Math.max(TRACK, labelled(h, "track") ? h.e.w + 8 : 0); tracks.set(key, at + size / 2); at += size; }
+        h.x = tracks.get(key);
+      });
+      x = Math.max(from + 44, at + (low ? low + 24 : 20));
+      here.forEach(h => {
+        const {pill, spot, w, h: size} = h.e;
+        if (!pill || h.e.hop !== h) return;
+        const spots = [.5, .4, .6, .3, .7, .2, .8].map(part => h.y1 + (h.y2 - h.y1) * part), clear = y => Math.min(size, ...here.filter(o => o.e !== h.e).flatMap(o => [Math.abs(o.y1 - y), Math.abs(o.y2 - y)]));
+        const [px, py] = spot === "high" ? [from + 8 + w / 2, h.y1] : spot === "low" ? [x - 18 - w / 2, h.y2] : [h.x, spots.reduce((best, y) => clear(y) > clear(best) + 1 ? y : best)]; // where it hides the least of the other lines
+        pill.style.left = `${px}px`; pill.style.top = `${py}px`;
+      });
+      return left;
     });
-    const label = spot => most(here.filter(h => h.e.pill && h.e.hop === h && h.e.spot === spot).map(h => h.e.h)), zone = {high: label("high"), low: label("low")};
-    let at = top + heights[r] + (zone.high ? zone.high + 14 : 10);
-    const tracks = new Map();
-    here.filter(h => Math.abs(h.x1 - h.x2) > .5 || h.e.pill && h.e.hop === h && h.e.spot === "track").sort((a, b) => (Math.abs(a.x1 - a.x2) > .5) - (Math.abs(b.x1 - b.x2) > .5) || b.x1 - a.x1).forEach(h => { // a straight line first: its label stays above the lines that join it
-      const own = h.e.back || h.e.spot === "track" && h.e.pill && h.e.hop === h, key = own ? h : h.high;
-      if (!tracks.has(key)) { const size = Math.max(TRACK, own && h.e.hop === h && h.e.pill ? h.e.h + 8 : 0); tracks.set(key, at + size / 2); at += size; }
-      h.y = tracks.get(key);
-    });
-    y = Math.max(top + heights[r] + 40, at + (zone.low ? zone.low + 24 : 18));
-    here.forEach(h => {
-      h.y ??= (top + heights[r] + y) / 2;
-      const {pill, spot, w, h: tall} = h.e;
-      if (!pill || h.e.hop !== h) return;
-      const spots = [.5, .4, .6, .3, .7, .2, .8].map(part => h.x1 + (h.x2 - h.x1) * part), clear = x => Math.min(w, ...here.filter(o => o.e !== h.e).flatMap(o => [Math.abs(o.x1 - x), Math.abs(o.x2 - x)]));
-      const [px, py] = spot === "high" ? [h.x1, top + heights[r] + 8 + tall / 2] : spot === "low" ? [h.x2, y - 18 - tall / 2] : [spots.reduce((best, x) => clear(x) > clear(best) + 1 ? x : best), h.y]; // where it hides the least of the other lines
-      pill.style.left = `${Math.min(room - w / 2 - 1, Math.max(w / 2 + 1, px))}px`; pill.style.top = `${py}px`;
-    });
-    return top;
-  });
-  nodes.forEach((n, i) => { const {x, w, row} = items.get(n); cells[i].style.cssText = `width:${w}px;height:${heights[row]}px;left:${x}px;top:${tops[row]}px`; });
-  const lines = [...edges].sort((a, b) => (a.state === "added") - (b.state === "added")).map(e => {
-    const first = e.hops[0], last = e.hops[e.hops.length - 1], from = [first.x1, tops[first.high.row] + heights[first.high.row] + (e.back ? 2 : 0)], to = [last.x2, tops[last.low.row] - (e.back ? 0 : 2)];
-    const points = [from, ...e.hops.flatMap(h => Math.abs(h.x1 - h.x2) > .5 ? [[h.x1, h.y], [h.x2, h.y]] : []), to];
+    return {lefts, height, total: x + PAD};
+  };
+  const least = tight ? 104 : 136, lines = place(least).total - least * cols.length, width = Math.max(least, Math.min(240, Math.floor((room - 2 - lines) / cols.length)));
+  const {lefts, height, total} = place(width);
+  nodes.forEach((n, i) => { const {y, h, col} = items.get(n); cells[i].style.cssText = `width:${width}px;height:${h}px;left:${lefts[col]}px;top:${y}px`; });
+  const drawn = [...edges].sort((a, b) => (a.state === "added") - (b.state === "added")).map(e => {
+    const first = e.hops[0], end = e.hops[e.hops.length - 1], from = [lefts[first.high.col] + width + (e.back ? 2 : 0), first.y1], to = [lefts[end.low.col] - (e.back ? 0 : 2), end.y2];
+    const points = [from, ...e.hops.flatMap(h => bent(h) ? [[h.x, h.y1], [h.x, h.y2]] : []), to];
     if (e.back) points.reverse();
-    const [[sx, sy]] = points, [ex, ey] = points[points.length - 1], dy = e.back ? -1 : 1;
+    const [[sx, sy]] = points, [ex, ey] = points[points.length - 1], dx = e.back ? -1 : 1;
     const path = points.map(([x, y], i) => {
       const from = points[i - 1], to = points[i + 1];
       if (!from || !to) return `${i ? "L" : "M"}${x} ${y}`;
       const near = ([px, py]) => { const d = Math.hypot(px - x, py - y) || 1, r = Math.min(9, d / 2); return `${x + (px - x) / d * r} ${y + (py - y) / d * r}`; };
       return `L${near(from)}Q${x} ${y} ${near(to)}`;
     }).join("");
-    return `<g class="link ${e.state}"><path d="${path}"/><circle class="solid" cx="${sx}" cy="${sy}" r="3.5"/><path class="solid" d="M${ex} ${ey}l-5 ${-9 * dy}h10z"/></g>`;
+    return `<g class="link ${e.state}"><path d="${path}"/><circle class="solid" cx="${sx}" cy="${sy}" r="3.5"/><path class="solid" d="M${ex} ${ey}l${-9 * dx} -5v10z"/></g>`;
   });
-  stage.style.cssText = `width:${room}px;height:${y + 2}px`;
-  box.querySelector("svg").outerHTML = `<svg width="${room}" height="${y + 2}" aria-hidden="true">${lines.join("")}</svg>`;
+  stage.style.cssText = `width:${total}px;height:${height}px;zoom:${paper || tight ? 1 : Math.max(.8, Math.min(1, (room - 2) / total))}`;
+  box.querySelector("svg").outerHTML = `<svg width="${total}" height="${height}" aria-hidden="true">${drawn.join("")}</svg>`;
 }
 /** The Why Map: how the parts the plan touches connect, and one numbered reason for each it adds or changes. */
 function whyMap() {
   const {nodes, edges} = MAP, used = Object.keys(STATES).filter(state => nodes.some(n => n.state === state));
   const cells = nodes.map(n => `<div class="cell"><div class="mnode ${n.state}">${n.mark && `<span class="badge">${n.mark}</span>`}<b>${fmt(n.label)}</b>${n.note ? `<span class="note">${fmt(n.note)}</span>` : ""}</div>
     <ul class="exits">${n.out.map(e => `<li>${esc(e.label)} → ${esc(e.b.label)}</li>`).join("")}</ul></div>`).join("");
-  return panel(T.architecture, `<div class="legend">${used.map(state => `<span class="${state}"><i style="background:var(--fill);border:1.5px solid var(--tone)"></i>${MARKS[state]} ${STATES[state]}</span>`).join("")}</div>
-    <div class="map-why"><b>${T.whyPlan}</b>${prose(DATA.overview.why)}</div>
+  return panel(T.architecture, `<div class="map-why"><b>${T.whyPlan}</b>${prose(DATA.overview.why)}</div>
+    <details class="fold" open><summary>${T.connections}</summary><div class="legend">${used.map(state => `<span class="${state}"><i style="background:var(--fill);border:1.5px solid var(--tone)"></i>${MARKS[state]} ${STATES[state]}</span>`).join("")}</div>
     <div class="map" tabindex="0" role="group" aria-label="${esc(T.architecture)}"><div class="map-stage"><svg></svg>${cells}${edges.map(e => `<span class="pill ${e.state}" aria-hidden="true"${e.label ? "" : " hidden"}>${esc(e.label)}</span>`).join("")}</div></div>
-    <ol class="reasons">${nodes.filter(n => n.mark).map(n => `<li class="${n.state}"><span class="badge">${n.mark}</span><div><b>${fmt(n.label)}</b>${prose(n.why)}</div></li>`).join("")}</ol>`, "Why Map");
+    <ol class="reasons">${nodes.filter(n => n.mark).map(n => `<li class="${n.state}"><span class="badge">${n.mark}</span><div><b>${fmt(n.label)}</b>${prose(n.why)}</div></li>`).join("")}</ol></details>`, "Why Map");
 }
 /** What the roadmap delivers, seen from above. */
 function overviewBand() {
@@ -776,6 +780,8 @@ function wireDrawing() {
     width = box.clientWidth;
     new ResizeObserver(() => { if (!printing && box.clientWidth !== width) { width = box.clientWidth; draw(); } }).observe(box);
   }
+  document.querySelector("#overview .fold")?.addEventListener("toggle", () => { if (!printing) drawOverview(); });
+  document.querySelector("#overview .expand")?.addEventListener("click", () => { document.querySelector("#overview .fold").open = true; });
   const print = on => {
     printing = on;
     setFull(null);
@@ -788,7 +794,12 @@ function wireDrawing() {
     $$(".slice", gantt).forEach(slice => slice.remove());
     drawGantt();
     drawGraph();
-    if (map) { map.classList.toggle("paper", on); drawOverview(); if (on) map.firstElementChild.style.zoom = Math.min(1, 690 / map.firstElementChild.offsetWidth); }
+    if (map) {
+      const fold = map.closest("details");
+      if (on) fold.dataset.was = fold.open;
+      fold.open = on || fold.dataset.was === "true";
+      map.classList.toggle("paper", on); drawOverview(); if (on) map.firstElementChild.style.zoom = Math.min(1, 690 / map.firstElementChild.offsetWidth);
+    }
     if (on && gantt.offsetHeight > 780) sliceGantt(gantt);
     if (on) wrap.style.zoom = Math.min(1, 690 / wrap.scrollWidth);
   };

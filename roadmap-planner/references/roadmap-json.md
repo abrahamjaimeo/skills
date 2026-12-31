@@ -40,7 +40,7 @@ The reader sees this before anything else: what is being built and where it sits
 
 ### Why Map
 
-The diagram of how the parts connect and why each one is there. You give the parts and the links; the page places the boxes and draws the lines, on a phone too: one part after another goes down, parts that work side by side share a row, and a part with several links shows them all.
+The diagram of how the parts connect and why each one is there. You give the parts and the links; the page places the boxes and draws the lines, from left to right: one part after another goes to the right, parts that work side by side share a column, and a part with several links shows them all. The reader can fold it.
 
 **Not the whole architecture.** Only the parts this roadmap adds or changes and the existing parts they connect to directly. The script refuses a part with no link to a new or changed one.
 
