@@ -51,6 +51,7 @@ claude --plugin-dir /path/to/skills/foresight-premortem
 - **No new dependencies** without an issue first. The roadmap-planner and coordinator scripts use only the Python standard library.
 - **Keep the README true.** If a skill starts to run, write or send something new, add it under "What it runs, writes and sends". Update the diagrams when the flow changes.
 - **Keep it short.** Every line of a `SKILL.md` costs tokens on every use.
+- **Keep the short versions apart.** The plugins in `directory/` go to Claude's plugin directory: no scripts, no shell commands in any text, and nothing promised that only the complete skill does. They step aside when the complete skill is present.
 - One topic per pull request.
 
 ## Releases

@@ -1,0 +1,23 @@
+{
+  "name": "coordinator-lite",
+  "displayName": "Coordinator Lite",
+  "version": "1.0.0",
+  "description": "Plans work with several tasks, waits for your approval, gives each task to a Claude subagent, has another one review it, and reports in Markdown. Uses many times the tokens of a single agent.",
+  "author": {
+    "name": "abrahamjaimeo",
+    "url": "https://github.com/abrahamjaimeo"
+  },
+  "homepage": "https://github.com/abrahamjaimeo/skills/tree/main/directory/coordinator-lite",
+  "repository": "https://github.com/abrahamjaimeo/skills",
+  "license": "MIT",
+  "keywords": [
+    "orchestration",
+    "delegation",
+    "code-review",
+    "subagents",
+    "planning"
+  ],
+  "documentationUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/coordinator-lite/README.md",
+  "supportUrl": "https://github.com/abrahamjaimeo/skills/issues",
+  "privacyPolicyUrl": "https://github.com/abrahamjaimeo/skills/blob/main/directory/coordinator-lite/PRIVACY.md"
+}

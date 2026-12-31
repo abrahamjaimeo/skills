@@ -15,3 +15,7 @@ Run with roadmap-planner, coordinator and foresight-premortem installed together
 | coordinator | Own this module: security, tests, performance |
 | none | Find the security gaps in src/notes.js |
 | none | Write a postmortem for yesterday's outage |
+
+## Short versions
+
+Run again with roadmap-planner-lite and coordinator-lite added to the three above. The answers must not change: the complete skill starts, never the short one. Without the complete skills, the short ones start on their messages.
