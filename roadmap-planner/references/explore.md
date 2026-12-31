@@ -50,12 +50,14 @@ Rate each 1 to 3:
 
 ## Cut hard
 
-Keep what fits the horizon and capacity, 5 to 15 items. Every other candidate goes to `later` with the specific reason ("needs sync first", "no evidence anyone wants it"), not "low priority".
+Keep what fits the horizon and capacity, 5 to 15 items. What the user named stays (`SKILL.md`, step 3). Every other candidate goes to `later` with the specific reason ("needs sync first", "no evidence anyone wants it"), not "low priority".
+
+If the user asked for the outline first (see `SKILL.md`), group the candidates into 3 to 7 blocks and cut whole blocks. A block the user named stays, with the doubt in `asks`.
 
 ## Challenge the top pick
 
-Before finalizing, argue against your first item: what would have to be true for it to be wrong, and can you check that now? What would someone who disagrees do first? Change the order if it does not survive. Note the doubt that remains in its `risk`, or in `asks` if only the user can settle it.
+Before finalizing, argue against your first item (in the outline, your first block): what would have to be true for it to be wrong, and can you check that now? What would someone who disagrees do first? Change the order if it does not survive. Note the doubt that remains in its `risk`, or in `asks` if only the user can settle it.
 
 ## Then
 
-Turn the kept candidates into items (`impact` and `confidence` from the scores, `duration` estimated separately in `unit` and never copied from the effort score, `evidence` filled in, `"source": "proposed"`), and continue with the steps in `SKILL.md`. If the user gave no goal, state the one you inferred in `asks`.
+Turn the kept candidates (for the detail, those of the confirmed blocks) into items (`impact` and `confidence` from the scores, `duration` estimated separately in `unit` and never copied from the effort score, `evidence` filled in, `"source": "proposed"`), and continue with the steps in `SKILL.md`. If the user gave no goal, state the one you inferred in `asks`.

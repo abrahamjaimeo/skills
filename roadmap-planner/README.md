@@ -2,6 +2,10 @@
 
 An agent skill that makes roadmaps. Give it the roadmap you want plus your guidelines, or tell it to explore and it proposes ideas and decides what matters most. Either way you get a `roadmap.json` and an HTML report with the schedule computed from it. It plans only: it does not build, create tickets or publish.
 
+Every roadmap opens with an overview: what will be delivered and for whom, where it sits in the product or system (a roadmap for one module says what it plugs into), its use cases and a small architecture diagram with the new parts marked. The items and the Gantt chart follow on the same page, with no stop in between. Updating a roadmap that has no overview adds one.
+
+If you ask to see or confirm the high level first, or for just a high-level roadmap, it first writes an outline of 3 to 7 big blocks, with its own overview, in `roadmap/outline/`, and stops. The detailed roadmap comes once you confirm, and every item names its block.
+
 ## How it works
 
 The agent decides what goes in and why. A script computes every date, so the schedule follows from the data and the same file always gives the same result. Yellow is a step where you take part, green is a file.
@@ -13,7 +17,9 @@ flowchart TB
     ask -->|"A project to explore"| explore["<b>Explore</b><br/>Finds candidates with evidence, scores them and cuts"]
     given --> questions{"Asks you at most once: horizon, capacity, hard dates"}
     explore --> questions
-    questions --> write["Chooses items, prerequisites, priorities and milestones"]
+    questions -->|"High level first, on request"| outline{"<b>Outline</b><br/>3 to 7 blocks in outline/<br/>It stops for you to confirm or change it"}
+    outline -->|"once you confirm"| write
+    questions -->|"Default"| write["Writes the overview, then items, prerequisites, priorities and milestones"]
     write --> json[/"roadmap.json"/]
     json --> check["Script: <b>check</b><br/>Validates and computes the schedule"]
     check --> ok{"Valid, and the plan makes sense?"}
@@ -26,7 +32,7 @@ flowchart TB
     classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
     classDef you fill:#fef3c7,stroke:#d97706,color:#111827
     class json,html file
-    class ask,questions you
+    class ask,questions,outline you
 ```
 
 You can mix both ways in: your guidelines become limits for what it explores. Items you named are marked `given` and items it found are marked `proposed`.
@@ -41,13 +47,15 @@ flowchart TB
     sources --> candidates["<b>At least ten candidates</b><br/>Value, risk, debt and growth, each with its evidence"]
     candidates --> score["<b>Score</b><br/>impact × confidence ÷ effort"]
     score --> cut{"Fits the horizon and capacity?"}
-    cut -->|"Yes, 5 to 15 items"| challenge["<b>Argue against the first item</b><br/>What would make it wrong?"]
-    cut -->|"No"| later[/"later<br/>Each with a specific reason"/]
+    cut -->|"Yes, or you named it: 5 to 15 items"| challenge["<b>Argue against the first item</b><br/>What would make it wrong?"]
+    cut -->|"No, and you did not name it"| later[/"later<br/>Each with a specific reason"/]
     challenge --> items[/"items in roadmap.json"/]
 
     classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
     class later,items file
 ```
+
+If you asked for the outline first, the same evidence feeds it, grouped into 3 to 7 blocks, and the cut to 5 to 15 items happens after you confirm it.
 
 The score orders the discussion, it does not decide. A prerequisite or a risk of losing data can go ahead of a higher score, and the roadmap says why.
 
@@ -119,12 +127,13 @@ Or let it explore:
 
 > explora este proyecto y propón un roadmap para el próximo trimestre
 
-It reads the project without changing it, lists candidates with evidence, scores them, and records what it cut and why.
+It reads the project without changing it, lists candidates with evidence, scores them, and records what it cut and why. The page opens with the overview. Ask to see the high level first if you want to confirm it before the detail.
 
 Files go to `roadmap/` in your project unless you name another folder. To update, say what happened ("accounts took two weeks longer"); it edits the same file and renders the next version.
 
 ## What the report shows
 
+- The overview: headline, where it fits, use cases and architecture diagram.
 - The recommendation and the decisions it needs from you.
 - A Gantt chart with milestones and the critical path.
 - What can start first and what each step unlocks, and a prerequisite diagram.

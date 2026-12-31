@@ -2,6 +2,15 @@
   "id": "notes-2027",
   "title": "Notes 2027",
   "date": "2027-01-04",
+  "overview": {
+    "headline": "Sharing and search for people who already keep notes in the app.",
+    "fits": "Adds accounts, sharing by link and search to the existing notes app.",
+    "use_cases": [
+      "Sign in",
+      "Open a note someone shared",
+      "Find a note by a word in it"
+    ]
+  },
   "summary": "Accounts first, then sharing, then search.",
   "start": "2027-01-04",
   "unit": "week",

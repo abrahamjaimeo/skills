@@ -43,6 +43,9 @@ ENTRIES = {
 }
 
 
+OVERVIEW_FIELDS = "headline (text), fits (text), use_cases (list of 1 to 8 short texts)"
+
+
 class RoadmapError(Exception):
     pass
 
@@ -145,6 +148,55 @@ def validate(raw):
                 errors.append(f"{name}: duplicate id {out['id']}")
             seen.add(out.get("id"))
             data[name].append(out)
+
+    overview = raw.get("overview")
+    if not isinstance(overview, dict):
+        errors.append(f"overview is required: add an object with {OVERVIEW_FIELDS}")
+    else:
+        out = data["overview"] = {}
+        for key in ("headline", "fits"):
+            text("overview.", overview, key, out, True)
+        cases = overview.get("use_cases")
+        if not (isinstance(cases, list) and 1 <= len(cases) <= 8 and all(isinstance(c, str) and c for c in cases)):
+            errors.append("overview.use_cases must be a list of 1 to 8 non-empty texts")
+        else:
+            out["use_cases"] = cases
+        parts, known = overview.get("parts"), set()
+        if parts is not None:
+            if not (isinstance(parts, list) and 2 <= len(parts) <= 12 and all(isinstance(p, dict) for p in parts)):
+                errors.append("overview.parts must be a list of 2 to 12 objects")
+            else:
+                out["parts"] = []
+                for index, part in enumerate(parts):
+                    where, entry = f"overview.parts[{index}].", {}
+                    for key in ("id", "label"):
+                        text(where, part, key, entry, True)
+                    new = part.get("new")
+                    if new is not None and not isinstance(new, bool):
+                        errors.append(f"{where}new must be true or false")
+                    elif new:
+                        entry["new"] = True
+                    if entry.get("id") in known:
+                        errors.append(f"overview.parts: duplicate id {entry['id']}")
+                    if "id" in entry:
+                        known.add(entry["id"])
+                    out["parts"].append(entry)
+        links = overview.get("links")
+        if links is not None:
+            if not (isinstance(links, list) and len(links) <= MAX_ENTRIES and all(isinstance(e, dict) for e in links)):
+                errors.append(f"overview.links must be a list of at most {MAX_ENTRIES} objects")
+            else:
+                out["links"] = []
+                for index, link in enumerate(links):
+                    where, entry = f"overview.links[{index}].", {}
+                    for key in ("from", "to"):
+                        text(where, link, key, entry, True)
+                        if key in entry and entry[key] not in known:
+                            errors.append(f"{where}{key}: unknown part id {entry[key]}")
+                    text(where, link, "label", entry)
+                    if "from" in entry and entry.get("from") == entry.get("to"):
+                        errors.append(f"{where}to must differ from from")
+                    out["links"].append(entry)
 
     items = data.get("items", [])
     if not items and isinstance(raw.get("items") or [], list):
