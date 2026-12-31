@@ -54,7 +54,7 @@ Record the reviewer's findings, verbatim and specific: what is wrong, which crit
 - Each `changes` verdict, and any move back to `todo`, `doing` or `changes-requested`, needs new evidence (`ledger.py evidence`) before the next review can pass.
 - A task at tier top cannot be resized into a lower tier to avoid its safeguards or the manager's yes: the ledger asks for `set T-014 size=40 --by manager --note "<their words>"`.
 - If that also fails: park the task with a note, and tell the manager what was tried and what you recommend. Do not loop.
-- A gap's fix task is different: parking it does not end the gap. Open a new fix task with a different approach or a smaller split, and continue until the gap closes or the budget cap is reached; then report it as not closed, with what was tried. Do not ask what to do.
+- A gap's fix task is different: parking it does not end the gap. Open a new fix task with a different approach or a smaller split, up to the attempt limit under "Gaps". Do not ask what to do.
 
 You never fix the code yourself. If you do, nobody reviews you.
 
@@ -77,6 +77,10 @@ python3 $CO/ledger.py add gap --title "Webhook route has no rate limit" --lens s
 
 When a gap's fix task starts, link them and mark it: `ledger.py set G-031 fix_task=T-020`, then `ledger.py move G-031 fixing`. A gap closes only with evidence (`ledger.py evidence G-031 ...` then `move G-031 closed`). Only the manager may defer one (`move G-031 deferred --by manager --note ...`), when they say so unprompted. You do not offer it.
 
+**A repeated failure needs a mechanism.** Before fixing a gap, check the ledger's `gaps/` for an earlier one with the same kind of failure (same cause, not the same file), open or closed. From the second occurrence on, the gap closes only when something exists that would catch it next time: a test, a lint rule, an automatic check or a hook. Put it in the fix task's criteria and name it in the gap's evidence. A note to be more careful is not a mechanism.
+
+**Hard limit per gap.** A gap takes at most `max_fix_attempts` different fix tasks (`PROJECT.md`, default 3); the ledger refuses to link another. Then stop trying: keep the gap `open`, set `"flag": "needs you"` in the report, and write in `note` what was tried and what you recommend. Do not log it again as a new gap. If the budget cap comes first, report it as not closed, with what was tried.
+
 ## Gap sweeps
 
 When the priority tasks are done and `modules_to_review` is empty, run round 1. Dispatch one reviewer per lens, in parallel, read-only, each on the changed module as a whole (not per task). Give each its lens row from this table and the module's path, nothing else. A module too big for one short run is split by folder:
@@ -93,9 +97,9 @@ Add `ux` when a screen changed and `infra` when infrastructure changed.
 
 Each reviewer returns findings as gaps (title, lens, severity, evidence). Log them with `--round N`. Then:
 
-1. Turn open gaps into fix tasks, highest severity first. Route and review them like any task.
+1. Turn open gaps into fix tasks (none for a gap at its attempt limit), highest severity first. Route and review them like any task.
 2. Run the next round only on what the fixes changed, with the lenses that found something plus testing. Fixes open new gaps; that is expected.
-3. Stop when a round finds nothing new and no gap is open except blocked ones, or at `max_sweep_rounds` in `PROJECT.md` (default 5). At the cap, stop and report as under "Budget" in `SKILL.md`.
+3. Stop when a round finds nothing new and no gap is open except blocked ones and those at their attempt limit, or at `max_sweep_rounds` in `PROJECT.md` (default 5). At the cap, stop and report as under "Budget" in `SKILL.md`.
 
 "No gaps" cannot be proven, only tested. Report it as "sweep round N found nothing", with the models that looked.
 

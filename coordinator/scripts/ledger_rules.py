@@ -26,7 +26,8 @@ SETTABLE = {
     "decisions": ("title", "reversible"),
 }
 SETTINGS = {"council_min_agree": 4, "council_min_margin": 1.0, "council_voters": 5,
-            "max_review_rounds": 2, "max_agent_steps": 30, "max_agent_minutes": 15}
+            "max_review_rounds": 2, "max_agent_steps": 30, "max_agent_minutes": 15,
+            "max_fix_attempts": 3}
 MIN_VOTERS = 3
 # module: one second review per finished module. task: a second review on every top-tier task.
 # off: no second review. A critical task always gets its own.

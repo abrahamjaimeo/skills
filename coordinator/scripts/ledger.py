@@ -26,6 +26,7 @@ council_min_margin: 1.0
 council_voters: 5
 max_sweep_rounds: 5
 max_review_rounds: 2
+max_fix_attempts: 3
 max_agent_steps: 30
 max_agent_minutes: 15
 second_review: module
@@ -190,6 +191,15 @@ def cmd_set(root, args):
     note = ", ".join(f"{k}={v}" for k, v in changes.items())
     if "fix_task" in changes:
         load(root, changes["fix_task"], "tasks")
+        # a gap linked before fix_tasks existed has one attempt already
+        tried = meta.get("fix_tasks") or [t for t in [meta.get("fix_task")] if t]
+        if changes["fix_task"] not in tried:
+            limit = settings(root)["max_fix_attempts"]
+            if len(tried) >= limit:
+                raise LedgerError(f"{args.id} reached max_fix_attempts ({limit}): stop trying, keep it "
+                                  "open and report it with the flag 'needs you'")
+            tried = [*tried, changes["fix_task"]]
+        changes["fix_tasks"] = tried
     if "reversible" in changes and meta["status"] == "ambiguous":
         raise LedgerError("reversible cannot change while the decision is ambiguous")
     if kind == "tasks":

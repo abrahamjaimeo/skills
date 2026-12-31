@@ -86,7 +86,7 @@ flowchart TB
 
 A task can be parked from any state, always with a reason. After a failed review it needs new evidence before it can pass.
 
-A gap goes from `open` to `fixing` to `closed`, and closing it needs evidence. Only you can defer one.
+A gap goes from `open` to `fixing` to `closed`, and closing it needs evidence. A kind of failure seen before closes only with a mechanism that would catch it next time (test, lint rule, automatic check or hook). After `max_fix_attempts` fix tasks (default 3) the coordinator stops, leaves the gap open and flags it `needs you`. Only you can defer one.
 
 ### Which model gets a task
 
@@ -190,7 +190,7 @@ What happens:
 
 1. It creates a ledger, detects your model CLIs and sends read-only scouts to learn the code.
 2. It writes a plan and gives you a **proposal report**. Nothing that writes starts until you approve.
-3. Workers build in git worktrees, reviewers on a different model check each result, and gap sweeps run until a round finds nothing or the budget is reached.
+3. Workers build in git worktrees, reviewers on a different model check each result, and gap sweeps run until a round finds nothing or the budget is reached; a single gap stops at its fix-attempt limit.
 4. You get a **delivery report**: what is now true, who did what, what is not verified.
 
 It never pushes and never merges into a shared branch.
@@ -247,14 +247,14 @@ The ledger is always markdown files, because the scripts lock and validate them.
 
 With the default, add `.coordinator/` to the repository's `.gitignore` unless you want the ledger committed. It holds task evidence and quotes of your approvals.
 
-Per-project settings (autonomy, verify commands, council thresholds, round limits) are in `PROJECT.md` inside the ledger. Allowed models are in `MODELS.md`; delete a row to forbid a model.
+Per-project settings (autonomy, verify commands, council thresholds, round limits, fix attempts per gap) are in `PROJECT.md` inside the ledger. Allowed models are in `MODELS.md`; delete a row to forbid a model.
 
 ## Autonomy
 
 | Level | The coordinator does alone |
 |---|---|
 | 1 Propose | Plans and reports. The plan waits for you; once approved, its gap fixes do not wait again. |
-| 2 Deliver (default) | Runs the approved plan and closes every gap it finds. |
+| 2 Deliver (default) | Runs the approved plan and closes every gap it finds, up to the fix-attempt limit. |
 | 3 Self-directed | Also picks the next work when a council is clear. |
 
 At every level these stay with you: spending money, accounts and credentials, messages to people, publishing, pushing or merging to a shared branch, permanent deletion, production infrastructure, weakening a security setting, and any task sized above 85.

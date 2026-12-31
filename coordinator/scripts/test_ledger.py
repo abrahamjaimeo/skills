@@ -435,6 +435,33 @@ class GapTests(Base):
         self.ok("move", item, "fixing")
         self.assertEqual(json.loads(self.ok("status", "--json"))["open_gaps"], [item])
 
+    def link_until_refused(self, limit):
+        """Link `limit` different fix tasks, then expect the next one refused."""
+        item = self.gap()
+        tasks = [self.task() for _ in range(limit + 1)]
+        for task in tasks[:limit]:
+            self.ok("set", item, f"fix_task={task}")
+        self.ok("set", item, f"fix_task={tasks[0]}")  # an old one is not a new attempt
+        err = self.refused("set", item, f"fix_task={tasks[limit]}")
+        self.assertIn(f"max_fix_attempts ({limit})", err)
+        self.assertIn("'needs you'", err)
+
+    def test_fix_attempts_default_limit(self):
+        """A fourth different fix task is refused."""
+        self.link_until_refused(3)
+
+    def test_fix_attempts_without_setting(self):
+        """An older PROJECT.md gets the default."""
+        path = self.root / "PROJECT.md"
+        path.write_text(path.read_text().replace("max_fix_attempts: 3\n", ""))
+        self.assertNotIn("max_fix_attempts", path.read_text())
+        self.link_until_refused(3)
+
+    def test_fix_attempts_setting_is_honoured(self):
+        """PROJECT.md tunes the limit."""
+        self.project("max_fix_attempts", 1)
+        self.link_until_refused(1)
+
     def test_raised_by_task_links_back(self):
         """The task lists the gaps it raised."""
         task = self.task()

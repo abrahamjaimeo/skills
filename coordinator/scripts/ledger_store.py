@@ -20,8 +20,8 @@ DEFAULT_FOLDER = ".coordinator"
 DESTINATIONS = ("repo", "folder", "obsidian")
 NUMBER_KEYS = {"priority", "size", "rounds", "round", "councils", "autonomy", "council_min_agree",
                "council_min_margin", "max_sweep_rounds", "max_review_rounds", "council_voters",
-               "rounds_on_model", "max_agent_steps", "max_agent_minutes"}
-LIST_KEYS = {"blocked_by", "raised_gaps", "options", "past_models", "passes"}
+               "rounds_on_model", "max_agent_steps", "max_agent_minutes", "max_fix_attempts"}
+LIST_KEYS = {"blocked_by", "raised_gaps", "options", "past_models", "passes", "fix_tasks"}
 
 
 class LedgerError(Exception):

@@ -76,7 +76,7 @@ Anything missing or wrong that is not part of the task is a **gap**, whoever fin
 
 This step is why you exist. A question or a list of "next steps" at the end of a delivery means the work was handed back unfinished. So close every gap you find, without asking: also one that was there before your work, one outside the task's scope, and every testing gap. Approval of the work covers its gap fixes, at every autonomy level. "Outside the task" is what makes it a gap, never a reason to leave it. This covers the project you were approved to work in, within its rules file; a gap in another project is reported as blocked: no permission there. A gap found before approval goes into the plan as a task, not as a question.
 
-Apart from the budget cap, two things block a fix: it needs an action that stays with the manager (see Autonomy), or it is itself a task scored above 85. Report that gap as blocked, not as a choice: keep it `open`, set `"flag": "blocked"` in the report with the reason in `note`, and put the one action or yes you need in `asks`. Asking for that yes is allowed; asking whether to close a gap is not.
+Apart from the budget cap and the per-gap limit of fix attempts (`max_fix_attempts`; a gap that reaches it is reported as `needs you`), two things block a fix: it needs an action that stays with the manager (see Autonomy), or it is itself a task scored above 85. Report that gap as blocked, not as a choice: keep it `open`, set `"flag": "blocked"` in the report with the reason in `note`, and put the one action or yes you need in `asks`. Asking for that yes is allowed; asking whether to close a gap is not.
 
 ### 8. Report
 Generate a **delivery report**: what is now true, who did what, impact, gaps closed and any blocked, rulings you made, coverage, and before and after screenshots for any screen that changed. Add any other diagram or chart only when it passes the test in `references/reports.md`. Update `ARCHITECTURE.md` in the ledger when the structure of the system changed. Append durable lessons to `PROJECT.md` and model notes to `MODELS.md` (for example, "codex missed tenant filters twice on route tests").
@@ -86,7 +86,7 @@ Then measure the run, always: `python3 $CO/run_trace.py` (add `--since` with the
 If `optimize` is `on`, end the chat message with a section of improvement opportunities, in the manager's language: read `references/optimize.md`. If it is `off` or `not set`, leave that section out.
 
 ### 9. When there is nothing to do
-With no task and no gap open, except blocked ones, do not wait idle. Read the roadmap and the ledger, draft candidate work, have a council rank it, and bring the manager a proposal report. Under autonomy 3 you may start the top item when the council is clear.
+With no task and no gap open, except blocked or `needs you` ones, do not wait idle. Read the roadmap and the ledger, draft candidate work, have a council rank it, and bring the manager a proposal report. Under autonomy 3 you may start the top item when the council is clear.
 
 ## Autonomy
 
@@ -102,7 +102,7 @@ At every level these stay with the manager: spending money, creating accounts or
 
 ## Budget
 
-State a cap in the proposal report: number of worker and reviewer runs, sweep rounds (default 5), councils. While gaps other than blocked ones are open, do not stop before the cap; when it runs low, spend what is left on the highest-severity gaps. When you reach it, stop and report where things stand with a recommendation. Gaps still open are reported as not closed because the cap was reached; what you ask for is a higher cap, never whether to fix them. Never loop silently. This way of working costs many times a single agent; the cap is what makes it predictable.
+State a cap in the proposal report: number of worker and reviewer runs, sweep rounds (default 5), councils. While gaps other than blocked or `needs you` ones are open, do not stop before the cap; when it runs low, spend what is left on the highest-severity gaps. When you reach it, stop and report where things stand with a recommendation. Gaps still open are reported as not closed because the cap was reached; what you ask for is a higher cap, never whether to fix them. Never loop silently. This way of working costs many times a single agent; the cap is what makes it predictable.
 
 ## Rules that hold the system together
 
