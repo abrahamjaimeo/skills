@@ -51,7 +51,7 @@ One file with the recommendation, the decisions it needs from you, the order wit
 
 ## The complete version
 
-This is the short version. The complete one, [roadmap-planner](https://github.com/abrahamjaimeo/skills/tree/main/roadmap-planner), adds a computed schedule and an HTML report with a Gantt chart. It is a separate skill, in the author's public repository and outside this directory, and it runs a Python script on your computer. This plugin does not install it.
+This is the short version. The complete one, [roadmap-planner](https://github.com/abrahamjaimeo/skills/tree/main/roadmap-planner), adds a computed schedule and an HTML report with a Gantt chart. It is a separate skill, in the author's public repository and outside this directory, and it runs a program on your computer. This plugin never adds it for you.
 
 Use one or the other. If both are present, this one steps aside.
 

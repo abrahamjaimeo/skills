@@ -51,4 +51,4 @@ First line: the recommendation and the end week. Then, briefly: what starts firs
 
 ## What this version does not do
 
-It has no computed schedule, no Gantt chart, no HTML report and no exploration with other vendors' models. Never offer them as yours. If the user asks for one of them, say that this version does not include it and that the README tells where the complete version is. Leave the choice to the user: do not download, install or open it yourself.
+It has no computed schedule, no Gantt chart, no HTML report and no exploration with other vendors' models. Never offer them as yours. If the user asks for one of them, say that this version does not include it and that the README tells where the complete version is. Leave the choice to the user: do not fetch, add or open it yourself.

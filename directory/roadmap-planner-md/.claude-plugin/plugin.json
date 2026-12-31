@@ -1,7 +1,7 @@
 {
   "name": "roadmap-planner-md",
   "displayName": "Roadmap Planner",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Turns a backlog or a project into a prioritized roadmap in one Markdown file, with prerequisites, milestones and what was left out.",
   "author": {
     "name": "abrahamjaimeo",

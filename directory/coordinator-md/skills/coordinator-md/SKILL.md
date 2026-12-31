@@ -44,4 +44,4 @@ Write `coordinator-md/report.md` in the user's language, and reply with a short 
 
 ## What this version does not do
 
-It uses only Claude subagents. It has no models from other vendors, no votes between models, no coordinator per module, no usage measurements and no HTML reports. Never offer them as yours. If the user asks for one of them, say that this version does not include it and that the README tells where the complete version is. Leave the choice to the user: do not download, install or open it yourself.
+It uses only Claude subagents. It has no models from other vendors, no votes between models, no coordinator per module, no usage measurements and no HTML reports. Never offer them as yours. If the user asks for one of them, say that this version does not include it and that the README tells where the complete version is. Leave the choice to the user: do not fetch, add or open it yourself.

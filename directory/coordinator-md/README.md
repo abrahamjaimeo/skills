@@ -50,7 +50,7 @@ Many times the tokens of a single agent, because each task has a builder and a r
 
 ## The complete version
 
-This is the short version. The complete one, [coordinator](https://github.com/abrahamjaimeo/skills/tree/main/coordinator), adds a checked ledger, models from other vendors, a coordinator per module and HTML reports. It is a separate skill, in the author's public repository and outside this directory. It runs Python scripts on your computer and can start other vendors' tools, so read its security section first. This plugin does not install it.
+This is the short version. The complete one, [coordinator](https://github.com/abrahamjaimeo/skills/tree/main/coordinator), adds a checked ledger, models from other vendors, a coordinator per module and HTML reports. It is a separate skill, in the author's public repository and outside this directory. It runs programs on your computer and can start other vendors' tools, so read its security section first. This plugin never adds it for you.
 
 Use one or the other. If both are present, this one steps aside.
 
