@@ -72,6 +72,13 @@ class TraceTest(unittest.TestCase):
         self.assertEqual((row["start_context"], row["peak_context"]), (1000, 3000))
         self.assertTrue(row["finished"])
 
+    def test_time_starts_at_the_first_message(self):
+        """An agent's transcript opens with a line dated when the session started."""
+        early = json.dumps({"type": "attachment", "timestamp": "2026-01-01T09:00:00Z"})
+        self.agent("a", [early, reply(1, 1, 100), reply(3, 2, 100, tool=False)], description="T-001")
+        self.call(run_trace, "--session", "s1")
+        self.assertEqual(json.loads(self.saved())["agents"][1]["minutes"], 2.0)
+
     def test_flags_long_and_stalled_agents(self):
         self.agent("a", [reply(1, n, 100) for n in range(31)], description="T-001 build")
         self.agent("b", [reply(1, 1, 100)], description="T-002 build", finished=True)

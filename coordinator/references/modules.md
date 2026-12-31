@@ -37,7 +37,7 @@ The proposal report shows the modules, their tasks and how many coordinators wil
 
 ### Start them
 
-One Agent call per module that can start now, in one message, up to `max_parallel_modules` (`PROJECT.md`, default 4) at a time. Start the next one when one finishes.
+One Agent call per module that can start now, in one message, up to `max_parallel_modules` (`PROJECT.md`, default 4) at a time. Start the next one when one finishes. First put what the finished one says it offers (function names, formats, rulings) in the context of the modules that use it.
 
 - **Type**: `coordinator-module`, or `coordinator:coordinator-module` in a plugin install. Without it, a general type that has the Agent tool.
 - **Model**: leave it out, so it runs on yours. It decides and judges like you.
@@ -59,7 +59,11 @@ Check it against `ledger.py status --module notes`, which is the truth when they
 
 If two coordinators in a row for the same module return CONTINUE and no task was finished between them, stop and find out why before starting a third.
 
-**Flags always reach the manager.** `status` lists `at_fix_limit` for the whole project: gaps that used all their fix attempts. Report each as `needs you`, and each blocked gap with its one action, whether or not the reply named them. A module that ends with a parked task or an open flag does not stop the others. If it still can be joined without that part, open a new integration task that is not blocked by the parked one, and park the old.
+**Flags always reach the manager.** `status` lists `at_fix_limit` for the whole project: gaps that used all their fix attempts. Report each as `needs you`, and each blocked gap with its one action, whether or not the reply named them. A module that ends with a parked task or an open flag does not stop the others.
+
+**A gap for a module that is already finished** goes to integration: `ledger.py set G-004 module=integration`, and name it in that context. If other modules cannot go on without the fix, add its fix task to the finished module instead and start a fresh coordinator there.
+
+If a module ended with a parked task and can be joined without that part, open a new integration task that is not blocked by the parked one, and park the old.
 
 ### Integrate by parts
 
@@ -72,8 +76,8 @@ Only you write reports, `ARCHITECTURE.md`, `PROJECT.md` and `MODELS.md`, with th
 You have everything `SKILL.md` describes, with these differences:
 
 - **Your manager is the main coordinator.** The plan is approved: skip steps 4, 8 and 9 of the loop, model detection, and the `optimize` question. You cannot message it while you work, so what you cannot settle goes in your reply.
-- **Your page is your scope.** Follow the manager's rules file as always. You may split your tasks, add tasks the module's goal needs, and close every gap in it; give each `--module <yours>`. A gap in another module you log with that module's name and leave there.
-- **Use `--root` in every ledger command**, and `status --module <yours>` for your state.
+- **Your page is your scope.** Follow the manager's rules file as always. You may split your tasks, add tasks the module's goal needs, and close every gap in it; give each `--module <yours>`. A gap in another module you log with that module's name, name in your reply, and leave there.
+- **Use `--root` in every ledger command**, and `status --module <yours>` for your state. Others add items to the same ledger: take each new id from the command's output, never guess it.
 - **Your agents are the last level.** Start workers and reviewers with the lean types. Never start another module coordinator. If the module is too big for you, reply NEEDS_DECISION with the split you propose.
 - **Start agents that can run together in one message**, and wait for all of them. Run long vendor calls in the background. Never reply while one of your agents or vendor runs is still going.
 - **Decide** what stays inside your module, with a council if needed. What changes the plan, another module or something hard to undo is NEEDS_DECISION. So is a task scored above 85 without approval.

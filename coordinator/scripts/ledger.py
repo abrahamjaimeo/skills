@@ -58,7 +58,8 @@ WORKER_RULES = """- Read and change only what the context names. Do not open the
 - Do not start other agents. Never push.
 - Put related commands in one call, and print only the lines you need.
 - Stop at {steps} tool calls or {minutes} minutes: commit what works and reply TOO_BIG.
-- Commit on your task branch before you reply.
+- Commit before you reply, on your task branch or on the branch the context names.
+- Write and delete only inside your worktree, temporary files included.
 
 ## Reply
 
@@ -69,6 +70,7 @@ For TOO_BIG: what is finished and what is left. Say "not verified" for what you 
 REVIEWER_RULES = """- You did not write this. Check it; do not fix it.
 - Run the commands yourself. The worker's evidence is a claim, not proof.
 - Do not open the rest of the ledger, and do not start other agents.
+- Write and delete only inside your worktree, temporary files included.
 - Put related commands in one call, and print only the lines you need.
 - A real defect outside this review: name it in one line, after the verdict.
 - Stop at {steps} tool calls or {minutes} minutes and mark the rest "not verified".
@@ -84,7 +86,8 @@ MODULE_RULES = """- Each task was already reviewed alone. Do not check its crite
 """
 COORDINATOR_RULES = """- You coordinate this module only, with everything SKILL.md gives a coordinator: scouts, workers,
   reviewers, councils, gap fixes. Read references/modules.md, "You coordinate one module", first.
-- The plan is approved. Your manager is the main coordinator: ask it, never the user.
+- The plan is approved. Your manager is the main coordinator: what you cannot
+  settle goes in your reply, never to the user.
 - Change only what the context gives this module. Do not start another module coordinator.
 - Check your state with: ledger.py --root {root} status --module {name}
 - At {steps} tool calls, or when your conversation gets long: let running agents finish, bring the

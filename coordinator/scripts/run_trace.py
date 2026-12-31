@@ -57,10 +57,10 @@ def agent_row(path, label, since, current):
         when = parse_time(row["timestamp"])
         if since and when < since:
             continue
-        times.append(when)
         message = row.get("message")
         if not isinstance(message, dict):
             continue
+        times.append(when)  # other lines may carry the time the whole session started
         content = message.get("content")
         blocks = content if isinstance(content, list) else []
         calls_tool = any(isinstance(b, dict) and b.get("type") == "tool_use" for b in blocks)
