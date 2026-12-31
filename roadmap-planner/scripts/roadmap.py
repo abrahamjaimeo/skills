@@ -43,6 +43,7 @@ ENTRIES = {
 }
 
 
+MAX_LANES, MAX_LINKS = 5, 24  # more cannot be read in the overview diagram
 OVERVIEW_FIELDS = "headline (text), fits (text), use_cases (list of 1 to 8 short texts)"
 
 
@@ -169,22 +170,29 @@ def validate(raw):
                 out["parts"] = []
                 for index, part in enumerate(parts):
                     where, entry = f"overview.parts[{index}].", {}
-                    for key in ("id", "label"):
+                    for key in ("id", "label", "lane"):
                         text(where, part, key, entry, True)
-                    new = part.get("new")
-                    if new is not None and not isinstance(new, bool):
-                        errors.append(f"{where}new must be true or false")
-                    elif new:
-                        entry["new"] = True
+                    text(where, part, "note", entry)
+                    for key in ("new", "changed"):
+                        if part.get(key) is not None and not isinstance(part[key], bool):
+                            errors.append(f"{where}{key} must be true or false")
+                        elif part.get(key):
+                            entry[key] = True
+                    if "new" in entry and "changed" in entry:
+                        errors.append(f"{where}new and changed exclude each other")
+                    text(where, part, "why", entry, "new" in entry or "changed" in entry)
                     if entry.get("id") in known:
                         errors.append(f"overview.parts: duplicate id {entry['id']}")
                     if "id" in entry:
                         known.add(entry["id"])
                     out["parts"].append(entry)
+                if len({p.get("lane") for p in out["parts"]}) > MAX_LANES:
+                    errors.append(f"overview.parts: at most {MAX_LANES} different lanes")
+            text("overview.", overview, "why", out, True)
         links = overview.get("links")
         if links is not None:
-            if not (isinstance(links, list) and len(links) <= MAX_ENTRIES and all(isinstance(e, dict) for e in links)):
-                errors.append(f"overview.links must be a list of at most {MAX_ENTRIES} objects")
+            if not (isinstance(links, list) and len(links) <= MAX_LINKS and all(isinstance(e, dict) for e in links)):
+                errors.append(f"overview.links must be a list of at most {MAX_LINKS} objects")
             else:
                 out["links"] = []
                 for index, link in enumerate(links):
@@ -196,6 +204,8 @@ def validate(raw):
                     text(where, link, "label", entry)
                     if "from" in entry and entry.get("from") == entry.get("to"):
                         errors.append(f"{where}to must differ from from")
+                    if any((entry.get("from"), entry.get("to")) == (e.get("from"), e.get("to")) for e in out["links"]):
+                        errors.append(f"{where}repeats an earlier link; merge their labels")
                     out["links"].append(entry)
 
     items = data.get("items", [])

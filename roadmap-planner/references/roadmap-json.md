@@ -34,8 +34,25 @@ The reader sees this before anything else: what is being built and where it sits
 | `headline` | What will be delivered and for whom, one or two sentences. Required. |
 | `fits` | Where this sits in the product or system. A roadmap for one module says what it plugs into. Required. |
 | `use_cases` | List of 1 to 8 short strings. Required. |
-| `parts` | List of 2 to 12 objects, drawn as a small architecture diagram: `id` (unique, required), `label` (required), `new` (`true` for what this roadmap adds). |
-| `links` | List of objects, drawn as arrows: `from` and `to` (ids in `parts`, different, required), `label` (shown in the card the arrow reaches). At most 300. |
+| `parts` | List of 2 to 12 objects, drawn as the Why Map, below. |
+| `links` | List of at most 24 objects, drawn as arrows between parts: `from` and `to` (ids in `parts`, different, required), `label` (one to three words). One link per pair and direction. |
+| `why` | The problem that makes this plan necessary, one or two sentences. Required with `parts`; shown above the map. |
+
+### Why Map
+
+The architecture diagram that says why each part is there. You give the facts; the page places the boxes and draws the lines.
+
+| Field of a part | Meaning |
+|---|---|
+| `id` | Unique. Required. |
+| `label` | Two to four words. Required. |
+| `lane` | The area it belongs to: a screen, a service, a team. Required. At most 5 different lanes, drawn top to bottom in the order they first appear. |
+| `note` | A few words on what it does. |
+| `new` | `true` for a part this roadmap adds. |
+| `changed` | `true` for an existing part this roadmap changes. Not together with `new`. |
+| `why` | Why the plan adds or changes it: one or two sentences. Required for a `new` or `changed` part. |
+
+List the parts in reading order, because a phone shows them as a list in that order. Take each `why` from the user or the project and never invent one. It answers "why does the plan need this part"; the `why` of an item answers "why build it now". Do not repeat `summary` in it.
 
 ## goals
 
@@ -101,7 +118,7 @@ Never write these.
 | Problem | Meaning and fix |
 |---|---|
 | Missing required field | Add `id`, `title`, `summary`, `items`, or an item's `id`, `title`, `duration`. |
-| Missing or invalid overview | Add `overview` with `headline`, `fits` and `use_cases` (1 to 8 strings). `parts` needs 2 to 12 objects with unique ids, and `new` is `true` or `false`. |
+| Missing or invalid overview | Add `overview` with `headline`, `fits` and `use_cases` (1 to 8 strings). `parts` needs 2 to 12 objects with unique ids, each with a `lane`, and a `why` when `new` or `changed`. With `parts`, `overview.why` is required. |
 | Unknown part | A link's `from` or `to` is not an id in `parts`, or both are the same part. |
 | Invalid value | For example a `duration` that is not a whole number of at least 1, or a value outside the lists above. |
 | Unknown id | A `needs` entry names a missing item, or `goal` a missing goal. |
@@ -128,10 +145,11 @@ Never write these.
     "headline": "Notes that a small team can share.",
     "fits": "Adds accounts and sharing on top of the existing note editor.",
     "use_cases": ["Sign in and see only your notes", "Open a note a teammate shared"],
+    "why": "Notes belong to nobody, so a team cannot use them together.",
     "parts": [
-      {"id": "editor", "label": "Note editor"},
-      {"id": "accounts", "label": "Accounts", "new": true},
-      {"id": "sharing", "label": "Share links", "new": true}
+      {"id": "editor", "label": "Note editor", "lane": "App"},
+      {"id": "accounts", "label": "Accounts", "lane": "Services", "new": true, "why": "Without an owner, a note cannot be private."},
+      {"id": "sharing", "label": "Share links", "lane": "Services", "new": true, "why": "It is how a teammate opens a note."}
     ],
     "links": [
       {"from": "editor", "to": "sharing", "label": "share action"},

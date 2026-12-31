@@ -184,15 +184,32 @@
   .node.crit { border: 2px solid var(--ink); border-left: 5px double var(--ink); }
   .pass { height: 2px; flex: none; }
   .headline { font-size: clamp(17px, 2vw, 22px); font-weight: 600; line-height: 1.4; margin-bottom: 18px; }
-  .node.part { cursor: default; --c: var(--line-strong); }
-  .node.part.new { --c: var(--accent); border: 2px dashed var(--accent); border-left: 5px solid var(--accent); background: var(--accent-soft); }
-  .node.part .chip { display: table; margin: 0 0 4px; border: 1px solid var(--accent); }
-  .key.new { background: var(--accent-soft); border: 2px dashed var(--accent); } .key.old { background: var(--surface); border: 1px solid var(--line-strong); border-left: 5px solid var(--line-strong); }
-  .hl #overview .edge-line { opacity: .55; } .hl #overview .edge-tip { opacity: .7; }
-  /* columns that do not fit (set by drawOverview): parts stack in wave order; the arrows give way to the "← source" lines in each card */
-  #overview .gwrap.stacked { flex-direction: column; align-items: stretch; width: auto; gap: 12px; }
-  #overview .gwrap.stacked .wcol { width: auto; }
-  #overview .gwrap.stacked :is(svg, .pass, h4) { display: none; }
+  .map-why { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; margin-bottom: 16px; }
+  .map-why > b, .map-why > p { display: block; } .map-why > b { font-family: var(--font-display); color: var(--accent-text); }
+  .map { overflow-x: auto; } .map-stage { position: relative; }
+  .map-stage svg { position: absolute; inset: 0; overflow: visible; }
+  .lane { position: absolute; left: 0; right: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); }
+  .lane span, .cell-lane { font: 600 12px/1.4 var(--font-mono); color: var(--muted); }
+  .lane span { position: absolute; z-index: 1; top: 10px; left: 16px; padding-right: 6px; background: var(--bg); white-space: nowrap; }
+  .added { --tone: var(--ok-ink); --fill: var(--ok-bg); } .changed { --tone: var(--warn-ink); --fill: var(--warn-bg); }
+  .same { --tone: var(--muted); --fill: var(--surface); }
+  .cell { position: absolute; z-index: 2; }
+  .mnode { position: relative; display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 14px 16px; border: 1.5px solid var(--tone); border-radius: 10px; background: var(--fill); font-size: 13px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+  .mnode.same { border-color: var(--line-strong); }
+  .mnode b { font-family: var(--font-display); font-size: 15px; line-height: 1.3; color: var(--ink); }
+  .badge { display: inline-block; padding: 2px 7px; border: 1.5px solid var(--tone); border-radius: 5px; background: var(--fill); color: var(--tone); font: 700 11px/1.3 var(--font-mono); white-space: nowrap; }
+  .mnode .badge { position: absolute; top: -10px; right: 12px; }
+  .pill { position: absolute; z-index: 2; width: max-content; max-width: 116px; padding: 3px 8px; border: 1px solid var(--tone); border-radius: 12px; background: var(--surface); color: var(--ink); font: 500 11.5px/1.35 var(--font-mono); text-align: center; text-wrap: balance; transform: translate(-50%, -50%); }
+  .link { color: var(--tone); fill: none; stroke: currentColor; stroke-width: 1.8; } .link .solid { fill: currentColor; stroke: none; }
+  .exits { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); list-style: none; } .cell-lane { display: none; }
+  .map.list .lane, .map.list .pill, .map.list svg { display: none; }
+  .map.list .cell { position: static; width: auto !important; height: auto !important; margin-top: 14px; } .map.list .cell-lane { display: block; margin: 0 0 12px; }
+  .map.list .exits { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font: 500 12px/1.5 var(--font-mono); color: var(--tone); }
+  .map.list .exits li { margin: 8px 0 0 16px; color: var(--tone); } .map.list .exits .next { margin-left: 0; text-align: center; } .map.list .exits .next i { display: block; font-size: 18px; line-height: 1; }
+  .exits i { font-style: normal; } .map.list .exits .next .to { display: none; }
+  .mnode-why, .map.list + .reasons { display: none; } .map.list .mnode-why { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tone); font-size: 14px; line-height: 1.5; color: var(--ink); }
+  .reasons { list-style: none; max-width: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px 28px; }
+  .reasons li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; } .reasons .badge { justify-self: start; margin-top: 2px; } .reasons b { font-family: var(--font-display); }
   .date { white-space: nowrap; }
   .node.done { background: var(--surface-alt); } .node.doing { border-style: dashed; }
 
@@ -219,23 +236,23 @@
   @media (min-width: 1100px) { .split.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
   @media (max-width: 640px) { .gantt { --names: 140px; } .gr { padding: 4px 6px; font-size: 12px; } .panel { padding: 12px; } .full .pbody { padding: 10px; } }
   .full .pbody { display: flex; flex-direction: column; }
-  .full .gantt, .full .graph { flex: 1; min-height: 0; }
+  .full .gantt, .full .graph { flex: 1; min-height: 0; } .full .map-why, .full .map, .full .reasons { flex: none; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
   @page { margin: 12mm; }
   @media print {
     :root:not(#_) { --bg: #fff; --surface: #fff; --surface-alt: #eee; --ink: #111; --muted: #444; --line: #ccc; --line-strong: #999; --accent: #5E4685; --accent-soft: #EFEBF6; --accent-text: #4E3970; --accent-ink: #fff;
-      --series-1: #5E4685; --series-2: #AA3E5D; --series-3: #2E695E; --series-4: #A3511E; --ok-ink: #225249; --warn-ink: #854015; --danger-bg: #F8E6EC; --danger-ink: #8C304B; color-scheme: light; }
+      --series-1: #5E4685; --series-2: #AA3E5D; --series-3: #2E695E; --series-4: #A3511E; --ok-bg: #E6F1EE; --ok-ink: #225249; --warn-bg: #F9ECE2; --warn-ink: #854015; --danger-bg: #F8E6EC; --danger-ink: #8C304B; color-scheme: light; }
     * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     body { font-size: 12px; }
     .wrap { padding: 0; }
     .topbar, .toolbar, .expand, #scrim { display: none !important; }
     .band { padding: 14px 0; } .bandhead { break-after: avoid; } .stat { animation: none; }
     .panel { border: 0; padding: 0; }
-    .pbody, .gantt, .graph, .matrix { overflow: visible; }
+    .pbody, .gantt, .graph, .map, .matrix { overflow: visible; }
     .ghead, .gnames { position: static; }
     .gr.track { min-height: 34px; break-after: avoid; }
     .matrix table { min-width: 0; font-size: 11px; } .matrix td, .matrix th { padding: 5px 6px; white-space: normal; } .matrix td.entry, .matrix td.wrap-cell { min-width: 0; width: auto; } .matrix td.entry { width: 45%; }
-    tr, .gr, .wave li, .card, .node, .graph, .gantt, .panel { break-inside: avoid; }
+    tr, .gr, .wave li, .card, .map-stage, .reasons li, .node, .graph, .gantt, .panel { break-inside: avoid; }
   }
 </style>
 </head>
@@ -244,7 +261,7 @@
 <div id="scrim" hidden></div>
 <script>
 const TEXT = /*ROADMAP_DATA*/null;
-const LABELS = {"en":{"overview":"Overview","fits":"Where it fits","useCases":"Use cases","architecture":"Architecture","newPart":"New in this roadmap","oldPart":"Already there","recommendation":"Recommendation","asksTitle":"Decisions needed from you","outcomeAsks":"Recommendation & asks","figures":"Key figures","end":"End","items":"Items","milestones":"Milestones","critical":"On the critical path","done":"done","inProgress":"in progress","planned":"planned","late":"late","onTime":"on time","gantt":"Gantt","ganttSub":"Hover or focus an item to see what it needs and what it unlocks.","order":"Execution order","wave":"Wave","firstWave":"can start first","after":"after","unlocks":"unlocks","nothing":"unlocks nothing else","graph":"Prerequisites","graphSub":"Arrows point from a prerequisite to what depends on it. Columns are waves.","milestone":"Milestone","date":"Date","due":"Due","state":"State","needs":"Needs","outcome":"Outcome","ranked":"Items by priority","rankedSub":"Sorted by priority, then impact. In the schedule, a prerequisite goes ahead when it unblocks something more important.","item":"Item","priority":"Priority","why":"Why","doneWhen":"Done when","goal":"Goal","impact":"Impact","confidence":"Confidence","slack":"Slack","when":"When","status":"Status","risk":"Risk","evidence":"Evidence","proposed":"proposed","goals":"Goals & guidelines","goalsNav":"Goals","measure":"Measure","guidelines":"Guidelines","later":"Not now & assumptions","laterNav":"Not now","notNow":"Not now","assumptions":"Assumptions","removed":"Removed since earlier versions","removedNav":"Removed","removedIn":"removed in","addedIn":"added in","changedIn":"changed in","was":"was","none":"none","high":"high","medium":"medium","low":"low","c_high":"high","c_medium":"medium","c_low":"low","day":"Day","week":"Week","month":"Month","dayShort":"D","weekShort":"W","monthShort":"M","days":"days","weeks":"weeks","months":"months","day1":"day","week1":"week","month1":"month","expand":"Expand","close":"Close","light":"Light","dark":"Dark","appearance":"Light or dark appearance","sections":"Page sections","given":"Given roadmap","explore":"Explored roadmap","atATime":"at a time","track":"Track","other":"Other","today":"today","open":"open","footer":"Generated by the roadmap-planner skill","versions":"versions","noData":"No roadmap data. Render this file with scripts/roadmap.py.","other_items":"items","title":"title","start":"start","duration":"duration","at":"pinned at","source":"source","done_when":"done when","crit":"critical","criticalNote":"A critical item moves the end date if it slips.","summaryNote":"Dates are computed from durations, prerequisites and capacity.","fullscreen":"fullscreen view"},"es":{"overview":"Panorama","fits":"Dónde encaja","useCases":"Casos de uso","architecture":"Arquitectura","newPart":"Nuevo en este roadmap","oldPart":"Ya existe","recommendation":"Recomendación","asksTitle":"Decisiones que necesitamos de ti","outcomeAsks":"Recomendación y decisiones","figures":"Cifras clave","end":"Fin","items":"Elementos","milestones":"Hitos","critical":"En la ruta crítica","done":"hecho","inProgress":"en curso","planned":"planeado","late":"atrasado","onTime":"a tiempo","gantt":"Gantt","ganttSub":"Pasa el cursor o enfoca un elemento para ver qué necesita y qué desbloquea.","order":"Orden de ejecución","wave":"Ola","firstWave":"puede empezar primero","after":"después de","unlocks":"desbloquea","nothing":"no desbloquea nada más","graph":"Prerrequisitos","graphSub":"Las flechas van del prerrequisito a lo que depende de él. Las columnas son olas.","milestone":"Hito","date":"Fecha","due":"Fecha límite","state":"Estado","needs":"Necesita","outcome":"Resultado","ranked":"Elementos por prioridad","rankedSub":"Ordenados por prioridad y luego impacto. En el calendario, un prerrequisito se adelanta cuando desbloquea algo más importante.","item":"Elemento","priority":"Prioridad","why":"Por qué","doneWhen":"Terminado cuando","goal":"Objetivo","impact":"Impacto","confidence":"Confianza","slack":"Holgura","when":"Cuándo","status":"Estado","risk":"Riesgo","evidence":"Evidencia","proposed":"propuesto","goals":"Objetivos y lineamientos","goalsNav":"Objetivos","measure":"Medida","guidelines":"Lineamientos","later":"Por ahora no y supuestos","laterNav":"Por ahora no","notNow":"Por ahora no","assumptions":"Supuestos","removed":"Quitado desde versiones anteriores","removedNav":"Quitado","removedIn":"quitado en","addedIn":"agregado en","changedIn":"cambiado en","was":"antes","none":"ninguno","high":"alto","medium":"medio","low":"bajo","c_high":"alta","c_medium":"media","c_low":"baja","day":"Día","week":"Semana","month":"Mes","dayShort":"D","weekShort":"S","monthShort":"M","days":"días","weeks":"semanas","months":"meses","day1":"día","week1":"semana","month1":"mes","expand":"Ampliar","close":"Cerrar","light":"Claro","dark":"Oscuro","appearance":"Apariencia clara u oscura","sections":"Secciones de la página","given":"Roadmap dado","explore":"Roadmap explorado","atATime":"a la vez","track":"Frente","other":"Otros","today":"hoy","open":"abiertas","footer":"Generado por el skill roadmap-planner","versions":"versiones","noData":"No hay datos. Genera este archivo con scripts/roadmap.py.","other_items":"elementos","title":"título","start":"inicio","duration":"duración","at":"fijado en","source":"origen","done_when":"terminado cuando","crit":"crítico","criticalNote":"Si un elemento crítico se retrasa, se retrasa el fin.","summaryNote":"Las fechas se calculan a partir de duraciones, prerrequisitos y capacidad.","fullscreen":"vista completa"}};
+const LABELS = {"en":{"overview":"Overview","fits":"Where it fits","useCases":"Use cases","architecture":"Architecture","newPart":"New in this roadmap","oldPart":"Already there","recommendation":"Recommendation","asksTitle":"Decisions needed from you","outcomeAsks":"Recommendation & asks","figures":"Key figures","end":"End","items":"Items","milestones":"Milestones","critical":"On the critical path","done":"done","inProgress":"in progress","planned":"planned","late":"late","onTime":"on time","gantt":"Gantt","ganttSub":"Hover or focus an item to see what it needs and what it unlocks.","order":"Execution order","wave":"Wave","firstWave":"can start first","after":"after","unlocks":"unlocks","nothing":"unlocks nothing else","graph":"Prerequisites","graphSub":"Arrows point from a prerequisite to what depends on it. Columns are waves.","milestone":"Milestone","date":"Date","due":"Due","state":"State","needs":"Needs","outcome":"Outcome","ranked":"Items by priority","rankedSub":"Sorted by priority, then impact. In the schedule, a prerequisite goes ahead when it unblocks something more important.","item":"Item","priority":"Priority","why":"Why","doneWhen":"Done when","goal":"Goal","impact":"Impact","confidence":"Confidence","slack":"Slack","when":"When","status":"Status","risk":"Risk","evidence":"Evidence","proposed":"proposed","goals":"Goals & guidelines","goalsNav":"Goals","measure":"Measure","guidelines":"Guidelines","later":"Not now & assumptions","laterNav":"Not now","notNow":"Not now","assumptions":"Assumptions","removed":"Removed since earlier versions","removedNav":"Removed","removedIn":"removed in","addedIn":"added in","changedIn":"changed in","was":"was","none":"none","high":"high","medium":"medium","low":"low","c_high":"high","c_medium":"medium","c_low":"low","day":"Day","week":"Week","month":"Month","dayShort":"D","weekShort":"W","monthShort":"M","days":"days","weeks":"weeks","months":"months","day1":"day","week1":"week","month1":"month","expand":"Expand","close":"Close","light":"Light","dark":"Dark","appearance":"Light or dark appearance","sections":"Page sections","given":"Given roadmap","explore":"Explored roadmap","atATime":"at a time","track":"Track","other":"Other","today":"today","open":"open","footer":"Generated by the roadmap-planner skill","versions":"versions","noData":"No roadmap data. Render this file with scripts/roadmap.py.","other_items":"items","title":"title","start":"start","duration":"duration","at":"pinned at","source":"source","done_when":"done when","crit":"critical","criticalNote":"A critical item moves the end date if it slips.","summaryNote":"Dates are computed from durations, prerequisites and capacity.","fullscreen":"fullscreen view","changedPart":"Changed by this roadmap","whyPlan":"Why this plan"},"es":{"overview":"Panorama","fits":"Dónde encaja","useCases":"Casos de uso","architecture":"Arquitectura","newPart":"Nuevo en este roadmap","oldPart":"Ya existe","recommendation":"Recomendación","asksTitle":"Decisiones que necesitamos de ti","outcomeAsks":"Recomendación y decisiones","figures":"Cifras clave","end":"Fin","items":"Elementos","milestones":"Hitos","critical":"En la ruta crítica","done":"hecho","inProgress":"en curso","planned":"planeado","late":"atrasado","onTime":"a tiempo","gantt":"Gantt","ganttSub":"Pasa el cursor o enfoca un elemento para ver qué necesita y qué desbloquea.","order":"Orden de ejecución","wave":"Ola","firstWave":"puede empezar primero","after":"después de","unlocks":"desbloquea","nothing":"no desbloquea nada más","graph":"Prerrequisitos","graphSub":"Las flechas van del prerrequisito a lo que depende de él. Las columnas son olas.","milestone":"Hito","date":"Fecha","due":"Fecha límite","state":"Estado","needs":"Necesita","outcome":"Resultado","ranked":"Elementos por prioridad","rankedSub":"Ordenados por prioridad y luego impacto. En el calendario, un prerrequisito se adelanta cuando desbloquea algo más importante.","item":"Elemento","priority":"Prioridad","why":"Por qué","doneWhen":"Terminado cuando","goal":"Objetivo","impact":"Impacto","confidence":"Confianza","slack":"Holgura","when":"Cuándo","status":"Estado","risk":"Riesgo","evidence":"Evidencia","proposed":"propuesto","goals":"Objetivos y lineamientos","goalsNav":"Objetivos","measure":"Medida","guidelines":"Lineamientos","later":"Por ahora no y supuestos","laterNav":"Por ahora no","notNow":"Por ahora no","assumptions":"Supuestos","removed":"Quitado desde versiones anteriores","removedNav":"Quitado","removedIn":"quitado en","addedIn":"agregado en","changedIn":"cambiado en","was":"antes","none":"ninguno","high":"alto","medium":"medio","low":"bajo","c_high":"alta","c_medium":"media","c_low":"baja","day":"Día","week":"Semana","month":"Mes","dayShort":"D","weekShort":"S","monthShort":"M","days":"días","weeks":"semanas","months":"meses","day1":"día","week1":"semana","month1":"mes","expand":"Ampliar","close":"Cerrar","light":"Claro","dark":"Oscuro","appearance":"Apariencia clara u oscura","sections":"Secciones de la página","given":"Roadmap dado","explore":"Roadmap explorado","atATime":"a la vez","track":"Frente","other":"Otros","today":"hoy","open":"abiertas","footer":"Generado por el skill roadmap-planner","versions":"versiones","noData":"No hay datos. Genera este archivo con scripts/roadmap.py.","other_items":"elementos","title":"título","start":"inicio","duration":"duración","at":"fijado en","source":"origen","done_when":"terminado cuando","crit":"crítico","criticalNote":"Si un elemento crítico se retrasa, se retrasa el fin.","summaryNote":"Las fechas se calculan a partir de duraciones, prerrequisitos y capacidad.","fullscreen":"vista completa","changedPart":"Cambia en este roadmap","whyPlan":"Por qué este plan"}};
 /** Every object gets no prototype, so a "__proto__" key in the data is only a name and a missing field reads as undefined. */
 const DATA = TEXT && JSON.parse(TEXT, (key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.assign(Object.create(null), value) : value);
 const LANG = DATA?.lang === "es" ? "es" : "en", T = LABELS[LANG];
@@ -512,9 +529,9 @@ function graphShell() {
   return graphBox(T.graph, columns(ITEMS, wave => `<h4>${T.wave} ${wave}</h4>`, i => `<div class="node${classes(i)}" data-id="${esc(i.id)}" tabindex="0" role="group" aria-label="${esc(describe(i))}" style="--c:${colour(i)}">${glyph(i)}${esc(i.title)}
       <small>${shortRange(i)}${i.critical ? ` · <span class="date">▲ ${esc(T.crit)}</span>` : ""}</small></div>`));
 }
-/** Size the svg to its box and draw one arrow per edge {from, to, data, back}; a back edge is laid out to→from and points left. */
+/** Size the svg to its box and draw one arrow per edge {from, to, data}. */
 function drawEdges(wrap, edges) {
-  const svg = wrap.querySelector("svg"), nodes = new Map($$(".node", wrap).map(n => [n.dataset.id ?? n.dataset.part, n]));
+  const svg = wrap.querySelector("svg"), nodes = new Map($$(".node", wrap).map(n => [n.dataset.id, n]));
   const slots = new Map($$(".pass", wrap).map(n => [n.dataset.slot, n]));
   const cols = $$(".wcol", wrap);
   svg.setAttribute("width", 0);
@@ -523,14 +540,13 @@ function drawEdges(wrap, edges) {
   const box = n => { const col = n.parentElement; return {left: col.offsetLeft + n.offsetLeft, right: col.offsetLeft + n.offsetLeft + n.offsetWidth, mid: col.offsetTop + n.offsetTop + n.offsetHeight / 2}; };
   svg.setAttribute("width", W);
   svg.setAttribute("height", H);
-  svg.innerHTML = edges.map(({from: a, to: b, data, back}) => {
+  svg.innerHTML = edges.map(({from: a, to: b, data}) => {
     const from = box(nodes.get(a)), to = box(nodes.get(b)), via = [];
     for (let n = cols.indexOf(nodes.get(a).parentElement) + 1; n < cols.indexOf(nodes.get(b).parentElement); n++) {
       const free = box(slots.get(`${n + 1} ${a}`));
       via.push([free.left, free.right, free.mid]);
     }
-    const drawn = arrow(from.right, from.mid, to.left, to.mid, data, via);
-    return back ? drawn.replace(/<path class="edge-tip.*$/, `<path class="edge-tip" d="M${from.right} ${from.mid}l6-3.5v7z"/>`) : drawn;
+    return arrow(from.right, from.mid, to.left, to.mid, data, via);
   }).join("");
 }
 function drawGraph() {
@@ -538,36 +554,137 @@ function drawGraph() {
   highlight(lit);
 }
 
-/** Parts in columns: each link runs left to right, except one that would close a cycle, which is laid out reversed. */
-function partLayout() {
-  const {parts = [], links = []} = DATA.overview;
-  const needs = new Map(parts.map(p => [p.id, []])), edges = [], wave = new Map();
-  const reaches = (from, to, seen = new Set()) => from === to || needs.get(from).some(n => !seen.has(n) && seen.add(n) && reaches(n, to, seen));
-  for (const link of links) {
-    const back = reaches(link.from, link.to); // "from" already waits for "to"
-    const [a, b] = back ? [link.to, link.from] : [link.from, link.to];
-    needs.get(b).push(a);
-    edges.push({from: a, to: b, back, data: {part: link.from}});
-  }
-  const depth = id => { if (!wave.has(id)) wave.set(id, 1 + Math.max(0, ...needs.get(id).map(depth))); return wave.get(id); };
-  return {edges, nodes: parts.map(p => ({...p, needs: needs.get(p.id), wave: depth(p.id)}))};
+const MARKS = {added: "+", changed: "~", same: ""}, STATES = {added: T.newPart, changed: T.changedPart, same: T.oldPart};
+/**
+ * Give every node of a Why Map a column and every edge a kind of route. A node stands one column after what leads to it,
+ * or right below or above it when that is the next lane, which keeps the map narrow. An edge back to an earlier step does not push it.
+ */
+function readMap(map) {
+  let count = 0;
+  const nodes = map.nodes.map(n => ({...n, state: n.state || "same", row: map.lanes.indexOf(n.lane), col: 0, out: []})), at = new Map(nodes.map(n => [n.id, n]));
+  nodes.forEach(n => { n.mark = n.state === "same" ? "" : `${MARKS[n.state]} ${++count}`; });
+  const edges = (map.edges || []).map(e => {
+    const a = at.get(e.from), b = at.get(e.to), either = state => a.state === state || b.state === state;
+    const edge = {a, b, label: e.label || "", state: either("added") ? "added" : "same"};
+    a.out.push(edge);
+    return edge;
+  });
+  const order = [], open = new Set(), seen = new Set();
+  const visit = n => {
+    seen.add(n); open.add(n);
+    n.out.forEach(e => { e.back = open.has(e.b); if (!seen.has(e.b)) visit(e.b); });
+    open.delete(n); order.unshift(n);
+  };
+  nodes.forEach(n => seen.has(n) || visit(n));
+  const taken = new Map(), cell = (row, col) => taken.get(row + "," + col);
+  order.forEach(n => {
+    edges.filter(e => e.b === n && !e.back).forEach(({a}) => { n.col = Math.max(n.col, a.col + (Math.abs(a.row - n.row) === 1 ? 0 : 1)); });
+    while (cell(n.row, n.col)) n.col++;
+    taken.set(n.row + "," + n.col, n);
+  });
+  edges.forEach(e => {
+    const {a, b} = e;
+    e.route = a.row === b.row && b.col === a.col + 1 ? "straight" : a.col === b.col && Math.abs(a.row - b.row) === 1 && !edges.some(o => o.a === b && o.b === a && o.route === "drop") ? "drop" : "around";
+    e.up = b.row < a.row;
+    if (e.route === "around" && b.col !== a.col + 1) e.gutter = e.up ? a.row - 1 : a.row; // the space between lanes it runs along
+  });
+  return {lanes: map.lanes, nodes, edges, cell, cols: Math.max(...nodes.map(n => n.col)) + 1};
 }
-/** What the roadmap delivers, seen from above. Link texts live in the cards, so no label can overlap another. */
-function overviewBand() {
-  const o = DATA.overview, links = o.links || [], label = new Map((o.parts || []).map(p => [p.id, p.label]));
-  const card = p => `<div class="node part${p.new ? " new" : ""}" data-part="${esc(p.id)}">${p.new ? `<span class="chip">${esc(T.newPart)}</span>` : ""}${esc(p.label)}${
-    links.filter(l => l.to === p.id).map(l => `<small>← ${esc(label.get(l.from))}${l.label ? `: ${esc(l.label)}` : ""}</small>`).join("")}</div>`;
-  const diagram = o.parts ? `<div class="slot"><h3>${T.architecture}</h3><div class="legend"><span><span class="key new"></span>${T.newPart}</span><span><span class="key old"></span>${T.oldPart}</span></div>${
-    graphBox(T.architecture, columns(partLayout().nodes, () => "", card))}</div>` : "";
-  return band("overview", T.overview, `<p class="headline">${fmt(o.headline)}</p><div class="split two"><div><h3>${T.fits}</h3>${prose(o.fits)}</div>
-    <div><h3>${T.useCases}</h3><ul class="plain">${o.use_cases.map(c => `<li>${fmt(c)}</li>`).join("")}</ul></div></div>${diagram}`);
-}
+const partMap = ({parts, links}) => readMap({lanes: [...new Set(parts.map(p => p.lane))], edges: links,
+  nodes: parts.map(p => ({id: p.id, title: p.label, note: p.note, why: p.why, lane: p.lane, state: p.new ? "added" : p.changed ? "changed" : "same"}))});
+const MAP = DATA?.overview.parts && partMap(DATA.overview);
+/** Lines run only between columns and between lanes, one track each, so none crosses a box or hides another. */
 function drawOverview() {
-  const wrap = document.querySelector("#overview .gwrap"), box = wrap.parentElement;
-  wrap.classList.remove("stacked");
-  wrap.querySelector("svg").setAttribute("width", 0); // the last drawing must not count as content
-  wrap.classList.toggle("stacked", !wrap.classList.contains("paper") && box.scrollWidth > box.clientWidth);
-  drawEdges(wrap, partLayout().edges);
+  const box = document.querySelector("#overview .map");
+  const {lanes, nodes, edges, cell, cols} = MAP, stage = box.firstElementChild, cells = $$(".cell", box), pills = $$(".pill", box), panels = $$(".lane", box);
+  const width = box.classList.contains("paper") ? 1000 : box.clientWidth, list = width < 640 && !box.closest(".full");
+  box.classList.toggle("list", list);
+  stage.style.cssText = "";
+  if (list) return;
+  const sum = numbers => numbers.reduce((a, b) => a + b, 0), most = numbers => Math.max(0, ...numbers), TRACK = 12, PAD = 18;
+  edges.forEach((e, i) => { e.pill = e.label ? pills[i] : null; e.w = e.pill?.offsetWidth || 0; e.h = e.pill?.offsetHeight || 0; });
+  const side = edges.filter(e => e.route !== "drop"), around = edges.filter(e => e.route === "around"), beside = side.filter(e => e.gutter == null), step = Math.max(28, most(beside.map(e => e.h)) + 6);
+  // where lines leave on the right and arrive on the left of each box: half a step apart, so the two never overlap
+  const spread = (own, key, shift, above) => {
+    const used = {true: 0, false: 0}, centred = !shift && !own.some(e => e.route === "straight");
+    own.forEach((e, i) => { e[key] = e.route === "straight" || centred && !i ? 0 : (above(e) ? -1 : 1) * (++used[above(e)] * step - shift); });
+  };
+  nodes.forEach(n => {
+    spread(side.filter(e => e.a === n), "y1", 0, e => e.up);
+    spread(side.filter(e => e.b === n), "y2", cell(n.row, n.col - 1) ? step / 2 : 0, e => e.b.row > e.a.row);
+  });
+  const gaps = Array.from({length: cols + 1}, (_, g) => {
+    const label = most(beside.filter(e => e.a.col + 1 === g).map(e => e.w)); // a line along a gutter carries its label there
+    const tracks = around.flatMap(e => [e.a.col + 1 === g && [e, "t1", e.y1], e.gutter != null && e.b.col === g && [e, "t2", e.y2]].filter(Boolean)).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
+    tracks.forEach(([e, key], i) => { e[key] = i; });
+    const last = g === cols, zone = label ? label + 24 : 14;
+    return {zone, w: g === 0 || last ? PAD + (tracks.length ? (last ? zone : 0) + tracks.length * TRACK + (last ? 0 : 14) : 0) : Math.max(44, zone + tracks.length * TRACK + 16)};
+  });
+  const nodeW = Math.min(270, Math.max(168, (width - sum(gaps.map(g => g.w)) - 2) / cols)), total = nodeW * cols + sum(gaps.map(g => g.w));
+  const left = col => sum(gaps.slice(0, col + 1).map(g => g.w)) + col * nodeW;
+  cells.forEach(el => { el.style.cssText = `width:${nodeW}px`; });
+  const rows = lanes.map((_, r) => most(nodes.map((n, i) => n.row === r ? Math.max(cells[i].offsetHeight, 2 * most(side.flatMap(e => [e.a === n ? Math.abs(e.y1) : 0, e.b === n ? Math.abs(e.y2) : 0])) + 28) : 0)));
+  const gutters = lanes.map((_, r) => {
+    const label = most(edges.filter(e => e.route === "drop" && Math.min(e.a.row, e.b.row) === r).map(e => e.h)), inside = around.filter(e => e.gutter === r);
+    let used = label ? label + 12 : 0;
+    inside.forEach(e => { const h = Math.max(TRACK, e.h + 8); e.track = used + h / 2; used += h; });
+    return {label: label ? label + 12 : 0, h: Math.max(r < lanes.length - 1 ? 22 : 0, used)};
+  });
+  const top = r => sum(rows.slice(0, r).map(h => h + 40 + PAD)) + sum(gutters.slice(0, r).map(g => g.h)), mid = r => top(r) + 40 + rows[r] / 2;
+  panels.forEach((el, r) => { el.style.cssText = `top:${top(r)}px;height:${rows[r] + 40 + PAD}px`; });
+  nodes.forEach((n, i) => { cells[i].style.cssText = `width:${nodeW}px;height:${rows[n.row]}px;left:${left(n.col)}px;top:${top(n.row) + 40}px`; });
+  const lines = edges.map(e => {
+    const {a, b} = e, trackX = (g, t) => (g ? left(g - 1) + nodeW + (g === cols || gaps[g].zone ? gaps[g].zone : 0) : PAD / 2) + t * TRACK;
+    let points, px, py;
+    if (e.route === "drop") {
+      const x = left(a.col) + nodeW / 2, upper = Math.min(a.row, b.row), low = top(upper) + 40 + rows[upper], high = top(upper + 1) + 40;
+      points = e.up ? [[x, high], [x, low + 2]] : [[x, low], [x, high - 2]];
+      [px, py] = [x, low + PAD + gutters[upper].label / 2];
+    } else {
+      const x1 = left(a.col) + nodeW, y1 = mid(a.row) + e.y1, x2 = left(b.col) - 2, y2 = mid(b.row) + e.y2;
+      points = [[x1, y1]];
+      if (e.route === "around") {
+        const t1 = trackX(a.col + 1, e.t1);
+        points.push([t1, y1]);
+        if (e.gutter == null) points.push([t1, y2]);
+        else {
+          const y = top(e.gutter) + 40 + rows[e.gutter] + PAD + e.track, t2 = trackX(b.col, e.t2);
+          points.push([t1, y], [t2, y], [t2, y2]);
+          [px, py] = [t1 + Math.sign(t2 - t1) * (e.w / 2 + 16), y];
+        }
+      }
+      points.push([x2, y2]);
+      if (e.gutter == null) [px, py] = [x1 + 6 + gaps[a.col + 1].zone / 2, y1];
+    }
+    if (e.pill) e.pill.style.cssText = `left:${px}px;top:${py}px`;
+    const [[sx, sy]] = points, [ex, ey] = points[points.length - 1], [bx, by] = points[points.length - 2], dx = Math.sign(ex - bx), dy = Math.sign(ey - by);
+    const path = points.map(([x, y], i) => {
+      const from = points[i - 1], to = points[i + 1];
+      if (!from || !to) return `${i ? "L" : "M"}${x} ${y}`;
+      const near = ([px, py]) => { const d = Math.hypot(px - x, py - y) || 1, r = Math.min(9, d / 2); return `${x + (px - x) / d * r} ${y + (py - y) / d * r}`; };
+      return `L${near(from)}Q${x} ${y} ${near(to)}`;
+    }).join("");
+    return `<g class="link ${e.state}"><path d="${path}"/><circle class="solid" cx="${sx}" cy="${sy}" r="3.5"/><path class="solid" stroke-dasharray="none" d="M${ex} ${ey}L${ex - dx * 9 - dy * 5} ${ey - dy * 9 - dx * 5}L${ex - dx * 9 + dy * 5} ${ey - dy * 9 + dx * 5}z"/></g>`;
+  });
+  const height = top(lanes.length - 1) + rows[lanes.length - 1] + 40 + PAD + gutters[lanes.length - 1].h;
+  stage.style.cssText = `width:${Math.max(total, 0)}px;height:${height + 2}px`;
+  box.querySelector("svg").outerHTML = `<svg width="${total}" height="${height}" aria-hidden="true">${lines.join("")}</svg>`;
+}
+/** The architecture as a Why Map: what the plan adds or changes, one numbered reason for each. On a phone it becomes a list of parts. */
+function whyMap() {
+  const {lanes, nodes, edges} = MAP, used = Object.keys(STATES).filter(state => nodes.some(n => n.state === state));
+  const cells = nodes.map((n, i) => `<div class="cell">${n.lane === nodes[i - 1]?.lane ? "" : `<div class="cell-lane">${esc(n.lane)}</div>`}<div class="mnode ${n.state}">${n.mark && `<span class="badge">${n.mark}</span>`}<b>${fmt(n.title)}</b>${n.note ? `<span>${fmt(n.note)}</span>` : ""}${n.mark && `<div class="mnode-why">${prose(n.why)}</div>`}</div>
+    <ul class="exits">${[...n.out].sort((a, b) => (a.b === nodes[i + 1]) - (b.b === nodes[i + 1])).map(e => { const next = e.b === nodes[i + 1]; return `<li class="${e.state}${next ? " next" : ""}">${next ? "" : "<i>↳</i> "}${esc(e.label)}<span class="to">${e.label ? " → " : ""}${esc(e.b.title)}</span>${next ? "<i>↓</i>" : ""}</li>`; }).join("")}</ul></div>`).join("");
+  return panel(T.architecture, `<div class="legend">${used.map(state => `<span class="${state}"><i style="background:var(--fill);border:1.5px solid var(--tone)"></i>${MARKS[state]} ${STATES[state]}</span>`).join("")}</div>
+    <div class="map-why"><b>${T.whyPlan}</b>${prose(DATA.overview.why)}</div>
+    <div class="map" tabindex="0" role="group" aria-label="${esc(T.architecture)}"><div class="map-stage">${lanes.map(lane => `<div class="lane"><span>${esc(lane)}</span></div>`).join("")}<svg></svg>${cells}${edges.map(e => `<span class="pill ${e.state}" aria-hidden="true"${e.label ? "" : " hidden"}>${esc(e.label)}</span>`).join("")}</div></div>
+    <ol class="reasons">${nodes.filter(n => n.mark).map(n => `<li class="${n.state}"><span class="badge">${n.mark}</span><div><b>${fmt(n.title)}</b>${prose(n.why)}</div></li>`).join("")}</ol>`, "Why Map");
+}
+/** What the roadmap delivers, seen from above. */
+function overviewBand() {
+  const o = DATA.overview;
+  return band("overview", T.overview, `<p class="headline">${fmt(o.headline)}</p><div class="split two"><div><h3>${T.fits}</h3>${prose(o.fits)}</div>
+    <div><h3>${T.useCases}</h3><ul class="plain">${o.use_cases.map(c => `<li>${fmt(c)}</li>`).join("")}</ul></div></div>${MAP ? whyMap() : ""}`);
 }
 
 function waves() {
@@ -645,7 +762,7 @@ function wireTheme() {
 }
 /** Redraw when a diagram's box changes width (window, fullscreen), and at paper width for printing. */
 function wireDrawing() {
-  const parts = DATA.overview.parts ? [["#overview .graph", drawOverview]] : [];
+  const parts = MAP ? [["#overview .map", drawOverview]] : [];
   for (const [selector, draw] of [[".gantt", drawGantt], ["#graph .graph", drawGraph], ...parts]) {
     let width = 0;
     const box = document.querySelector(selector);
@@ -657,7 +774,7 @@ function wireDrawing() {
     printing = on;
     setFull(null);
     highlight(null);
-    const gantt = document.querySelector(".gantt"), wrap = document.querySelector("#graph .gwrap"), map = document.querySelector("#overview .gwrap");
+    const gantt = document.querySelector(".gantt"), wrap = document.querySelector("#graph .gwrap"), map = document.querySelector("#overview .map");
     gantt.style.setProperty("--names", on ? "200px" : "");
     wrap.style.zoom = "";
     gantt.style.breakInside = gantt.closest(".panel").style.breakInside = "";
@@ -665,7 +782,7 @@ function wireDrawing() {
     $$(".slice", gantt).forEach(slice => slice.remove());
     drawGantt();
     drawGraph();
-    if (map) { map.style.zoom = ""; map.classList.toggle("paper", on); drawOverview(); if (on) map.style.zoom = Math.min(1, 690 / map.scrollWidth); }
+    if (map) { map.classList.toggle("paper", on); drawOverview(); if (on) map.firstElementChild.style.zoom = Math.min(1, 690 / map.firstElementChild.offsetWidth); }
     if (on && gantt.offsetHeight > 780) sliceGantt(gantt);
     if (on) wrap.style.zoom = Math.min(1, 690 / wrap.scrollWidth);
   };

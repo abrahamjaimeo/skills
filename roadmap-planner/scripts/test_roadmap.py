@@ -140,14 +140,20 @@ class Overview(Base):
         self.errors(doc(item("a"), overview=dict(OVERVIEW, use_cases=["u"] * 9)), "1 to 8")
 
     def test_parts_and_links(self):
-        parts = [{"id": "p", "label": "P"}, {"id": "q", "label": "Q", "new": True}]
+        parts = [{"id": "p", "label": "P", "lane": "A"}, {"id": "q", "label": "Q", "lane": "B", "new": True, "why": "W"}]
         self.errors(doc(item("a"), overview=dict(OVERVIEW, parts=parts, links=[{"from": "p", "to": "zz"}])), "unknown part id zz")
         self.errors(doc(item("a"), overview=dict(OVERVIEW, links=[{"from": "p", "to": "q"}])), "unknown part id p")
-        many = [{"id": str(n), "label": "L"} for n in range(13)]
+        many = [{"id": str(n), "label": "L", "lane": "A"} for n in range(13)]
         self.errors(doc(item("a"), overview=dict(OVERVIEW, parts=many)), "2 to 12")
         self.errors(doc(item("a"), overview=dict(OVERVIEW, parts=parts + parts[:1])), "duplicate id p")
-        data = roadmap.validate(doc(item("a"), overview=dict(OVERVIEW, parts=parts, links=[{"from": "p", "to": "q", "x": 1}])))
-        self.assertEqual(data["overview"], dict(OVERVIEW, parts=parts, links=[{"from": "p", "to": "q"}]))
+        link = {"from": "p", "to": "q"}
+        data = roadmap.validate(doc(item("a"), overview=dict(OVERVIEW, why="W", parts=parts, links=[dict(link, x=1)])))
+        self.assertEqual(data["overview"], dict(OVERVIEW, why="W", parts=parts, links=[link]))
+        self.errors(doc(item("a"), overview=dict(OVERVIEW, parts=parts, links=[link, link])), "overview.why is required", "repeats an earlier link")
+        bad = [{"id": "p", "label": "P"}, dict(parts[1], why=None), dict(parts[1], id="r", changed=True), {"id": "s", "label": "S", "lane": "C", "changed": 1}]
+        self.errors(doc(item("a"), overview=dict(OVERVIEW, why="W", parts=bad)), "parts[0].lane is required", "parts[1].why is required",
+                    "parts[2].new and changed exclude", "parts[3].changed must be true or false")
+        self.errors(doc(item("a"), overview=dict(OVERVIEW, why="W", parts=[dict(p, lane=p["id"]) for p in many[:6]])), "at most 5 different lanes")
 
 
 class Dates(Base):
@@ -304,13 +310,14 @@ class Files(unittest.TestCase):
     def test_overview_markup_is_escaped_and_cycles_draw(self):
         template = roadmap.TEMPLATE.read_text(encoding="utf-8")
         source = [re.search(pattern, template, re.M | re.S)[0] for pattern in
-                  (r"^function esc\(.*?^}", r"^const fmt = [^\n]*", r"^const prose = [^\n]*", r"^function columns\(.*?^}",
-                   r"^const graphBox = [^\n]*", r"^function partLayout\(.*?^}", r"^function overviewBand\(.*?^}")]
+                  (r"^function esc\(.*?^}", r"^const fmt = [^\n]*", r"^const prose = [^\n]*", r"^const MARKS = [^\n]*", r"^function readMap\(.*?^}",
+                   r"^const partMap = .*?;$", r"^const MAP = [^\n]*", r"^function whyMap\(.*?^}", r"^function overviewBand\(.*?^}")]
         evil = "<script>x</script>"
-        overview = {"headline": evil, "fits": evil, "use_cases": [evil], "parts": [{"id": "p", "label": evil}, {"id": "q", "label": "Q"}],
+        overview = {"headline": evil, "fits": evil, "use_cases": [evil], "why": evil,
+                    "parts": [{"id": "p", "label": evil, "note": evil, "lane": evil, "new": True, "why": evil}, {"id": "q", "label": "Q", "lane": "B"}],
                     "links": [{"from": "p", "to": "q", "label": evil}, {"from": "q", "to": "p"}]}
-        script = "\n".join([f"const DATA = {{overview: {json.dumps(overview)}}}, T = {{}}, band = (i, t, c) => c;", *source,
-                             "process.stdout.write(overviewBand() + JSON.stringify(partLayout().edges.map(e => e.back)))"])
+        script = "\n".join([f"const DATA = {{overview: {json.dumps(overview)}}}, T = {{}}, band = (i, t, c) => c, panel = (t, c) => c;", *source,
+                             "process.stdout.write(overviewBand() + JSON.stringify(MAP.edges.map(e => e.back)))"])
         out = subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True).stdout
         self.assertNotIn("<script", out)
         self.assertIn("&lt;script&gt;", out)
