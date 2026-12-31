@@ -1,6 +1,14 @@
 {
   "id": "acme",
   "title": "Acme Notes",
+  "overview": {
+    "headline": "Sharing by link for people who keep notes in the app.",
+    "fits": "Adds accounts and sharing to the existing notes app.",
+    "use_cases": [
+      "Sign in",
+      "Open a note someone shared"
+    ]
+  },
   "summary": "Accounts first, then sharing.",
   "start": "2027-01-04",
   "unit": "week",
