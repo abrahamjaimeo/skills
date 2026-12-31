@@ -2,7 +2,7 @@
 
 An agent skill that makes roadmaps. Give it the roadmap you want plus your guidelines, or tell it to explore and it proposes ideas and decides what matters most. Either way you get a `roadmap.json` and an HTML report with the schedule computed from it. It plans only: it does not build, create tickets or publish.
 
-When it explores, or when you ask for a high-level roadmap, it works in two stages. First an outline of 3 to 7 big blocks with coarse durations, in `roadmap/outline/`, where each value or growth block says who it is for and what they will be able to do. It stops for you to confirm or change it, if it can ask. Then the detailed roadmap, where every item names its block. If you ask for a high-level roadmap and also list items, it groups them into blocks. Otherwise it skips the outline when you give the list of items, ask for the detail or update a roadmap. It also skips it when it cannot ask you or you say not to ask, unless you asked for a high-level roadmap: then you get the outline with its assumptions, without waiting for your confirmation.
+When it explores, or when you ask for a high-level roadmap, it works in two stages. First an outline of 3 to 7 big blocks with coarse durations, in `roadmap/outline/`, where each value or growth block says who it is for and what they will be able to do. It stops for you to confirm or change it, if it can ask. Then the detailed roadmap, where every item names its block. If you ask for a high-level roadmap and also list items, it groups them into blocks. Asking for the detail directly skips the outline in every mode, explore included. Otherwise it skips the outline when you give the list of items or update a roadmap. It also skips it when it cannot ask you or you say not to ask, unless you asked for a high-level roadmap: then you get the outline with its assumptions, and the run ends there; the detail waits for your request.
 
 ## How it works
 
@@ -16,7 +16,7 @@ flowchart TB
     given --> questions{"Asks you at most once: horizon, capacity, hard dates"}
     explore --> questions
     questions -->|"Exploring, or high level asked"| outline{"<b>Outline</b><br/>3 to 7 blocks in outline/<br/>You confirm or change it, if it can ask"}
-    outline --> write
+    outline -->|"once you confirm"| write
     questions -->|"Only your list, or outline skipped"| write["Chooses items, prerequisites, priorities and milestones"]
     write --> json[/"roadmap.json"/]
     json --> check["Script: <b>check</b><br/>Validates and computes the schedule"]
