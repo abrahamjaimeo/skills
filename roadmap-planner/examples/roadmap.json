@@ -16,12 +16,12 @@
     ],
     "why": "Notes live on one device and belong to nobody, so a team cannot use them together and there is nothing to charge for.",
     "parts": [
-      {"id": "editor", "label": "Note editor", "note": "gets a share action", "lane": "App", "changed": true, "why": "Sharing has to start where people write."},
-      {"id": "store", "label": "Note store", "note": "on the device", "lane": "App"},
-      {"id": "accounts", "label": "Accounts", "note": "who is asking", "lane": "Services", "new": true, "why": "Without an owner, a note cannot be private, synced or paid for."},
-      {"id": "sync", "label": "Sync service", "note": "same notes everywhere", "lane": "Services", "new": true, "why": "A second person can only read a note that has left the first device."},
-      {"id": "sharing", "label": "Sharing and permissions", "note": "who can edit", "lane": "Team", "new": true, "why": "It is the outcome the plan is for: a team working on the same notes."},
-      {"id": "billing", "label": "Billing", "note": "team plan", "lane": "Team", "new": true, "why": "A team plan needs a paying account."}
+      {"id": "editor", "label": "Note editor", "note": "gets a share action", "changed": true, "why": "Sharing has to start where people write."},
+      {"id": "store", "label": "Note store", "note": "on the device"},
+      {"id": "accounts", "label": "Accounts", "note": "who is asking", "new": true, "why": "Without an owner, a note cannot be private, synced or paid for."},
+      {"id": "sync", "label": "Sync service", "note": "same notes everywhere", "new": true, "why": "A second person can only read a note that has left the first device."},
+      {"id": "sharing", "label": "Sharing and permissions", "note": "who can edit", "new": true, "why": "It is the outcome the plan is for: a team working on the same notes."},
+      {"id": "billing", "label": "Billing", "note": "team plan", "new": true, "why": "A team plan needs a paying account."}
     ],
     "links": [
       {"from": "editor", "to": "store", "label": "saves notes"},

@@ -43,7 +43,7 @@ ENTRIES = {
 }
 
 
-MAX_LANES, MAX_LINKS = 5, 24  # more cannot be read in the overview diagram
+MAX_LINKS = 24  # more cannot be read in the overview diagram
 OVERVIEW_FIELDS = "headline (text), fits (text), use_cases (list of 1 to 8 short texts)"
 
 
@@ -170,7 +170,7 @@ def validate(raw):
                 out["parts"] = []
                 for index, part in enumerate(parts):
                     where, entry = f"overview.parts[{index}].", {}
-                    for key in ("id", "label", "lane"):
+                    for key in ("id", "label"):
                         text(where, part, key, entry, True)
                     text(where, part, "note", entry)
                     for key in ("new", "changed"):
@@ -186,8 +186,6 @@ def validate(raw):
                     if "id" in entry:
                         known.add(entry["id"])
                     out["parts"].append(entry)
-                if len({p.get("lane") for p in out["parts"]}) > MAX_LANES:
-                    errors.append(f"overview.parts: at most {MAX_LANES} different lanes")
             text("overview.", overview, "why", out, True)
         links = overview.get("links")
         if links is not None:
@@ -207,6 +205,12 @@ def validate(raw):
                     if any((entry.get("from"), entry.get("to")) == (e.get("from"), e.get("to")) for e in out["links"]):
                         errors.append(f"{where}repeats an earlier link; merge their labels")
                     out["links"].append(entry)
+        if not errors:
+            marked = {p["id"] for p in out.get("parts", []) if "new" in p or "changed" in p}
+            touched = {end for e in out.get("links", []) if {e["from"], e["to"]} & marked for end in (e["from"], e["to"])}
+            for part in out.get("parts", []):
+                if part["id"] not in touched:
+                    errors.append(f"overview.parts: {part['id']} has no link to a new or changed part; link it or leave it out")
 
     items = data.get("items", [])
     if not items and isinstance(raw.get("items") or [], list):

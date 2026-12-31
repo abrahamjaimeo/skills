@@ -40,19 +40,20 @@ The reader sees this before anything else: what is being built and where it sits
 
 ### Why Map
 
-The architecture diagram that says why each part is there. You give the facts; the page places the boxes and draws the lines.
+The diagram of how the parts connect and why each one is there. You give the parts and the links; the page places the boxes and draws the lines, on a phone too: one part after another goes down, parts that work side by side share a row, and a part with several links shows them all.
+
+**Not the whole architecture.** Only the parts this roadmap adds or changes and the existing parts they connect to directly. The script refuses a part with no link to a new or changed one.
 
 | Field of a part | Meaning |
 |---|---|
 | `id` | Unique. Required. |
 | `label` | Two to four words. Required. |
-| `lane` | The area it belongs to: a screen, a service, a team. Required. At most 5 different lanes, drawn top to bottom in the order they first appear. |
 | `note` | A few words on what it does. |
 | `new` | `true` for a part this roadmap adds. |
 | `changed` | `true` for an existing part this roadmap changes. Not together with `new`. |
 | `why` | Why the plan adds or changes it: one or two sentences. Required for a `new` or `changed` part. |
 
-List the parts in reading order, because a phone shows them as a list in that order. Take each `why` from the user or the project and never invent one. It answers "why does the plan need this part"; the `why` of an item answers "why build it now". Do not repeat `summary` in it.
+Write a link for **every** direct connection between two parts, in the direction the data or the request goes, so the reader sees what runs in series, what runs in parallel and what feeds or uses several. If A calls B and C, that is two links; do not chain them as A to B to C. Label a link with what passes through it. Take each `why` from the user or the project and never invent one. It answers "why does the plan need this part"; the `why` of an item answers "why build it now". Do not repeat `summary` in it.
 
 ## goals
 
@@ -118,7 +119,8 @@ Never write these.
 | Problem | Meaning and fix |
 |---|---|
 | Missing required field | Add `id`, `title`, `summary`, `items`, or an item's `id`, `title`, `duration`. |
-| Missing or invalid overview | Add `overview` with `headline`, `fits` and `use_cases` (1 to 8 strings). `parts` needs 2 to 12 objects with unique ids, each with a `lane`, and a `why` when `new` or `changed`. With `parts`, `overview.why` is required. |
+| Missing or invalid overview | Add `overview` with `headline`, `fits` and `use_cases` (1 to 8 strings). `parts` needs 2 to 12 objects with unique ids, each with a `why` when `new` or `changed`. With `parts`, `overview.why` is required. |
+| Part with no link to a new or changed part | Add the missing link, or leave the part out: the Why Map shows only what the roadmap touches. |
 | Unknown part | A link's `from` or `to` is not an id in `parts`, or both are the same part. |
 | Invalid value | For example a `duration` that is not a whole number of at least 1, or a value outside the lists above. |
 | Unknown id | A `needs` entry names a missing item, or `goal` a missing goal. |
@@ -147,9 +149,9 @@ Never write these.
     "use_cases": ["Sign in and see only your notes", "Open a note a teammate shared"],
     "why": "Notes belong to nobody, so a team cannot use them together.",
     "parts": [
-      {"id": "editor", "label": "Note editor", "lane": "App"},
-      {"id": "accounts", "label": "Accounts", "lane": "Services", "new": true, "why": "Without an owner, a note cannot be private."},
-      {"id": "sharing", "label": "Share links", "lane": "Services", "new": true, "why": "It is how a teammate opens a note."}
+      {"id": "editor", "label": "Note editor"},
+      {"id": "accounts", "label": "Accounts", "new": true, "why": "Without an owner, a note cannot be private."},
+      {"id": "sharing", "label": "Share links", "new": true, "why": "It is how a teammate opens a note."}
     ],
     "links": [
       {"from": "editor", "to": "sharing", "label": "share action"},

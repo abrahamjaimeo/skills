@@ -2,7 +2,7 @@
 
 An agent skill that makes roadmaps. Give it the roadmap you want plus your guidelines, or tell it to explore and it proposes ideas and decides what matters most. Either way you get a `roadmap.json` and an HTML report with the schedule computed from it. It plans only: it does not build, create tickets or publish.
 
-Every roadmap opens with an overview: what will be delivered and for whom, where it sits in the product or system (a roadmap for one module says what it plugs into), its use cases and a Why Map: the architecture diagram, with each new or changed part marked, numbered and explained by the reason for it. The items and the Gantt chart follow on the same page, with no stop in between. Updating a roadmap that has no overview adds one.
+Every roadmap opens with an overview: what will be delivered and for whom, where it sits in the product or system (a roadmap for one module says what it plugs into), its use cases and a Why Map: a diagram of how the parts the roadmap touches connect, in series, in parallel or one to several, with each new or changed part marked, numbered and explained by the reason for it. The items and the Gantt chart follow on the same page, with no stop in between. Updating a roadmap that has no overview adds one.
 
 If you ask to see or confirm the high level first, or for just a high-level roadmap, it first writes an outline of 3 to 7 big blocks, with its own overview, in `roadmap/outline/`, and stops. The detailed roadmap comes once you confirm, and every item names its block.
 
@@ -133,7 +133,7 @@ Files go to `roadmap/` in your project unless you name another folder. To update
 
 ## What the report shows
 
-- The overview: headline, where it fits, use cases and the Why Map (the architecture diagram and the reason behind each new or changed part).
+- The overview: headline, where it fits, use cases and the Why Map (how the parts it touches connect, and the reason behind each new or changed one).
 - The recommendation and the decisions it needs from you.
 - A Gantt chart with milestones and the critical path.
 - What can start first and what each step unlocks, and a prerequisite diagram.
