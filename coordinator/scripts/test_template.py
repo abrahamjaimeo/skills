@@ -615,6 +615,14 @@ class TemplateTest(unittest.TestCase):
             self.assertEqual(found, [{"hits": [], "from": ids.index(edge["from"]), "to": ids.index(edge["to"])} for edge in data["edges"]])
             self.assertEqual(self.browser.errors, [])
 
+    def test_why_map_is_no_wider_than_its_busiest_lane_needs(self):
+        lanes = {"API": ["server", "access"], "Notes": ["list", "delete", "search"], "Data": ["store", "backup"]}
+        links = "server-access access-list access-delete access-search list-store delete-store search-store store-backup"
+        data = {"why": "w", "lanes": list(lanes), "nodes": [{"id": i, "title": i, "lane": lane, "state": "added", "why": "w"} for lane, ids in lanes.items() for i in ids],
+                "edges": [dict(zip(("from", "to"), link.split("-"))) for link in links.split()]}
+        js = self.open(self.report({"sections": [{"id": "s-why", "title": "Why", "why_map": data}]}))
+        self.assertEqual(js("return new Set([...document.querySelectorAll('.map .cell')].map(c => c.style.left)).size"), 3)
+
     def test_why_map_gives_every_change_its_reason_and_becomes_a_list_on_a_phone(self):
         js = self.open(self.report({"sections": [{"id": "s-why", "title": "Why", "why_map": why_map()}]}))
         self.assertEqual(js("return $$('.reasons .badge').map(b => b.innerText)"), ["+ 1", "~ 2", "− 3"])
