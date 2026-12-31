@@ -189,12 +189,10 @@
   .node.part .chip { display: table; margin: 0 0 4px; border: 1px solid var(--accent); }
   .key.new { background: var(--accent-soft); border: 2px dashed var(--accent); } .key.old { background: var(--surface); border: 1px solid var(--line-strong); border-left: 5px solid var(--line-strong); }
   .hl #overview .edge-line { opacity: .55; } .hl #overview .edge-tip { opacity: .7; }
-  /* phone: parts stack in wave order; the arrows give way to the "← source" lines in each card */
-  @media (max-width: 600px) {
-    #overview .gwrap:not(.paper) { flex-direction: column; align-items: stretch; width: auto; gap: 12px; }
-    #overview .gwrap:not(.paper) .wcol { width: auto; }
-    #overview .gwrap:not(.paper) :is(svg, .pass, h4) { display: none; }
-  }
+  /* columns that do not fit (set by drawOverview): parts stack in wave order; the arrows give way to the "← source" lines in each card */
+  #overview .gwrap.stacked { flex-direction: column; align-items: stretch; width: auto; gap: 12px; }
+  #overview .gwrap.stacked .wcol { width: auto; }
+  #overview .gwrap.stacked :is(svg, .pass, h4) { display: none; }
   .date { white-space: nowrap; }
   .node.done { background: var(--surface-alt); } .node.doing { border-style: dashed; }
 
@@ -565,7 +563,11 @@ function overviewBand() {
     <div><h3>${T.useCases}</h3><ul class="plain">${o.use_cases.map(c => `<li>${fmt(c)}</li>`).join("")}</ul></div></div>${diagram}`);
 }
 function drawOverview() {
-  drawEdges(document.querySelector("#overview .gwrap"), partLayout().edges);
+  const wrap = document.querySelector("#overview .gwrap"), box = wrap.parentElement;
+  wrap.classList.remove("stacked");
+  wrap.querySelector("svg").setAttribute("width", 0); // the last drawing must not count as content
+  wrap.classList.toggle("stacked", !wrap.classList.contains("paper") && box.scrollWidth > box.clientWidth);
+  drawEdges(wrap, partLayout().edges);
 }
 
 function waves() {
