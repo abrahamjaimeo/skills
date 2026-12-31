@@ -2,6 +2,8 @@
 
 An agent skill that makes roadmaps. Give it the roadmap you want plus your guidelines, or tell it to explore and it proposes ideas and decides what matters most. Either way you get a `roadmap.json` and an HTML report with the schedule computed from it. It plans only: it does not build, create tickets or publish.
 
+When it explores, or when you ask for a high-level roadmap, it works in two stages. First an outline of 3 to 7 big blocks with coarse durations, in `roadmap/outline/`, where each value or growth block says who it is for and what they will be able to do. It stops for you to confirm or change it. Then the detailed roadmap, where every item names its block. It skips the outline when you give the list of items, ask for the detail, update a roadmap or cannot be asked.
+
 ## How it works
 
 The agent decides what goes in and why. A script computes every date, so the schedule follows from the data and the same file always gives the same result. Yellow is a step where you take part, green is a file.
@@ -13,7 +15,9 @@ flowchart TB
     ask -->|"A project to explore"| explore["<b>Explore</b><br/>Finds candidates with evidence, scores them and cuts"]
     given --> questions{"Asks you at most once: horizon, capacity, hard dates"}
     explore --> questions
-    questions --> write["Chooses items, prerequisites, priorities and milestones"]
+    questions -->|"Exploring, or high level asked"| outline{"<b>Outline</b><br/>3 to 7 blocks in outline/<br/>You confirm or change it"}
+    outline --> write
+    questions -->|"Your list of items"| write["Chooses items, prerequisites, priorities and milestones"]
     write --> json[/"roadmap.json"/]
     json --> check["Script: <b>check</b><br/>Validates and computes the schedule"]
     check --> ok{"Valid, and the plan makes sense?"}
@@ -26,7 +30,7 @@ flowchart TB
     classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
     classDef you fill:#fef3c7,stroke:#d97706,color:#111827
     class json,html file
-    class ask,questions you
+    class ask,questions,outline you
 ```
 
 You can mix both ways in: your guidelines become limits for what it explores. Items you named are marked `given` and items it found are marked `proposed`.
@@ -119,7 +123,7 @@ Or let it explore:
 
 > explora este proyecto y propón un roadmap para el próximo trimestre
 
-It reads the project without changing it, lists candidates with evidence, scores them, and records what it cut and why.
+It reads the project without changing it, lists candidates with evidence, scores them, and records what it cut and why. It shows you the outline first and details it once you confirm.
 
 Files go to `roadmap/` in your project unless you name another folder. To update, say what happened ("accounts took two weeks longer"); it edits the same file and renders the next version.
 
