@@ -98,7 +98,7 @@ You give no positions. The page places the boxes and draws the lines.
 
 ## How it looks
 
-The template is the "Coordinator Design Kit" in its Iris & Sakura style: up to 1920px wide, numbered bands with the title above the content, Light and Dark buttons that override the system theme. The order is fixed: outcome and asks, key figures, your sections in the order you wrote them, then one ranked matrix with all items, then removed entries. A field you leave out leaves no band and no column. Status is always a glyph with its text.
+The template is the "Coordinator Design Kit": up to 1920px wide, dark panels with the title above the content, and a switch for light. Orange is the only strong colour and always means something: what is asked of the manager, what was added, what is finished, what had to be repeated. Under the key figures, a delivery shows how much of its items is finished, from their `status`. The order is fixed: outcome and asks, key figures, your sections in the order you wrote them, then one ranked matrix with all items, then removed entries. A field you leave out leaves no band and no column. Status is always a glyph with its text.
 
 - A plain `sequenceDiagram` becomes an interactive diagram: hover or step through the messages. One with anything beyond participants, messages and notes (`loop`, `alt`, activations, comments, `;` or `#`) is drawn by Mermaid, like every other diagram.
 - Diagrams, charts and screenshots have an Expand button for fullscreen. A chart takes at most four series, one per colour; the generator rejects more.

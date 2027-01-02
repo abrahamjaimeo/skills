@@ -370,7 +370,7 @@ class Files(unittest.TestCase):
 
     def test_template_loads_nothing(self):
         template = roadmap.TEMPLATE.read_text(encoding="utf-8")
-        self.assertNotRegex(template, r"https?://|<script src|@import|url\((?!#)")
+        self.assertNotRegex(template, r"https?://|<script src|@import|url\((?!#|data:font/)")
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_template_script_parses(self):

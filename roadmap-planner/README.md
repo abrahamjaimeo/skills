@@ -169,4 +169,4 @@ Behaviour evals are in `evals/`, in the format of Claude Code's plugin eval runn
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The page embeds a subset of the Archivo font, under the [SIL Open Font License 1.1](assets/OFL.txt).

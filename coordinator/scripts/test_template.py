@@ -35,14 +35,14 @@ SHIFT = 8
 ATTACK = "<img src=x onerror='window.PWNED=1'><script>window.PWNED=1</script>"
 SEQUENCE = ("sequenceDiagram\n  participant U as User\n  participant A as Share API\n  U->>A: share note\n"
             "  Note over A: checks the owner\n  A->>A: sign link\n  A-->>U: link")
-SAKURA = {
-    "light": "bg #F7F5EE surface #FFFDF7 surface-alt #ECE8DA ink #1F1F28 muted #555466 line #DBD6C7 line-strong #C0B9A6 accent #5E4685 accent-soft #EFEBF6 "
-             "accent-text #4E3970 accent-ink #FFFFFF series-1 #5E4685 series-2 #AA3E5D series-3 #2E695E series-4 #A3511E ok-bg #E6F1EE ok-ink #225249 "
-             "warn-bg #F9ECE2 warn-ink #854015 danger-bg #F8E6EC danger-ink #8C304B code-bg #ECE8DA code-ink #1F1F28",
-    "dark": "bg #1F1F28 surface #262632 surface-alt #2E2E3E ink #DCD7BA muted #A9A48C line #3B3B4D line-strong #52526B accent #B59EDB accent-soft #342C47 "
-            "accent-text #CBB8EA accent-ink #1F1F28 series-1 #B59EDB series-2 #E489A6 series-3 #98BB6C series-4 #FFA066 ok-bg #273624 ok-ink #B5D28E "
-            "warn-bg #3D291C warn-ink #FFB282 danger-bg #402230 danger-ink #F0A8BF code-bg #2E2E3E code-ink #DCD7BA"}
-CDN = ("https://cdnjs.cloudflare.com/", "https://fonts.googleapis.com/", "https://fonts.gstatic.com/")
+COLOURS = {
+    "light": "bg #E8EAED surface #FAFBFB surface-alt #DDE0E4 ink #15161A muted #50555D line #D0D4D9 line-strong #9CA2AB accent #CF4400 accent-soft #FFE6D8 "
+             "accent-text #A63600 accent-ink #FFFFFF series-1 #E24E05 series-2 #59666A series-3 #7E8A8E series-4 #8A5230 ok-bg #E3E8E9 ok-ink #3B474A "
+             "warn-bg #FFE6D8 warn-ink #A63600 danger-bg #FFD2BB danger-ink #8A2C00 code-bg #DDE0E4 code-ink #15161A",
+    "dark": "bg #121214 surface #1A1B20 surface-alt #24262C ink #F3F5F5 muted #9DA3A9 line #2C2F36 line-strong #50555F accent #FF5A0A accent-soft #33190D "
+             "accent-text #FF8F52 accent-ink #160800 series-1 #FF5A0A series-2 #B9C4C5 series-3 #748184 series-4 #BD6E43 ok-bg #2A2F32 ok-ink #CFD8D9 "
+             "warn-bg #33190D warn-ink #FF8F52 danger-bg #5A2207 danger-ink #FFB894 code-bg #24262C code-ink #F3F5F5"}
+CDN = ("https://cdnjs.cloudflare.com/",)
 MERMAID_URL = CDN[0] + "ajax/libs/mermaid/10.9.1/mermaid.min.js"
 MERMAID_SHA512 = "6a80OTZVmEJhqYJUmYd5z8yHUCDlYnj6q9XwB/gKOEyNQV/Q8u+XeSG59a2ZKFEHGTYzgfOQKYEBtrZV7vBr+Q=="
 LOOP = "sequenceDiagram\n  loop every day\n    A->>B: ping\n  end"
@@ -267,7 +267,7 @@ class TemplateTest(unittest.TestCase):
 
     def test_every_section_type_renders(self):
         js = self.open()
-        seen = js("""return $$('[id^=section-]').map(s => [s.querySelector('h2').innerText, s.querySelectorAll('.seq-row').length,
+        seen = js("""return $$('[id^=section-]').map(s => [s.querySelector('h2').textContent.trim(), s.querySelectorAll('.seq-row').length,
             s.querySelectorAll('pre.mermaid').length, s.querySelectorAll('.plot svg').length, s.querySelectorAll('.shots img').length, s.querySelectorAll('.expand').length])""")
         self.assertEqual(seen, [["Text renamed", 0, 0, 0, 0, 0], ["Sequence", 3, 0, 0, 0, 1], ["Flow", 0, 1, 0, 0, 1], ["Loop", 0, 1, 0, 0, 1],
                                 ["Line", 0, 0, 1, 0, 1], ["Bar", 0, 0, 1, 0, 1], ["Shots", 0, 0, 0, 2, 1]])
@@ -277,12 +277,11 @@ class TemplateTest(unittest.TestCase):
     def test_order_is_outcome_figures_evidence_matrix_and_absent_parts_leave_no_band(self):
         js = self.open()
         self.assertEqual(js("return $$('.band').map(b => b.id.replace(/-\\d+/, ''))"), ["outcome", "figures"] + ["section"] * 7 + ["matrix", "removed"])
-        self.assertEqual(js("return $$('.rail-num').map(n => +n.innerText)"), list(range(1, 12)))
         folder = self.tmp / "bare"
         folder.mkdir()
         (folder / "report.json").write_text(json.dumps({"id": "R-2", "kind": "proposal", "title": "Bare", "summary": "Only this."}), encoding="utf-8")
         js = self.open(report.render(folder / "report.json")["html"])
-        self.assertEqual(js("return $$('.band h2').map(h => h.innerText)"), ["Outcome"])
+        self.assertEqual(js("return $$('.band h2').map(h => h.textContent)"), ["Outcome"])
         self.assertEqual(self.browser.errors, [])
 
     def test_sequence_steps_drive_the_inspector_from_the_diagram_data(self):
@@ -541,15 +540,16 @@ class TemplateTest(unittest.TestCase):
         js = self.open()
         self.need_mermaid()
         state = "await drawing; const s = $$('pre.mermaid svg'); return [s.length, s[0].getAttribute('viewBox'), getComputedStyle(s[0].querySelector('.node rect')).fill]"
-        light = js(state)
-        self.assertGreater(float(light[1].split()[2]), 100)
-        dark = [light[0], light[1], "rgb(52, 44, 71)"]
+        dark = js(state)
+        self.assertGreater(float(dark[1].split()[2]), 100)
+        self.assertEqual(dark[2], "rgb(51, 25, 13)")
+        light = [dark[0], dark[1], "rgb(255, 230, 216)"]
         hide, unhide = "document.querySelector('[data-v=\"2\"]').click();", "document.querySelector('[data-v=\"0\"]').click();"
         change = "document.querySelector('[data-set-theme=%s]').click(); await new Promise(r => setTimeout(r)); await drawing;"
+        self.assertEqual(js(hide + change % "light" + unhide + state), light)
         self.assertEqual(js(hide + change % "dark" + unhide + state), dark)
         self.assertEqual(js(hide + change % "light" + unhide + state), light)
         js("delete document.documentElement.dataset.theme;" + hide)
-        self.browser.system_theme("dark")
         self.becomes("return document.querySelector('[data-set-theme=dark]').getAttribute('aria-pressed')", "true")
         self.assertEqual(js(unhide + state), dark)
 
@@ -698,20 +698,21 @@ class TemplateTest(unittest.TestCase):
         js = self.open(self.report({"sections": [{"id": "s-why", "title": "Why", "why_map": data}]}))
         self.assertEqual(js("return [window.PWNED ?? null, $$('.map img, .map script, .reasons img').length, $$('.map .node').length]"), [None, 0, 4])
 
-    def test_colours_are_the_sakura_tokens_and_pass_contrast_in_both_themes(self):
+    def test_colours_are_the_tokens_and_pass_contrast_in_both_themes(self):
         js = self.open()
         text = [("ink", "bg", 7), ("ink", "surface", 7), ("ink", "surface-alt", 4.5), ("ink", "accent-soft", 4.5), ("muted", "bg", 4.5), ("muted", "surface", 4.5),
                 ("muted", "surface-alt", 4.5), ("muted", "accent-soft", 4.5), ("accent-text", "bg", 4.5), ("accent-text", "surface", 4.5), ("accent-text", "surface-alt", 4.5),
                 ("accent-text", "accent-soft", 4.5), ("accent-ink", "accent", 4.5), ("ok-ink", "surface", 4.5), ("ok-ink", "bg", 4.5), ("warn-ink", "surface", 4.5),
                 ("warn-ink", "bg", 4.5), ("warn-ink", "warn-bg", 4.5), ("warn-ink", "accent-soft", 4.5), ("danger-ink", "danger-bg", 4.5), ("ok-ink", "ok-bg", 4.5), ("muted", "ok-bg", 4.5), ("muted", "warn-bg", 4.5), ("muted", "danger-bg", 4.5), ("code-ink", "code-bg", 4.5), ("accent", "bg", 3)]
         pairs = text + [(f"series-{n}", "surface", 3) for n in (1, 2, 3, 4)]
-        for theme, spec in SAKURA.items():
+        for theme, spec in COLOURS.items():
             tokens = dict(zip(spec.split()[::2], spec.split()[1::2]))
             read = f"const s = getComputedStyle(document.documentElement); return Object.fromEntries({json.dumps(list(tokens))}.map(n => [n, s.getPropertyValue('--' + n).trim()]))"
             self.assertEqual(js(f"document.documentElement.dataset.theme = '{theme}';" + read), tokens)
-            js("delete document.documentElement.dataset.theme")
-            self.browser.system_theme(theme)
-            self.assertEqual(js(read), tokens, "following the system theme")
+            if theme == "dark":
+                js("delete document.documentElement.dataset.theme")
+                self.browser.system_theme("light")
+                self.assertEqual(js(read), tokens, "dark without a choice, whatever the system theme")
             for front, back, least in pairs:
                 with self.subTest(theme=theme, pair=f"{front} on {back}"):
                     self.assertGreaterEqual(contrast(tokens[front], tokens[back]), least)
@@ -761,11 +762,11 @@ class BrowserStartTest(unittest.TestCase):
 class ContractTest(unittest.TestCase):
     """What the generator and the kit require of the file itself; needs no browser."""
 
-    def test_the_agents_view_is_the_same_in_roadmap_planner(self):
+    def test_the_agents_view_and_the_panel_kit_are_the_same_in_roadmap_planner(self):
         other = report.TEMPLATE.parents[2] / "roadmap-planner"
         if not other.is_dir():
             self.skipTest("roadmap-planner is not installed beside this skill")
-        for mine, theirs, pattern in ((report.TEMPLATE, other / "assets" / "roadmap.html", r"/\* Agents view, start.*?/\* Agents view, end \*/"),
+        for mine, theirs, pattern in ((report.TEMPLATE, other / "assets" / "roadmap.html", r"/\* (?:Agents view|Panel kit), start.*?/\* (?:Agents view|Panel kit), end \*/"),
                                       (Path(report.__file__), other / "scripts" / "roadmap.py", r"\ndef agents_errors.*?\n\n\n")):
             found = [re.findall(pattern, path.read_text(encoding="utf-8"), re.S) for path in (mine, theirs)]
             self.assertTrue(found[0])
@@ -777,10 +778,9 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(text.count(report.TITLE_MARK), 1)
         self.assertIn("<title>" + report.TITLE_MARK + "</title>", text)
         self.assertEqual(re.findall(r'<script[^>]+src="([^"]+)"', text), [MERMAID_URL])
-        self.assertEqual(re.findall(r'<link[^>]+href="(https://[^/"]+)', text), ["https://fonts.googleapis.com", "https://fonts.gstatic.com", "https://fonts.googleapis.com"])
+        self.assertEqual(re.findall(r'<link[^>]+href="(https://[^/"]+)', text), [])
         self.assertIn('integrity="sha512-' + MERMAID_SHA512 + '"', text)
-        self.assertNotIn("Iris &amp; Sakura", text)
-        for needed in ("prefers-color-scheme", "prefers-reduced-motion", "max-width: 1920px"):
+        for needed in ("prefers-reduced-motion", "max-width: 1920px"):
             self.assertIn(needed, text)
         for demo in ("STEPS", "RPT-204", "Meridian", "Submit redesign brief"):
             self.assertNotIn(demo, text)

@@ -185,7 +185,7 @@ Vendor CLI flags change between releases. The adapters in `scripts/models.py` we
 
 - **Runs:** the Python scripts in `scripts/`, `git`, your project's own test commands, Claude subagents and, if you have them, the `codex`, `gemini`, `agy` and `cursor-agent` CLIs.
 - **Writes:** the ledger, reports, and code in git worktrees.
-- **Sends:** a brief and the files a worker reads go to the vendor whose CLI runs it. Remove a row from `MODELS.md` to forbid a model. A report loads fonts from Google Fonts and Mermaid from cdnjs when you open it.
+- **Sends:** a brief and the files a worker reads go to the vendor whose CLI runs it. Remove a row from `MODELS.md` to forbid a model. A report loads Mermaid from cdnjs when you open it.
 - **Reads:** this session's Claude Code transcripts on your machine, to count tokens. It saves numbers, agent labels and model names only.
 
 ## Install
@@ -297,7 +297,7 @@ Read this before you run it on a repository you care about.
 
 ## Reports
 
-`scripts/report.py` fills `assets/report.html` from a `report.json` and writes a versioned, single-file HTML report. Screenshots are embedded. Two things load from the network when the report is opened: the JetBrains Mono, Plus Jakarta Sans and Public Sans fonts from Google Fonts, and Mermaid 10.9.1 from cdnjs (pinned with an integrity hash). Offline, the report still reads: plain sequence diagrams stay drawn and interactive, other diagrams show as their Mermaid source.
+`scripts/report.py` fills `assets/report.html` from a `report.json` and writes a versioned, single-file HTML report. Screenshots are embedded. One thing loads from the network when the report is opened: Mermaid 10.9.1 from cdnjs (pinned with an integrity hash). Offline, the report still reads: plain sequence diagrams stay drawn and interactive, other diagrams show as their Mermaid source.
 
 Every delivery opens with a **Why Map**: a diagram of the parts involved, with what was added, changed or removed and the reason for each. The coordinator writes the facts and the page draws the map; on a phone it becomes a list of steps.
 
@@ -325,6 +325,6 @@ They start real agent runs and cost tokens.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Mermaid (MIT) and the JetBrains Mono, Plus Jakarta Sans and Public Sans fonts (SIL OFL 1.1) are loaded at view time and not redistributed here.
+MIT. See [LICENSE](LICENSE). Mermaid (MIT) is loaded at view time and not redistributed here. The report embeds a subset of the Archivo font, under the [SIL Open Font License 1.1](assets/OFL.txt).
 
 Claude, Codex, Gemini, Antigravity and Cursor are products of their owners. This project is not affiliated with or endorsed by them.
