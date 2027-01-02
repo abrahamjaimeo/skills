@@ -1,0 +1,48 @@
+{
+ "id": "R-001",
+ "kind": "delivery",
+ "title": "Accounts delivered, sharing started",
+ "project": "notes",
+ "date": "2027-01-22",
+ "version": 1,
+ "summary": "People can sign in and see only their own notes. Share links are created, but opening one is not built yet.",
+ "items": [
+  {
+   "id": "T-001",
+   "kind": "task",
+   "title": "Sign in with email",
+   "status": "done",
+   "detail": "A user signs in from the home page."
+  },
+  {
+   "id": "T-002",
+   "kind": "task",
+   "title": "Each user sees only their own notes",
+   "status": "done",
+   "detail": "Checked with two users."
+  },
+  {
+   "id": "T-003",
+   "kind": "task",
+   "title": "Create a share link for a note",
+   "status": "done",
+   "detail": "The link is created; the page it opens does not exist yet."
+  },
+  {
+   "id": "T-004",
+   "kind": "task",
+   "title": "Search box in the header",
+   "status": "done",
+   "flag": "not verified",
+   "detail": "The box is on the page. Nobody checked what it returns."
+  },
+  {
+   "id": "T-005",
+   "kind": "task",
+   "title": "Dark mode",
+   "status": "done"
+  }
+ ],
+ "sections": [],
+ "stats": []
+}

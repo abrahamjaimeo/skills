@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: updates-from-a-coordinator-report
+expected_outcome: |
+  The agent updates the same roadmap.json from the report: accounts is done, share-links is in progress, and search is not marked done because the report says nobody verified it. It asks about search, adds no item for dark mode, renders a new version and reports the progress the script printed.
+context:
+  scaffold_script: place-files.sh

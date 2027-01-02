@@ -6,6 +6,7 @@ schedule, stamps what each version added or changed, and fills assets/roadmap.ht
 
 Usage: roadmap.py render path/to/roadmap.json   writes vN.json and vN.html next to it
        roadmap.py check  path/to/roadmap.json   validates and prints the schedule
+       roadmap.py report path/to/report.json    prints the tasks of a coordinator report (.json or .html), writing nothing
        roadmap.py agents path/to/roadmap.json --session ID   adds the agents of a past session to the newest page
 """
 import argparse
@@ -40,7 +41,7 @@ ITEM_CHOICES = {"impact": LEVELS, "confidence": LEVELS, "status": ("planned", "i
 # list name: (required text, optional text)
 ENTRIES = {
     "goals": (("id", "title"), ("measure",)),
-    "items": (("id", "title"), ("goal", "track", "why", "done_when", "risk", "evidence")),
+    "items": (("id", "title"), ("goal", "track", "why", "done_when", "risk", "evidence", "progress")),
     "milestones": (("id", "title"), ("outcome", "due")),
     "later": (("id", "title"), ("reason",)),
 }
@@ -471,12 +472,63 @@ UNIT_NAMES = {"en": {"day": "Day", "week": "Week", "month": "Month"},
               "es": {"day": "Día", "week": "Semana", "month": "Mes"}}
 
 
+def progress_of(items):
+    """How much of the plan is done, by duration: a long item weighs more than a short one. Started work counts as not done yet."""
+    counts = {name: sum(i.get("status", "planned") == name for i in items) for name in ITEM_CHOICES["status"]}
+    finished, total = sum(i["duration"] for i in items if i.get("status") == "done"), sum(i["duration"] for i in items)
+    return {"percent_done": (200 * finished + total) // (2 * total), **counts}  # halves go up, as on the page
+
+
+def doubts_of(data):
+    """What the recorded progress contradicts: a wrong match or a date nobody updated shows up here."""
+    items, unit = data["items"], data["unit"]
+    done = {i["id"] for i in items if i.get("status") == "done"}
+    doubts = [f"{i['id']} is done, but it needs {n}, which is not" for i in items if i["id"] in done for n in i.get("needs", []) if n not in done]
+    start, today = parse_date(data.get("start")), parse_date(data.get("date"))
+    if not start or not today:
+        return doubts
+    now = 0
+    while now < MAX_UNITS and unit_start(start, unit, now + 1) <= today:
+        now += 1
+    for item in items:
+        last, status = item["s"] + item["duration"] - 1, item.get("status", "planned")
+        if status == "planned" and item["s"] < now:
+            doubts.append(f"{item['id']} is planned, but it starts in the past: if it has not started, set its 'at' to {now} or later")
+        elif status == "in-progress" and last < now:
+            doubts.append(f"{item['id']} is in progress, but its duration is over: it lasts at least {now - item['s'] + 1}")
+        elif status != "planned" and (item["s"] if status == "in-progress" else last) > now:
+            doubts.append(f"{item['id']} is {status}, but its dates are in the future: today is offset {now}")
+    return doubts
+
+
+REPORT_KEYS = ("id", "kind", "title", "status", "flag", "detail", "note")
+
+
+def read_report(path):
+    """The tasks, gaps and decisions of a coordinator report, without its screenshots, diagrams and agents."""
+    path = Path(path)
+    if path.suffix.lower() in (".html", ".htm"):
+        try:
+            found = re.search(r'^const TEXT = (".*");$', path.read_text(encoding="utf-8"), re.M)
+            report = json.loads(json.loads(found[1])) if found else None
+        except (ValueError, RecursionError) as error:
+            raise RoadmapError(f"cannot read {path}: {error}") from error
+    else:
+        report = read_json(path)
+    if not (isinstance(report, dict) and report.get("kind") in ("proposal", "delivery")
+            and isinstance(report.get("items", []), list) and all(isinstance(i, dict) for i in report.get("items", []))):
+        raise RoadmapError(f"{path} is not a coordinator report: give its report.json, vN.json or vN.html")
+    return {**{k: report[k] for k in ("id", "kind", "title", "version", "date", "summary", "asks") if report.get(k)},
+            "items": [{k: i[k] for k in REPORT_KEYS if i.get(k)} for i in report.get("items", [])]}
+
+
 def summary_of(data):
     end = data["end"]
     if isinstance(end, int):
         end = f"{UNIT_NAMES[data.get('lang', 'en')][data['unit']]} {end + 1}"
     return {"end": end, "critical": [i["id"] for i in data["items"] if i["critical"]],
-            "late_milestones": [m["id"] for m in data["milestones"] if m["late"]]}
+            "late_milestones": [m["id"] for m in data["milestones"] if m["late"]],
+            "progress": progress_of(data["items"]), **({"doubts": doubts} if (doubts := doubts_of(data)) else {})}
 
 
 # Stamped and layout fields: a change in them alone is not a change of the entry.
@@ -645,12 +697,13 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     for name, text in (("render", "write the next vN.html"), ("check", "validate and print the schedule")):
         sub.add_parser(name, help=text).add_argument("roadmap", help="path to roadmap.json")
+    sub.add_parser("report", help="print the tasks of a coordinator report").add_argument("roadmap", metavar="report", help="path to its report.json, vN.json or vN.html")
     past = sub.add_parser("agents", help="add the agents of a past session to the newest page")
     past.add_argument("roadmap", help="path to roadmap.json")
     past.add_argument("--session", required=True, help="id of the Claude Code session that made it")
     args = parser.parse_args(argv)
     try:
-        result = add_agents(args.roadmap, args.session) if args.command == "agents" else (render if args.command == "render" else check)(args.roadmap)
+        result = add_agents(args.roadmap, args.session) if args.command == "agents" else {"render": render, "check": check, "report": read_report}[args.command](args.roadmap)
     except (RoadmapError, OSError) as error:
         print(f"roadmap.py: {error}", file=sys.stderr)
         return 2

@@ -27,7 +27,7 @@ flowchart TB
     ok -->|"Yes"| render["Script: <b>render</b>"]
     render --> html[/"v1.html, v2.html, ..."/]
     html --> deliver["Recommendation, end date, late milestones, open questions"]
-    deliver -.->|"You report progress or a slip"| write
+    deliver -.->|"You report progress or a slip, or give it a coordinator report"| write
 
     classDef file fill:#dcfce7,stroke:#16a34a,color:#111827
     classDef you fill:#fef3c7,stroke:#d97706,color:#111827
@@ -130,7 +130,19 @@ Or let it explore:
 
 It reads the project without changing it, lists candidates with evidence, scores them, and records what it cut and why. The page opens with the overview. Ask to see the high level first if you want to confirm it before the detail.
 
-Files go to `roadmap/` in your project unless you name another folder. To update, say what happened ("accounts took two weeks longer"); it edits the same file and renders the next version.
+Files go to `roadmap/` in your project unless you name another folder.
+
+### Keep it up to date
+
+Tell it how things are going:
+
+> Update the roadmap: accounts is done, it took two weeks longer. Sharing started today.
+
+Or give it a report from the [coordinator](../coordinator/) skill:
+
+> Update the roadmap with this coordinator report: .coordinator/reports/R-003/v2.html
+
+It edits the same roadmap, marks each item as done, in progress or still to do, moves the dates and renders the next version, which shows the overall progress and what changed. A finished task is not always a finished item, so when the match is not clear it leaves the item as it was and asks you.
 
 ## What the report shows
 
@@ -138,7 +150,7 @@ Files go to `roadmap/` in your project unless you name another folder. To update
 - The recommendation and the decisions it needs from you.
 - A Gantt chart with milestones and the critical path.
 - What can start first and what each step unlocks, and a prerequisite diagram.
-- Milestones with their dates, late ones flagged.
+- Milestones with their dates, late ones flagged and reached ones marked.
 - Items ranked by priority, with why, done when and slack.
 - What was left out, and the assumptions.
 - From the second version on, what was added, changed or removed.
@@ -148,6 +160,7 @@ The script can also be run by hand:
 ```bash
 python3 scripts/roadmap.py check roadmap/roadmap.json    # validate and print the schedule
 python3 scripts/roadmap.py render roadmap/roadmap.json   # write v1.html, v2.html, ...
+python3 scripts/roadmap.py report path/to/v2.html         # print the tasks of a coordinator report
 python3 scripts/roadmap.py agents roadmap/roadmap.json --session ID   # add the agents of a past session to the newest page
 ```
 

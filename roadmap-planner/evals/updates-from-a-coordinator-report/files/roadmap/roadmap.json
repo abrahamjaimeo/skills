@@ -1,0 +1,58 @@
+{
+  "id": "notes-2027",
+  "title": "Notes 2027",
+  "date": "2027-01-04",
+  "overview": {
+    "headline": "Sharing and search for people who already keep notes in the app.",
+    "fits": "Adds accounts, sharing by link and search to the existing notes app.",
+    "use_cases": [
+      "Sign in",
+      "Open a note someone shared",
+      "Find a note by a word in it"
+    ]
+  },
+  "summary": "Accounts first, then sharing, then search.",
+  "start": "2027-01-04",
+  "unit": "week",
+  "capacity": 1,
+  "items": [
+    {
+      "id": "accounts",
+      "title": "User accounts",
+      "priority": 1,
+      "duration": 3,
+      "status": "planned",
+      "done_when": "A user signs in and sees only their notes"
+    },
+    {
+      "id": "share-links",
+      "title": "Share a note by link",
+      "priority": 2,
+      "duration": 3,
+      "needs": [
+        "accounts"
+      ],
+      "status": "planned",
+      "done_when": "A second person opens a note from a link"
+    },
+    {
+      "id": "search",
+      "title": "Search notes",
+      "priority": 3,
+      "duration": 2,
+      "status": "planned",
+      "done_when": "A word finds every note that contains it"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "m-beta",
+      "title": "Sharing beta",
+      "needs": [
+        "share-links"
+      ],
+      "outcome": "A second person opens a shared note",
+      "due": "2027-02-22"
+    }
+  ]
+}

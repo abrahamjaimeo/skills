@@ -211,6 +211,30 @@ class Dates(Base):
         self.assertEqual(roadmap.summary_of(data)["late_milestones"], ["late"])
 
 
+class Progress(Base):
+    def summary(self, *items, **extra):
+        return roadmap.summary_of(plan(*items, **extra)[0])
+
+    def test_progress_weighs_duration(self):
+        found = self.summary(item("a", 3, status="done"), item("b", 2, status="in-progress"), item("c", 3, status="planned"), item("d", 1))
+        self.assertEqual(found["progress"], {"percent_done": 33, "planned": 2, "in-progress": 1, "done": 1})
+        self.assertEqual(self.summary(item("a", status="done"))["progress"]["percent_done"], 100)
+        self.assertEqual(self.summary(item("a", 1, status="done"), item("b", 7))["progress"]["percent_done"], 13)  # 12.5, rounded as the page does
+
+    def test_doubts(self):
+        # week 2 of the plan, on a Wednesday
+        dates = {"start": "2027-01-04", "date": "2027-01-13", "capacity": 5}
+        self.assertEqual(self.summary(item("a", 2, status="done", at=0), item("b", 2, status="in-progress", at=0), item("c", at=1), **dates).get("doubts"), None)
+        found = self.summary(item("late"), item("over", status="in-progress", at=0), item("soon", 3, status="done", at=0),
+                             item("ahead", status="in-progress", at=3), item("child", needs=["late"], status="done", at=1), **dates)["doubts"]
+        for text in ("child is done, but it needs late", "late is planned, but it starts in the past: if it has not started, set its 'at' to 1",
+                     "over is in progress, but its duration is over: it lasts at least 2", "soon is done, but its dates", "ahead is in-progress, but its dates"):
+            self.assertEqual(sum(text in one for one in found), 1, (text, found))
+        self.assertEqual(len(found), 5)
+        self.assertNotIn("doubts", self.summary(item("a")))  # no dates, nothing to compare
+        self.assertNotIn("doubts", self.summary(item("a"), start="2027-03-01", date="2027-01-13"))  # not started yet
+
+
 class Files(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
@@ -234,7 +258,7 @@ class Files(unittest.TestCase):
             code, out, _ = self.run_cli("render", first)
             result = json.loads(out)
             self.assertEqual((code, result["version"], result["changed"]), (0, 1, changed))
-        self.assertEqual(set(result), {"version", "html", "changed", "agents", "end", "critical", "late_milestones"})
+        self.assertEqual(set(result), {"version", "html", "changed", "agents", "end", "critical", "late_milestones", "progress"})
         second = doc(item("a", 3), item("b"), item("new"), start="2027-01-04", milestones=stones)
         self.assertEqual(json.loads(self.run_cli("render", second)[1])["version"], 2)
         data = self.data(2)
@@ -258,6 +282,29 @@ class Files(unittest.TestCase):
         code, out, _ = self.run_cli("check", doc(item("a")))
         self.assertEqual((code, json.loads(out)["items"][0]["slack"]), (0, 0))
         self.assertEqual([p.name for p in self.folder.iterdir()], ["roadmap.json"])
+
+    def test_coordinator_report_from_json_and_page(self):
+        report = {"id": "R-001", "kind": "delivery", "title": "Sharing </script>", "version": 2, "summary": "S", "asks": [],
+                  "items": [{"id": "T-001", "kind": "task", "title": "Sign in", "status": "done", "owner": "sonnet", "was": {"status": "todo"}}],
+                  "sections": [{"id": "s", "title": "Shots", "shots": [{"label": "x", "after": "data:image/png;base64,AAAA"}]}]}
+        source, page = self.folder / "report.json", self.folder / "v2.html"
+        source.write_text(json.dumps(report), encoding="utf-8")
+        page.write_text("<script>\nconst TEXT = " + json.dumps(json.dumps(report)).replace("<", "\\u003c") + ";\nconst D = JSON.parse(TEXT);</script>", encoding="utf-8")
+        expected = {"id": "R-001", "kind": "delivery", "title": "Sharing </script>", "version": 2, "summary": "S",
+                    "items": [{"id": "T-001", "kind": "task", "title": "Sign in", "status": "done"}]}
+        for path in (source, page):
+            self.assertEqual(roadmap.read_report(path), expected)
+        for name, text in (("other.html", "<p>hello</p>"), ("other.json", json.dumps(doc(item("a")))), ("list.json", "[]")):
+            (self.folder / name).write_text(text, encoding="utf-8")
+            with self.assertRaisesRegex(roadmap.RoadmapError, "not a coordinator report"):
+                roadmap.read_report(self.folder / name)
+
+    def test_coordinator_page_is_still_readable(self):
+        """Both skills live in this repository: a change in the coordinator's page that breaks the reading must fail here."""
+        template = Path(__file__).resolve().parents[2] / "coordinator" / "assets" / "report.html"
+        if not template.is_file():
+            self.skipTest("coordinator is not beside this skill")
+        self.assertRegex(template.read_text(encoding="utf-8"), r"(?m)^const TEXT = /\*REPORT_DATA\*/null;$")
 
     def test_symlinked_version_file_is_refused(self):
         target = self.folder / "target.txt"

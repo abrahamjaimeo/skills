@@ -79,6 +79,7 @@ Write a link for **every** direct connection between two parts, in the direction
 | `confidence` | `high`, `medium` or `low`: how sure we are that the item is needed and understood. It says nothing about the duration. |
 | `needs` | Ids of items that must finish first. Only real dependencies, not preferences. |
 | `status` | `planned`, `in-progress` or `done`. |
+| `progress` | For an item with progress: what is finished, what is missing and who or what says so, for example `Report R-003 v2: T-021 and T-022 done; the export is missing`. |
 | `source` | `given` (the user named it) or `proposed` (you added it). |
 | `at` | 0-based offset in units from the start that pins the item: `0` is the first unit. For the real start of started work, an outside date or, when updating, to keep planned work out of the past. It is an exact start, not "not before". |
 | `risk` | What could go wrong. |
@@ -133,6 +134,8 @@ Never write these.
 - **Slack**: how many units an item can slip without moving the end, counting both what depends on it and the next item in its lane. **Critical** means slack 0.
 - **Waves**: wave 1 has no prerequisites; wave n has a longest prerequisite chain of n items.
 - **Milestone date and lateness.**
+- **Progress**, in `progress`: how many items are done, in progress and planned, and `percent_done`, the share of the total duration that belongs to done items.
+- **Doubts**, in `doubts`, only when there are any: a done item whose prerequisite is not done; and, with `start` and `date`, a planned item in the past, an item in progress whose duration is over, or progress dated in the future.
 
 ## Errors
 

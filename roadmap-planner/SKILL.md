@@ -1,7 +1,7 @@
 ---
 name: roadmap-planner
 description: >-
-  Builds a roadmap with prioritized items, prerequisites and milestones, computes its schedule and renders an HTML report with a Gantt chart. Takes the roadmap the user gives plus their guidelines, or explores a project, proposes ideas and decides what matters most. Use whenever the user asks for a "roadmap", to "plan the next quarter", "what should we build next", to prioritize a backlog over time, to update a roadmap after progress or a slip, asks for a "high-level roadmap" or "roadmap de alto nivel", or says "hazme un roadmap", "explora y propón un roadmap", "planea el próximo trimestre", "qué deberíamos construir después". Do not use it to execute the work, create tickets, or break a single feature down into tasks.
+  Builds a roadmap with prioritized items, prerequisites and milestones, computes its schedule and renders an HTML report with a Gantt chart. Takes the roadmap the user gives plus their guidelines, or explores a project, proposes ideas and decides what matters most. Use whenever the user asks for a "roadmap", to "plan the next quarter", "what should we build next", to prioritize a backlog over time, to update a roadmap with its progress or a slip, told in words or taken from a coordinator report, asks for a "high-level roadmap" or "roadmap de alto nivel", or says "hazme un roadmap", "explora y propón un roadmap", "planea el próximo trimestre", "qué deberíamos construir después", "actualiza el roadmap, este es el progreso". Do not use it to execute the work, create tickets, or break a single feature down into tasks.
 license: MIT
 ---
 
@@ -74,11 +74,14 @@ Use the folder the user names, else `roadmap/` in the project.
 
 Edit the same `roadmap.json`; keep every existing `id`, because versions are compared by id. Leave the `v*.json` and `v*.html` files in place: they are the history. If it has no `overview`, or `check` says its `parts` miss a `why` or a link, add them first. Then, if the folder has no `v*.html` yet, render before the other edits so there is something to compare with.
 
+- Progress comes from what the user says or from a **coordinator report**. For a report, read `references/progress.md` and follow it.
+- **Mark an item `done` only when the source says it is finished.** In doubt, keep its `status` and put the question in `asks`, naming the item. Silence about an item changes nothing.
+- On every item whose progress you touch, write `progress`: what is finished, what is missing and who or what says so.
 - Record progress with `status`, and set `at` to the real start of every done or in-progress item.
 - `duration` is the item's whole length from that start: what it took if done, the new estimate if it slipped.
 - If started work really overlapped its prerequisite, remove that `needs` link. If the overlap breaks `capacity`, use the nearest valid offset and record the real start in `assumptions`.
-- Run `check`: no planned item, pinned or not, may start in the past. Set its `at` to the current offset or later.
-- Change `date`, then render. Report what moved: old and new end, newly late milestones.
+- Run `check` and resolve every line of `doubts`, which lists progress that contradicts the plan or the calendar. Correct the fact that is wrong; never mark an item `done` or move a date only to silence a line. No planned item, pinned or not, may start in the past. Set its `at` to the current offset or later.
+- Change `date` before `check`, then render. Report `percent_done` from `progress` (by duration, finished items only), what is done, in progress and still to do, and what moved: old and new end, newly late milestones.
 
 ## Delivery message
 
@@ -93,4 +96,5 @@ Use the values the script printed; do not compute dates yourself. `end` is the d
 | Read | When |
 |---|---|
 | `references/roadmap-json.md` | Before writing or editing `roadmap.json`, or when `check` reports an error |
+| `references/progress.md` | The user gives a coordinator report to update a roadmap |
 | `references/explore.md` | The user asks you to find or propose what goes in |
