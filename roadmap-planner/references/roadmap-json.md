@@ -104,7 +104,7 @@ Write a link for **every** direct connection between two parts, in the direction
 
 ## agents
 
-Optional: who did the work, for the page behind the **Agents** button. Without it that page says the agents were not recorded. Never put usage anywhere else in the roadmap, and never invent a number or a link.
+Who did the work, for the page behind the **Agents** button. `render` fills it from the Claude Code session: you, with your model, tokens and time, and every agent you started for this roadmap. It adds them to `vN.json`, never to this file. Alone, write nothing here. If you started agents, write one entry for each with the description you gave it as `name`, so that its result (`did`), review `verdict` and links are added to what was measured; `render` names those still without one in `agents_without_result`. Add in full what the session cannot show, such as a run of another vendor. Never put usage anywhere else in the roadmap, and never invent a number or a link.
 
 ```json
 "agents": {

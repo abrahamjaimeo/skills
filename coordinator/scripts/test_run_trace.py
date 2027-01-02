@@ -72,6 +72,12 @@ class TraceTest(unittest.TestCase):
         self.assertEqual((row["start_context"], row["peak_context"]), (1000, 3000))
         self.assertTrue(row["finished"])
 
+    def test_a_notice_of_claude_code_does_not_replace_the_model(self):
+        notice = line("assistant", 2, id="m2", model="<synthetic>", content=[], usage={"input_tokens": 0, "output_tokens": 0})
+        self.agent("a", [reply(1, 1, 1000, tool=False), notice], description="T-001 build")
+        self.call(run_trace, "--session", "s1")
+        self.assertEqual(json.loads(self.saved())["agents"][1]["model"], "sonnet")
+
     def test_time_starts_at_the_first_message(self):
         """An agent's transcript opens with a line dated when the session started."""
         early = json.dumps({"type": "attachment", "timestamp": "2026-01-01T09:00:00Z"})

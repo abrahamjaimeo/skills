@@ -1,7 +1,7 @@
 {
   "name": "coordinator",
   "displayName": "Coordinator",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Plans multi-task engineering work, delegates it to other agents, has a different model review every result, and reports. Uses many times the tokens of a single agent.",
   "author": {
     "name": "abrahamjaimeo",

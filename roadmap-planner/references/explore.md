@@ -29,7 +29,7 @@ Skip what does not exist, and say which sources you could not read.
 
 ## Record who explored
 
-If you started agents, add them to `agents` in `roadmap.json` (`references/roadmap-json.md`): yourself, and one entry per agent with what it found in one line and its model. Copy tokens and minutes from what the agent tool returned; leave out what it did not show. The page draws them behind its Agents button. Without agents, leave `agents` out.
+`render` reads your agents, their model, tokens and time from the session by itself. Only you know what each one found: start each agent with a short description of its question ("explore: unfinished billing work"), and add one entry per agent to `agents` in `roadmap.json`, with that description as `name` and what it found in one line as `did` (`references/roadmap-json.md`).
 
 ## Candidates
 

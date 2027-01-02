@@ -25,6 +25,7 @@ import zlib
 from collections import Counter
 from pathlib import Path
 
+import agent_map
 from models import DEFAULT_MODEL, MODELS
 
 PROVIDERS_LABEL = "Providers used"  # a stat of older reports; it now lives in the Agents view
@@ -50,7 +51,7 @@ CHART_VALUE_MAX = 1e300
 MAP_STATES = ("added", "changed", "removed", "same")
 MAP_LANES_MAX, MAP_NODES_MAX, MAP_EDGES_MAX = 5, 12, 24
 AGENTS_FILE = "agents.json"
-NO_AGENTS = "this delivery has no agents.json, so its Agents view is empty: run agent_map.py on the report's folder (references/reports.md)"
+NO_AGENTS = "this delivery has no agents.json and this session shows no agents, so its Agents view is empty: run agent_map.py on the report's folder with --session (references/reports.md)"
 NO_WHY_MAP = "this delivery has finished tasks and no Why Map: add a section with 'why_map' (references/reports.md)"
 AGENT_KINDS = ("coordinator", "scout", "vote", "build", "review", "fix", "integrate", "sweep", "other")
 AGENT_CHOICES = {"kind": AGENT_KINDS, "verdict": ("pass", "changes"), "state": ("failed", "unfinished")}
@@ -545,6 +546,20 @@ def write_whole(path, text):
         temp.unlink(missing_ok=True)
 
 
+def map_agents(folder):
+    """Who did what, when the step that records it was skipped. A problem there must not stop the report."""
+    root = folder.resolve().parent.parent
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not session or not (root / "LEDGER.md").is_file():
+        return None
+    try:
+        found = agent_map.measured(root, session)
+        return None if agents_errors(found) or not any("tokens" in a for a in found["agents"]) else found
+    except Exception as error:
+        print(f"report.py: the agents could not be read: {error!r}", file=sys.stderr)
+        return None
+
+
 def render(report_path, out_dir=None):
     """Read report.json, write vN.json and vN.html, return their paths and the version."""
     report_path = Path(report_path)
@@ -559,6 +574,11 @@ def render(report_path, out_dir=None):
         refuse_symlink(out_dir / f"v{last}.json")
     previous = read_json(out_dir / f"v{last}.json") if last else None
     data = build(report, previous, report_path.parent, datetime.date.today().isoformat())
+    guessed = []
+    if data is not previous and not data.get("agents"):  # the step that records them was skipped
+        if found := map_agents(report_path.parent) or (previous or {}).get("agents"):
+            data["agents"] = found
+            guessed = [a["name"] for a in found["agents"] if not a.get("did")]
     json_path = out_dir / f"v{data['version']}.json"
     html_path = out_dir / f"v{data['version']}.html"
     for path in (json_path, html_path):
@@ -567,6 +587,8 @@ def render(report_path, out_dir=None):
     write_whole(json_path, json.dumps(data, ensure_ascii=False, indent=1))
     write_whole(html_path, page)
     warnings = [NO_WHY_MAP] * lacks_why_map(data) + [NO_AGENTS] * (data["kind"] == "delivery" and not data.get("agents"))
+    if guessed and data["kind"] == "delivery":
+        warnings.append(f"agents read from this session, {len(guessed)} without a result: run agent_map.py on the report's folder, write their 'did' and render again")
     return {"version": data["version"], "unchanged": data is previous,
             "json": str(json_path), "html": str(html_path), **({"warning": " | ".join(warnings)} if warnings else {})}
 

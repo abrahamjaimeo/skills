@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ledger_store import LedgerError, all_items, load, resolve_root, section_text, write_atomic
-from run_trace import MODULE_LABEL, claude_rows, parse_time, vendor_rows
+from run_trace import MODULE_LABEL, claude_rows, coordinator_start, parse_time, vendor_rows
 
 DID_MAX = 280
 # The first pattern that fits the label wins; a label with a task id and none of these words is a build.
@@ -177,6 +177,17 @@ def keep_words(new, path):
     return new
 
 
+def measured(root, session, since=None):
+    """Agents and tasks of this session's run; without a transcript the coordinator stands there without numbers."""
+    since = since or coordinator_start(session)
+    claude, vendors = claude_rows(session, since, datetime.now(timezone.utc)), vendor_rows(root, session, since)
+    return describe(root, claude, vendors)
+
+
+def without_result(found):
+    return [f"{a['id']} ({a['name']})" for a in found["agents"] if not a.get("did")]
+
+
 def main(argv=None):
     """Write agents.json and name the agents whose result is still missing."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -184,15 +195,14 @@ def main(argv=None):
     parser.add_argument("--root")
     parser.add_argument("--project")
     parser.add_argument("--session", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""))
-    parser.add_argument("--since", help="ISO time; use it when the session also did other work")
+    parser.add_argument("--since", help="ISO time; default: when this session first loaded the coordinator skill")
     args = parser.parse_args(argv)
     try:
         root = resolve_root(args)
         if not (root / "LEDGER.md").is_file():
             raise LedgerError(f"no ledger at {root}; run ledger.py init first")
-        since = parse_time(args.since) if args.since else None
-        found = describe(root, claude_rows(args.session, since, datetime.now(timezone.utc)), vendor_rows(root, args.session, since))
         path = Path(args.folder) / "agents.json"
+        found = measured(root, args.session, parse_time(args.since) if args.since else None)
         path.parent.mkdir(parents=True, exist_ok=True)
         found = keep_words(found, path)
         write_atomic(path, json.dumps(found, ensure_ascii=False, indent=1) + "\n")
@@ -200,7 +210,7 @@ def main(argv=None):
         print(f"error: {' '.join(str(error).split())}", file=sys.stderr)
         return 2
     print(f"saved: {path} ({len(found['agents'])} agents, {len(found['tasks'])} tasks)")
-    if missing := [f"{a['id']} ({a['name']})" for a in found["agents"] if not a.get("did")]:
+    if missing := without_result(found):
         print("no result in the ledger, write one line in 'did' for: " + "; ".join(missing))
     return 0
 

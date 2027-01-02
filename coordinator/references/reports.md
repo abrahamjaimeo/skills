@@ -111,7 +111,7 @@ You do not style anything.
 
 The **Agents** button, beside Light and Dark, opens a page over the report with how the work was made: every agent, what it did, its model, tokens and time, who checked it and what had to be repeated, as a network and as a constellation. "Back" returns to the report. Usage lives only there: **never put tokens, agents, elapsed time, models or vendors in `stats`**.
 
-In a delivery, run this before the final render, with the same `--since` as `run_trace.py` when the session also did other work:
+In a delivery, run this before the final render, with the same `--since` as `run_trace.py` if you gave it one:
 ```bash
 python3 $CO/agent_map.py <ledger>/reports/R-001
 ```
@@ -122,7 +122,7 @@ Then complete by hand only what it lists as missing: `did`, one line per agent w
 - add the ids of the agents whose result it used to `from`;
 - add a one-sentence `summary`.
 
-Leave out what nobody recorded; the page says "not recorded" or "not measured". Never fill in a number, a verdict or a link you did not see. A report without `agents.json` shows a page that says its agents were not recorded.
+Leave out what nobody recorded; the page says "not recorded" or "not measured". Never fill in a number, a verdict or a link you did not see. Without `agents.json`, `report.py` reads the agents of the current session by itself, in a proposal too, but their results are missing. For a report made in an earlier session, pass `--session`.
 
 Name `owner` and `reviewer` of every item as in `MODELS.md` (`codex`, `sonnet`, `gemini/pro`).
 

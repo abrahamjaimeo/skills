@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -9,6 +10,8 @@ import unittest
 from pathlib import Path
 
 import roadmap
+
+os.environ.pop("CLAUDE_CODE_SESSION_ID", None)  # these tests have no session of their own
 
 EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "roadmap.json"
 
@@ -231,7 +234,7 @@ class Files(unittest.TestCase):
             code, out, _ = self.run_cli("render", first)
             result = json.loads(out)
             self.assertEqual((code, result["version"], result["changed"]), (0, 1, changed))
-        self.assertEqual(set(result), {"version", "html", "changed", "end", "critical", "late_milestones"})
+        self.assertEqual(set(result), {"version", "html", "changed", "agents", "end", "critical", "late_milestones"})
         second = doc(item("a", 3), item("b"), item("new"), start="2027-01-04", milestones=stones)
         self.assertEqual(json.loads(self.run_cli("render", second)[1])["version"], 2)
         data = self.data(2)

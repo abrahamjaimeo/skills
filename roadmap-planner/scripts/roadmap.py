@@ -6,6 +6,7 @@ schedule, stamps what each version added or changed, and fills assets/roadmap.ht
 
 Usage: roadmap.py render path/to/roadmap.json   writes vN.json and vN.html next to it
        roadmap.py check  path/to/roadmap.json   validates and prints the schedule
+       roadmap.py agents path/to/roadmap.json --session ID   adds the agents of a past session to the newest page
 """
 import argparse
 import calendar
@@ -19,6 +20,8 @@ import re
 import secrets
 import sys
 from pathlib import Path
+
+import run_agents
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "roadmap.html"
 DATA_MARK = "/*ROADMAP_DATA*/null"
@@ -550,28 +553,84 @@ def computed(path):
         raise RoadmapError(f"dates run past the calendar: {error}") from error
 
 
+PLANNER_DID = {"en": "Wrote this roadmap: {items} items, {milestones} milestones and {later} left for later.{alone}",
+               "es": "Escribió este roadmap: {items} elementos, {milestones} hitos y {later} para después.{alone}"}
+ALONE = {"en": " Worked alone, without starting other agents.", "es": " Trabajó solo, sin lanzar otros agentes."}
+
+
+def agents_of(data, folder, session, earlier, now=None):
+    """What the page behind the Agents button shows: measured from the session, in the planner's words where it wrote some."""
+    try:
+        recorded = run_agents.record(folder, session, now)
+    except Exception as error:  # a transcript in a format this version does not know must not stop the roadmap
+        print(f"roadmap.py: the agents could not be read: {error!r}", file=sys.stderr)
+        recorded = None
+    found = run_agents.combine(recorded, data.get("agents"), earlier)
+    if recorded:
+        lang, main = data.get("lang", "en"), found["agents"][0]
+        main.setdefault("did", PLANNER_DID[lang].format(items=len(data["items"]), milestones=len(data["milestones"]), later=len(data.get("later", [])),
+                                                        alone=ALONE[lang] if len(found["agents"]) == 1 else ""))
+        for one in found["agents"][1:]:  # the same role in an earlier session
+            if one["kind"] == "coordinator" and one["name"] == main["name"]:
+                one["name"] += f" · v{data['version'] - 1}"
+    if found and agents_errors(found):
+        return data.get("agents")
+    return found
+
+
+def newest_version(folder):
+    """Number and data of the last version made in a folder."""
+    last = max((int(m[1]) for f in folder.iterdir() if (m := re.fullmatch(r"v([1-9]\d*)\.json", f.name))), default=0)
+    previous = read_json(folder / f"v{last}.json") if last else None
+    if previous is not None and not (isinstance(previous, dict) and {"hash", "versions", "items", "milestones"} <= set(previous)):
+        raise RoadmapError(f"{folder / f'v{last}.json'} is not a roadmap version; use a folder of its own")
+    return last, previous
+
+
+def write_version(folder, data):
+    page = render_html(data)
+    write_whole(folder / f"v{data['version']}.html", page)
+    write_whole(folder / f"v{data['version']}.json", json.dumps(data, ensure_ascii=False, indent=1))  # last: it marks the version as made
+
+
+def told(data):
+    """How many agents the page shows, and which of them still miss a line on what they found."""
+    agents = (data.get("agents") or {}).get("agents", [])
+    silent = [a["name"] for a in agents if not a.get("did")]
+    return {"agents": len(agents), **({"agents_without_result": silent} if silent else {})}
+
+
 def render(path):
     path = Path(path)
     source, data = computed(path)
     digest = hashlib.sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
-    found = [int(m[1]) for f in path.parent.iterdir() if (m := re.fullmatch(r"v([1-9]\d*)\.json", f.name))]
-    last = max(found, default=0)
-    previous = read_json(path.parent / f"v{last}.json") if last else None
-    if previous is not None and not (isinstance(previous, dict) and {"hash", "versions", "items", "milestones"} <= set(previous)):
-        raise RoadmapError(f"{path.parent / f'v{last}.json'} is not a roadmap version; use a folder of its own")
+    last, previous = newest_version(path.parent)
     changed = previous is None or previous["hash"] != digest
     if changed:
         data = stamp_versions(data, previous, last + 1, datetime.date.today().isoformat())
         data["hash"] = digest
+        now = datetime.datetime.now(datetime.timezone.utc)
+        if agents := agents_of(data, path.parent, os.environ.get("CLAUDE_CODE_SESSION_ID", ""), (previous or {}).get("agents"), now):
+            data["agents"] = agents
+        write_version(path.parent, data)
     else:
         data = previous
-    html_path = path.parent / f"v{data['version']}.html"
-    if changed or not html_path.is_file():
-        page = render_html(data)
-        write_whole(html_path, page)
-    if changed:  # the data file goes last: it is what marks the version as made
-        write_whole(path.parent / f"v{data['version']}.json", json.dumps(data, ensure_ascii=False, indent=1))
-    return {"version": data["version"], "html": str(html_path), "changed": changed, **summary_of(data)}
+        if not (path.parent / f"v{last}.html").is_file():
+            write_whole(path.parent / f"v{last}.html", render_html(data))
+    return {"version": data["version"], "html": str(path.parent / f"v{data['version']}.html"), "changed": changed, **told(data), **summary_of(data)}
+
+
+def add_agents(path, session):
+    """Draw the newest version again with the agents of the session that made it; the plan stays as it was."""
+    folder = Path(path).parent
+    last, data = newest_version(folder)
+    if not last:
+        raise RoadmapError(f"no version in {folder}; render it first")
+    if not run_agents.record(folder, session):
+        raise RoadmapError(f"session {session!r} has no transcript here that shows work on {folder}")
+    data["agents"] = agents_of({**data, "agents": None}, folder, session, data.get("agents"))
+    write_version(folder, data)
+    return {"version": last, "html": str(folder / f"v{last}.html"), **told(data)}
 
 
 def check(path):
@@ -586,9 +645,12 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     for name, text in (("render", "write the next vN.html"), ("check", "validate and print the schedule")):
         sub.add_parser(name, help=text).add_argument("roadmap", help="path to roadmap.json")
+    past = sub.add_parser("agents", help="add the agents of a past session to the newest page")
+    past.add_argument("roadmap", help="path to roadmap.json")
+    past.add_argument("--session", required=True, help="id of the Claude Code session that made it")
     args = parser.parse_args(argv)
     try:
-        result = (render if args.command == "render" else check)(args.roadmap)
+        result = add_agents(args.roadmap, args.session) if args.command == "agents" else (render if args.command == "render" else check)(args.roadmap)
     except (RoadmapError, OSError) as error:
         print(f"roadmap.py: {error}", file=sys.stderr)
         return 2

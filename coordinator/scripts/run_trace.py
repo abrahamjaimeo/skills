@@ -67,7 +67,8 @@ def agent_row(path, label, since, current):
         if row.get("type") == "assistant" and isinstance(message.get("usage"), dict):
             # One reply is written as several lines with the same id; the last has the totals.
             usage[message.get("id")] = message["usage"]
-            model = message.get("model", model)
+            if message.get("model") != "<synthetic>":  # a notice of Claude Code itself, not a reply of the model
+                model = message.get("model", model)
         elif row.get("type") == "user":
             calls_tool = True  # the agent still owes a reply
     if not usage:
@@ -82,6 +83,31 @@ def agent_row(path, label, since, current):
             "minutes": round((max(times) - min(times)).total_seconds() / 60, 1),
             "quiet_minutes": round((current - max(times)).total_seconds() / 60, 1),
             "started": min(times).isoformat(), "finished": not calls_tool}
+
+
+def coordinator_start(session):
+    """When the request that first loaded this skill was made; the session may have done other work before. None if unknown."""
+    if not re.fullmatch(r"[\w-]+", session):
+        return None
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+    for path in home.glob(f"*/{session}.jsonl"):
+        asked = None
+        for row in read_lines(path):
+            content = row["message"].get("content") if isinstance(row.get("message"), dict) else None
+            blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+            kinds = {b.get("type") for b in blocks}
+            if not isinstance(row.get("timestamp"), str):
+                continue
+            if row.get("type") == "user" and not row.get("isMeta") and "tool_result" not in kinds:
+                asked = row["timestamp"]
+                text = content if isinstance(content, str) else " ".join(str(b.get("text", "")) for b in blocks)
+                if re.search(r"<command-name>/?(?:[\w-]+:)?coordinator</command-name>", text):
+                    return parse_time(asked)
+            for block in blocks:
+                skill = str((block.get("input") or {}).get("skill", "")) if block.get("name") == "Skill" else ""
+                if skill.split(":")[-1] == "coordinator":
+                    return parse_time(asked or row["timestamp"])
+    return None
 
 
 def claude_rows(session, since, current):
@@ -230,14 +256,14 @@ def main(argv=None):
     parser.add_argument("--root")
     parser.add_argument("--project")
     parser.add_argument("--session", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""))
-    parser.add_argument("--since", help="ISO time; use it when the session also did other work")
+    parser.add_argument("--since", help="ISO time; default: when this session first loaded the coordinator skill")
     args = parser.parse_args(argv)
     try:
         root = resolve_root(args)
         if not (root / "LEDGER.md").is_file():
             raise LedgerError(f"no ledger at {root}; run ledger.py init first")
         current = datetime.now(timezone.utc)
-        since = parse_time(args.since) if args.since else None
+        since = parse_time(args.since) if args.since else coordinator_start(args.session)
         limits = settings(root)
         claude = claude_rows(args.session, since, current)
         vendors = vendor_rows(root, args.session, since)

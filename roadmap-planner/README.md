@@ -97,6 +97,7 @@ Your priorities stay as you wrote them. The reply tells you which item has to wa
 ## What it runs, writes and sends
 
 - **Runs:** `scripts/roadmap.py`, Python standard library only, no network.
+- **Reads:** the transcript that Claude Code keeps on your computer for the current session, only to record which agents made the roadmap: their names, models, tokens and times, never what they read or wrote. That goes into the page, behind the Agents button.
 - **Writes:** only in the roadmap folder, `roadmap/` by default.
 - **Sends:** when it explores, it may do web searches for market facts, without private project details. If you ask for Gemini, it passes small questions to Google's `agy` CLI through the coordinator skill. Nothing else leaves Claude Code.
 
@@ -147,6 +148,7 @@ The script can also be run by hand:
 ```bash
 python3 scripts/roadmap.py check roadmap/roadmap.json    # validate and print the schedule
 python3 scripts/roadmap.py render roadmap/roadmap.json   # write v1.html, v2.html, ...
+python3 scripts/roadmap.py agents roadmap/roadmap.json --session ID   # add the agents of a past session to the newest page
 ```
 
 The file format is in [references/roadmap-json.md](references/roadmap-json.md). A sample is in [examples/roadmap.json](examples/roadmap.json).

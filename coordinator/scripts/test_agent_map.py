@@ -1,8 +1,10 @@
 """Tests for agent_map.py: who did what is read from the ledger and the transcripts, never guessed."""
 
 import json
+import os
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 import agent_map
 import ledger_store
@@ -90,6 +92,32 @@ class AgentMapTest(Base):
         self.assertEqual(agent_map.main([str(folder), "--root", str(self.root), "--session", ""]), 0)
         again = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual((again["agents"][0]["did"], again["summary"]), ("Led the work.", "One run."))
+
+    def test_a_report_reads_the_agents_itself_from_the_request_that_loaded_the_skill(self):
+        self.task()
+        home, folder = self.root.parent / "claude", self.root / "reports" / "R-001"
+        logs = home / "projects" / "p" / "sess"
+        (logs / "subagents").mkdir(parents=True)
+        folder.mkdir(parents=True)
+
+        def line(kind, minute, content, **message):
+            return json.dumps({"type": kind, "timestamp": (START + timedelta(minutes=minute)).isoformat(), "message": {"content": content, **message}})
+
+        def reply(minute, *blocks):
+            return line("assistant", minute, list(blocks), id=f"m{minute}", model="claude-opus", usage={"input_tokens": 100, "output_tokens": 0})
+        skill = {"type": "tool_use", "name": "Skill", "input": {"skill": "coordinator"}}
+        logs.with_suffix(".jsonl").write_text("\n".join([line("user", 0, "a roadmap"), reply(1), line("user", 5, "build it"), reply(6, skill), reply(7)]), encoding="utf-8")
+        for ident, label, minute in (("aa", "explore: docs", 1), ("bb", "T-001 build", 8)):
+            (logs / "subagents" / f"agent-{ident}.jsonl").write_text(reply(minute), encoding="utf-8")
+            (logs / "subagents" / f"agent-{ident}.meta.json").write_text(json.dumps({"description": label}), encoding="utf-8")
+        (folder / "report.json").write_text(json.dumps({"id": "R-001", "title": "T", "kind": "delivery", "summary": "S", "items": []}), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(home), "CLAUDE_CODE_SESSION_ID": "sess"}):
+            told = report.render(folder / "report.json")
+            again = report.render(folder / "report.json")
+        found = json.loads((folder / "v1.json").read_text(encoding="utf-8"))["agents"]
+        self.assertEqual([(a["name"], a["tokens"]) for a in found["agents"]], [("coordinator", 200), ("T-001 build", 100)])
+        self.assertIn("without a result", told["warning"])
+        self.assertTrue(again["unchanged"])
 
 
 if __name__ == "__main__":

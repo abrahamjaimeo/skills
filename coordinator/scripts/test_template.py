@@ -24,6 +24,8 @@ from pathlib import Path
 import report
 from test_report import JPEG, OTHER_PNG, PNG, why_map
 
+os.environ.pop("CLAUDE_CODE_SESSION_ID", None)  # the pages drawn here must not take in the agents of a real session
+
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome",
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             "/Applications/Chromium.app/Contents/MacOS/Chromium")
@@ -611,7 +613,7 @@ class TemplateTest(unittest.TestCase):
     def test_a_report_without_agents_says_so(self):
         js = self.open(self.report({"items": [{"id": "T-1", "title": "A", "owner": "codex"}]}))
         text = js("document.getElementById('open-agents').click(); return document.querySelector('.agents-view').innerText")
-        self.assertIn("did not record its agents", text)
+        self.assertIn("Nobody recorded which agents", text)
         self.assertIn("codex", text)
 
     def test_ticking_a_decision_updates_the_open_count(self):
@@ -626,7 +628,9 @@ class TemplateTest(unittest.TestCase):
                 self.assertLessEqual(js("return document.querySelector('main').getBoundingClientRect().width"), 1920)
 
     def test_changing_the_width_raises_no_script_error(self):
-        agents = {"agents": [{"id": "m", "name": "coordinator", "kind": "coordinator"}, {"id": "b", "name": "T-1 build", "kind": "build", "parent": "m", "from": ["m"], "task": "T-1"}],
+        words = {"did": "Wrote this roadmap: 12 items, 4 milestones and 3 left for later.", "model": "claude-opus", "tokens": 120000, "minutes": 8}
+        agents = {"agents": [{"id": "m", "name": "coordinator", "kind": "coordinator", **words}, {"id": "b", "name": "T-1 build", "kind": "build", "parent": "m", "from": ["m"], "task": "T-1", **words},
+                             {"id": "c", "name": "Earlier planner", "kind": "coordinator", **words}],
                   "tasks": [{"id": "T-1", "title": "Export"}]}
         chart = {"type": "line", "labels": ["a", "b"], "series": [{"values": [1, 2]}]}
         pages = [Path(self.report({"agents": agents, "sections": [{"id": "s-why", "title": "Why", "why_map": why_map(), "chart": chart}]}))]

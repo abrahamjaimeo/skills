@@ -51,7 +51,7 @@ For each `roadmap.json`:
    - an important item waiting behind a minor one: a prerequisite already inherits the priority of what it unblocks, so look for a pin, `capacity` or a `needs` link that is not real. In given mode the user's priorities stay as written.
 
    Change the plan, then check again. Never shorten a duration or delete a real prerequisite to make a date fit; an honest late flag is the result.
-7. **Render.** `python3 $RP render <folder>/roadmap.json` writes `v1.html`, `v2.html` and so on beside it, and prints one JSON line with `html`, `end`, `critical` and `late_milestones`. Unchanged data makes no new version.
+7. **Render.** `python3 $RP render <folder>/roadmap.json` writes `v1.html`, `v2.html` and so on beside it, and prints one JSON line with `html`, `end`, `critical` and `late_milestones`. Unchanged data makes no new version. It also records who made the roadmap, for the page's **Agents** button. If it prints `agents_without_result`, add what each of those agents found (`references/roadmap-json.md`, "agents") and render again. If it prints `"agents": 0`, say so in your reply.
 8. **Look**: open the `file://` path of the page in any browser tool or headless Chrome and look at the whole page: names readable, milestones where you expect them. If you cannot, say the page was not looked at.
 9. **Deliver.**
 

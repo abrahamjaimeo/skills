@@ -262,6 +262,7 @@
   .ag-stats .warn, .ag-stats .warn b { color: var(--warn-ink); } .ag-stats .bad, .ag-stats .bad b { color: var(--danger-ink); }
   .ag-stats u { margin-top: 2px; font-weight: 600; text-underline-offset: 3px; } .ag-stats button:hover { box-shadow: 0 0 0 1px currentColor; }
   .ag-panel { margin-bottom: 32px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.agents-view.solo :is(.ag-tools,.ag-info){display:none!important}
   .ag-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px; border-bottom: 1px solid var(--line); }
   .ag-tools .seg button, .ag-tools .theme-btn { min-width: 40px; height: 36px; justify-content: center; }
   .ag-legend { display: flex; flex: 1 1 280px; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
@@ -868,20 +869,20 @@ Object.assign(ICONS, {agents: "M12 8a3 3 0 100-6 3 3 0 000 6zM5 22a3 3 0 100-6 3
   review: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7zM15 12a3 3 0 11-6 0 3 3 0 016 0z", fix: "M21 12a9 9 0 11-2.6-6.4L21 8M21 3v5h-5",
   integrate: "M6 9a3 3 0 100-6 3 3 0 000 6zM18 21a3 3 0 100-6 3 3 0 000 6zM6 9v12M6 9a9 9 0 009 9", sweep: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", other: "M12 5v14M5 12h14"});
 const AGENT_WORDS = {
-  en: {agents: "Agents", title: "How this was made", back: "Back", none: "This report did not record its agents, so there is nothing to draw. Reports made from now on do.", providers: "Who worked and reviewed, from the list of tasks:",
+  en: {agents: "Agents", title: "How this was made", back: "Back", none: "Nobody recorded which agents made this report, so there is nothing to draw. That happens when it was made with an earlier version of the skill, or outside Claude Code.", providers: "Who worked and reviewed, from the list of tasks:",
     network: "Network", stars: "Constellation", view: "View", replay: "Replay", out: "Zoom out", in: "Zoom in", fit: "Fit", diagram: "Diagram of the agents", missing: "result not recorded", noTokens: "tokens not measured",
     coordinator: "Coordinates", scout: "Explore", vote: "Decide", build: "Build", review: "Review", fix: "Fix", sweep: "Search for gaps", integrate: "Put together", other: "Other work", gaps: "Close gaps", modules: "Modules", whole: "module",
     round: "round", rounds: "rounds", pass: "Approved", changes: "Asked for changes", failed: "Failed", bad: "Failed or stopped", unfinished: "Did not finish", again: "Back to work", stopped: "stopped", closes: "closes",
     works: "Works", loop: "Repeats after a review", bigger: "Bigger = more tokens", tap: "Select an agent to see who it worked with.",
-    sAgents: "agents worked", sTokens: "tokens used", sPart: "tokens, without the {n} agents not measured", sTime: "from start to end", sReviews: "reviews", sChanges: "asked for changes", sLoops: "repeated work", sFailed: "did not finish well", sModels: "models used", see: "See",
+    sAgents: "agents worked", sOne: "agent worked", sTokens: "tokens used", sPart: "tokens, without the {n} agents not measured", sTime: "from start to end", sReviews: "reviews", sChanges: "asked for changes", sLoops: "repeated work", sFailed: "did not finish well", sModels: "models used", see: "See",
     startedBy: "Started by", started: "Started", used: "Used the result of", usedBy: "Its result went to", min: "min", h: "h",
     says: (a, t, r, c, f) => `${a} ${a === 1 ? "agent" : "agents"} worked${t ? ` on ${t} ${t === 1 ? "task" : "tasks"}` : ""}. ` + (r ? `There ${r === 1 ? "was 1 review" : `were ${r} reviews`}: ${c ? `${c} asked for changes and the work was repeated ${f} ${f === 1 ? "time" : "times"}` : "none asked for changes"}.` : "No review was recorded.")},
-  es: {agents: "Agents", title: "Cómo se hizo", back: "Regresar", none: "Este reporte no guardó sus agentes, así que no hay nada que dibujar. Los reportes nuevos sí los guardan.", providers: "Quién trabajó y revisó, según la lista de tareas:",
+  es: {agents: "Agents", title: "Cómo se hizo", back: "Regresar", none: "No quedó registrado qué agentes hicieron este reporte, así que no hay nada que dibujar. Pasa cuando se hizo con una versión anterior del skill o fuera de Claude Code.", providers: "Quién trabajó y revisó, según la lista de tareas:",
     network: "Red", stars: "Constelación", view: "Vista", replay: "Reproducir", out: "Alejar", in: "Acercar", fit: "Ver todo", diagram: "Diagrama de los agentes", missing: "resultado no registrado", noTokens: "tokens no medidos",
     coordinator: "Coordina", scout: "Explorar", vote: "Decidir", build: "Construir", review: "Revisar", fix: "Corregir", sweep: "Buscar huecos", integrate: "Unir", other: "Otro trabajo", gaps: "Cerrar huecos", modules: "Módulos", whole: "módulo",
     round: "ronda", rounds: "rondas", pass: "Aprobado", changes: "Pidió cambios", failed: "Falló", bad: "Falló o se detuvo", unfinished: "No terminó", again: "Se repite", stopped: "detenida", closes: "cierra",
     works: "Trabaja", loop: "Se repite tras una revisión", bigger: "Más grande = más tokens", tap: "Elige un agente para ver con quién trabajó.",
-    sAgents: "agentes trabajaron", sTokens: "tokens usados", sPart: "tokens, sin contar {n} agentes no medidos", sTime: "de principio a fin", sReviews: "revisiones", sChanges: "con cambios pedidos", sLoops: "trabajo repetido", sFailed: "no terminaron bien", sModels: "modelos usados", see: "Ver",
+    sAgents: "agentes trabajaron", sOne: "agente trabajó", sTokens: "tokens usados", sPart: "tokens, sin contar {n} agentes no medidos", sTime: "de principio a fin", sReviews: "revisiones", sChanges: "con cambios pedidos", sLoops: "trabajo repetido", sFailed: "no terminaron bien", sModels: "modelos usados", see: "Ver",
     startedBy: "Lo lanzó", started: "Lanzó a", used: "Usó el resultado de", usedBy: "Su resultado pasó a", min: "min", h: "h",
     says: (a, t, r, c, f) => `${a} ${a === 1 ? "agente trabajó" : "agentes trabajaron"}${t ? ` en ${t} ${t === 1 ? "tarea" : "tareas"}` : ""}. ` + (r ? `Hubo ${r} ${r === 1 ? "revisión" : "revisiones"}: ${c ? `${c} ${c === 1 ? "pidió" : "pidieron"} cambios y el trabajo se repitió ${f} ${f === 1 ? "vez" : "veces"}` : "ninguna pidió cambios"}.` : "No se registró ninguna revisión.")}};
 const agentsButton = lang => `<div class="seg"><button type="button" id="open-agents" aria-haspopup="dialog">${icon("agents")}${AGENT_WORDS[lang].agents}</button></div>`;
@@ -908,13 +909,13 @@ function agentsView(data, {lang, title, providers}) {
       <span class="words">${ray ? `<b>${esc(cut(fullName(a), 34))}</b>${result(a) ? `<em>${esc(result(a))}</em> · ` : ""}${esc(cut(a.did || L.missing, result(a) ? 26 : 40))}` : `<b>${esc(nameOf(a))}</b>${result(a) ? `<em>${esc(result(a))}</em>` : ""}<span class="did">${esc(cut(a.did || L.missing, 130))}</span><small>${esc(usage(a))}</small>${a.kind === "coordinator" && a.module && team.find(b => b.kind === a.kind && b.module === a.module) === a ? `<small>${esc(whole(a.module))}</small>` : ""}`}</span></button>`; };
 
   const dialog = document.createElement("dialog"), get = name => dialog.querySelector(`[data-ag="${name}"]`);
-  dialog.className = "agents-view";
+  dialog.className = "agents-view" + (all.length === 1 ? " solo" : "");  // one agent needs no views, legend or replay
   dialog.setAttribute("aria-label", L.agents);
   const reviews = team.filter(a => a.kind === "review"), asked = team.filter(a => a.verdict === "changes"), repeated = team.filter(a => a.kind === "fix"), broken = team.filter(a => a.state || halted(a)), measured = all.filter(a => a.tokens != null);
   const used = new Map();
   all.forEach(a => { const name = model(a); if (name) used.set(name, (used.get(name) || 0) + 1); });
   const stat = (value, label, cls = "", jump = "") => `<${jump ? `button type="button" data-jump="${jump}"` : "div"} class="${cls}"><b>${esc(value)}</b>${esc(label)}${jump ? `<u>${L.see}</u>` : ""}</${jump ? "button" : "div"}>`;
-  const figures = () => stat(all.length, L.sAgents) + (measured.length ? stat(count(measured.reduce((sum, a) => sum + a.tokens, 0)), measured.length < all.length ? L.sPart.replace("{n}", all.length - measured.length) : L.sTokens) : stat("–", L.noTokens))
+  const figures = () => stat(all.length, all.length === 1 ? L.sOne : L.sAgents) + (measured.length ? stat(count(measured.reduce((sum, a) => sum + a.tokens, 0)), measured.length < all.length ? L.sPart.replace("{n}", all.length - measured.length) : L.sTokens) : stat("–", L.noTokens))
     + (main.minutes != null ? stat(time(main.minutes), L.sTime) : "") + stat(reviews.length, L.sReviews) + stat(asked.length, L.sChanges, asked.length ? "warn" : "", asked.length ? "asked" : "") + stat(repeated.length, L.sLoops, repeated.length ? "warn" : "", repeated.length ? "repeated" : "")
     + (broken.length ? stat(broken.length, L.sFailed, "bad", "broken") : "") + stat([...used].map(([name, n]) => `${name}\u00a0×${n}`).join(", ") || "–", L.sModels, "models");
   dialog.innerHTML = `<div class="ag-top"><div class="wrap"><button type="button" class="theme-btn" data-ag="back" autofocus>${icon("back")}${L.back}</button><span>${esc(title)}</span></div></div>
@@ -1090,7 +1091,7 @@ function agentsView(data, {lang, title, providers}) {
     else if (d.jump) { const list = {asked, repeated, broken}[d.jump]; turn[d.jump] = ((turn[d.jump] ?? -1) + 1) % list.length; go(list[turn[d.jump]].id); }
     else if (d.ag === "play") { chosen = null; mark(); map.classList.remove("play"); void map.offsetWidth; map.classList.add("play"); clearTimeout(timer); timer = setTimeout(() => map.classList.remove("play"), 10000); }
     else if (event.target.closest(".ag-map")) { chosen = d.id && d.id !== chosen ? d.id : null; mark(); } });
-  if (all.length) new ResizeObserver(() => { const now = get("scroll").clientWidth; if (dialog.open && now && Math.abs(now - width) > 2) draw(); }).observe(get("scroll"));
+  if (all.length) new ResizeObserver(() => requestAnimationFrame(() => { const now = get("scroll").clientWidth; if (dialog.open && now && Math.abs(now - width) > 2) draw(); })).observe(get("scroll"));
   // The browser's own back button also returns to the report.
   document.getElementById("open-agents").addEventListener("click", () => { try { history.pushState({agents: true}, "", "#agents"); } catch { /* a sandboxed page has no history */ } open(); });
   addEventListener("popstate", () => { if (dialog.open && !history.state?.agents) dialog.close(); });
